@@ -104,7 +104,7 @@ const MOVED_ANCHORS = [
   ['docs/agents/concurrency.md', ['并发六条（多会话并行时逐条照做）', '一票一分支', '只改工作区', '先查现场再排队', '主树开发（默认）无树可清', '被 gitignore 的文件会跟着树一起消失', 'HX_LOCK_OWNER', 'HX_BUSY wait=', '先写代码、后集中上机', '1800 秒']],
   ['docs/agents/dev-loop.md', ['三层节奏与两个入口', '两个入口', '仅编译', 'npm run hx:run', '一个视觉主题一个 commit', '56d0fe3', '时间账与三样慢', '三条原因的实测原文', '成本账反模式（2026-10-03 立）', '反模式（逐条禁）', '真机验本该编译期红的事', 'B 档开工前先读方法全文', '整轮看门狗', '等后台任务别轮询', '语义坑位（血账 #917']],
   // ADR-0087：原常驻层的代码规范 / 注意事项、图片硬口径、按改动类型选检查分别落在这些按需页。
-  ['docs/agents/code-standards.md', ['kebab-case', '导入顺序', '避免用 `index`', '页面壳层零自持状态', 'sanitizeForLog', '定时器挂 uni-app 生命周期', '改导出符号', '一件票一个会话']],
+  ['docs/agents/code-standards.md', ['kebab-case', '禁止把序号别名当', '页面壳层零自持状态', 'sanitizeForLog', '定时器挂 uni-app 生命周期', '改导出符号', '一件票一个会话']],
   ['docs/agents/image-assets.md', ['动图前必读', '包内**禁 webp**', '逐张取优的调色板 PNG', 'ALL_PACKAGES bytes=', '三条机检红线（#3132）', 'PLACEHOLDER', 'UNIMPLEMENTED', 'UNUSED']],
   ['docs/agents/check-routing.md', ['不是新门禁', '目标运行端看真实页面', '不能替代目标端页面观测', 'planned=0', 'ALL_PACKAGES bytes=', '固定人工场景清单', 'ci-summary', '不会因为「只改了 md」而跳过']],
   ['docs/adr/0008-移动端验收门与证据.md', ['islogin', '唯一名']],
