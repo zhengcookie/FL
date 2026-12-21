@@ -34,7 +34,7 @@
     "marked-highlight": "^2.2.4",
     "marked-katex-extension": "^5.1.13",
     "markstream-vue": "^2.0.37",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "morphicons": "2.0.2",
     "pinia": "^4.1.0",
     "stream-diffs": "^0.0.7",
