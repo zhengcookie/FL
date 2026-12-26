@@ -21,7 +21,7 @@
         <el-table-column label="用户" min-width="160">
           <template #default="{ row }">
             <div class="user-cell">
-              <el-avatar :size="32" :src="row.avatar_url || undefined">
+              <el-avatar :size="32" :src="reviewAvatarUrl(row.avatar_url)">
                 {{ displayName(row).charAt(0).toUpperCase() }}
               </el-avatar>
               <div class="user-meta">
@@ -46,9 +46,9 @@
               <span class="new-value">{{ row.new_value }}</span>
             </div>
             <div v-else class="avatar-value-cell">
-              <el-avatar :size="36" :src="row.old_value || undefined">旧</el-avatar>
+              <el-avatar :size="36" :src="reviewAvatarUrl(row.old_value)">旧</el-avatar>
               <UiIcon name="arrow-right" class="arrow" />
-              <el-avatar :size="36" :src="row.new_value || undefined">新</el-avatar>
+              <el-avatar :size="36" :src="reviewAvatarUrl(row.new_value)">新</el-avatar>
             </div>
           </template>
         </el-table-column>
@@ -96,6 +96,7 @@ defineOptions({ name: 'ProfileReview' })
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { adminApi, type ProfileChangeRequest } from '@/api/admin'
+import { reviewAvatarUrl } from './reviewAvatarUrl'
 import { useAdminTable } from '@/composables/useAdminTable'
 import { useRejectReasonDialog } from '@/composables/useRejectReasonDialog'
 import { formatLocaleDateTime } from '@/utils/format'
