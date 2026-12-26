@@ -1,6 +1,6 @@
 # ===== 生产环境 Docker Compose 编排 =====
-# 架构：PostgreSQL + Go 后端 + Caddy 前端（全栈 Docker 部署）
-# 前端容器兼任 SSL 终止 + API 反代 + 静态文件托管
+# 架构：PostgreSQL + Go 后端 + 静态前端（全栈 Docker 部署）
+# TLS 和 API 反代由独立 infra-gateway 提供
 # 使用（从部署根目录）：
 #   docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d
 # 前置：确保部署根目录的 .env 已正确配置（deploy/deploy.py 会自动生成）。
@@ -80,99 +80,6 @@ services:
         max-file: "3"
 
   # ==========================================
-  # LibreOffice Sidecar 服务（PPT → PDF → PNG 转换）
-  # 通过 HTTP multipart API 提供转换能力，无需共享 volume
-  # 拆分自 backend 容器，使 backend 镜像从 ~500MB 减小到 ~50MB
-  # ==========================================
-  libreoffice:
-    build:
-      context: ../libreoffice-sidecar
-      dockerfile: Dockerfile
-    image: ${LIBREOFFICE_IMAGE:-forklift-libreoffice:latest}
-    container_name: forklift-libreoffice-prod
-    restart: unless-stopped
-    # soffice 启动依赖匿名 Unix socket；docker-default 在当前 PVE AppArmor
-    # feature ABI 下会拒绝它。profile 由 deploy.py 在 up 前安装。
-    security_opt:
-      - apparmor=docker-libreoffice
-    # profile "full"：默认不启用（testing 部署无需 500MB 大镜像，提速）；
-    # production 部署时 COMPOSE_PROFILES=full 才会拉起本服务
-    profiles: ["full"]
-    expose:
-      - "8000"
-    networks:
-      - forklift-net
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-          cpus: "1.5"
-        reservations:
-          memory: 256M
-          cpus: "0.25"
-    logging:
-      driver: json-file
-      options:
-        max-size: "50m"
-        max-file: "3"
-
-  # ==========================================
-  # 拍卖数据 collector（spec #2671 / 票 #2672、#2678）：独立 Python 服务，不进 Go 后端。
-  # profile "collector"：同一镜像承载全部模式（batch / backfill / daemon / reclean /
-  # rematch / unmatched），默认不随主编排拉起；周更增量由运维显式
-  # `docker compose --profile collector up -d collector` 常驻，或单跑一轮
-  # `docker compose --profile collector run --rm collector backfill --list-url ...`。
-  # 镜像默认值登记在 backend/internal/deploy/topology.go 的 EnvVars 声明表
-  # （COLLECTOR_IMAGE，漂移锁钉住），但 collector 不在 deploy.py 的 APP_SERVICES 里，
-  # 不参与镜像更新/回滚生命周期（与后端发布解耦是本组件的设计意图）。
-  #
-  # COLLECTOR_LIST_URL 无默认值（bare 替换 ⇒ 空默认，漂移锁跳过）：不设就起不来——
-  # 由 `collector.daemon._validate_list_urls` 在**开始第一轮之前**校验并 exit 1
-  # （注意：argparse 拦不住空串，空串是合法参数值；真正的守卫是那个启动前校验）。
-  # 逼运维显式给出发现入口，不留「每周期空转失败」的假健康服务。
-  # robots 遵从仍是默认——真跑 rmfysszc（robots Disallow:/）需人工在 command 里追加
-  # --allow-robots-override 并留审计（ADR-0101）。
-  # ==========================================
-  collector:
-    build:
-      context: ..
-      dockerfile: collector/Dockerfile
-    image: ${COLLECTOR_IMAGE:-forklift-collector:latest}
-    container_name: forklift-collector-prod
-    # 周更 daemon 是常驻进程：意外退出要拉回来；人为 stop 后不自动起（unless-stopped）。
-    restart: unless-stopped
-    profiles: ["collector"]
-    # 缺省按周常驻跑增量；不设 COLLECTOR_LIST_URL 时 compose 会传空值，argparse 报错
-    # 退出（fail-loud，不留一个「静默空转」的常驻服务）。
-    command:
-      - "daemon"
-      - "--list-url"
-      - "${COLLECTOR_LIST_URL}"
-    environment:
-      DATABASE_URL: postgres://${DB_USER:-forklift}:${DB_PASSWORD}@postgres:5432/forklift_training?sslmode=disable
-      # #2673：解密 ai_configs.api_key（与后端同一个 SECRET_KEY；与 ai_feature_bindings 共享 PG）。
-      SECRET_KEY: ${SECRET_KEY}
-      TZ: Asia/Shanghai
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - forklift-net
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-          cpus: "0.5"
-        reservations:
-          memory: 64M
-          cpus: "0.1"
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "3"
-
-  # ==========================================
   # Go 后端服务（仅内网可访问，通过前端 Nginx 反代）
   # PPT 转图片功能由 libreoffice sidecar 容器提供
   # ==========================================
@@ -186,10 +93,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      # libreoffice 依赖已移除：服务 profile 化后未启用时会报
-      # "depends on disabled profile service"；sidecar 是独立 HTTP 服务，
-      # 后端按需调用（转换失败不影响主流程），启动顺序无强依赖。
-      # production 经 COMPOSE_PROFILES=full 启用 libreoffice。
     environment:
       APP_ENV: production
       PORT: "8080"
@@ -202,10 +105,9 @@ services:
       AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-hrwai_token}
       AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
       AUTH_COOKIE_SECURE: "${AUTH_COOKIE_SECURE:-true}"
-      # CORS：必须包含主域名 + 五个子域名（training/ai/mentor/manage/recruit，逗号分隔）
-      # 例：https://www.example.com,https://training.example.com,https://ai.example.com,https://mentor.example.com,https://manage.example.com,https://recruit.example.com
+      # CORS：必须包含主域名 + 五个子域名（training/ai/mentor/admin/recruit，逗号分隔）
+      # 例：https://www.example.com,https://training.example.com,https://ai.example.com,https://mentor.example.com,https://admin.example.com,https://recruit.example.com
       CORS_ORIGINS: ${CORS_ORIGINS}
-      PORTAL_CASES: ${PORTAL_CASES:-on}
       UPLOAD_FOLDER: /data/uploads
       VOLUME_MOUNT_PATH: /data
       MAX_CONTENT_LENGTH_MB: "250"
@@ -246,7 +148,7 @@ services:
       # 可信反向代理 —— 「取客户端 IP 是否采信 X-Forwarded-For / X-Real-IP」的唯一开关
       # （读取方 backend/internal/middleware/clientip.go，装配方 api.applyTrustedProxies）。
       # 默认不信任任何代理；下面这三个地址是本部署自己的代理，不是通用默认值：
-      #   frontend 用 network_mode: host，经宿主机发布端口访问 backend，容器看到的 TCP 对端
+      #   独立网关使用 host 网络，经宿主机发布端口访问 backend，容器看到的 TCP 对端
       #   是宿主机在 forklift-net 网桥上的地址（= 该网桥网关），两台宿主机网段不同：
       #     pve-02（production）172.19.0.0/16   → 网关 172.19.0.1
       #     pve-01（testing）   192.168.240.0/20 → 网关 192.168.240.1
@@ -259,8 +161,8 @@ services:
       # 对端变成 frontend 容器的动态地址、不在本列表内，必须显式把该地址加进来，
       # 否则所有请求会被算作同一个客户端。
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32,172.19.0.1/32,192.168.240.1/32}
-      # LibreOffice sidecar HTTP 地址(容器内服务名 + 端口)
-      LIBREOFFICE_SIDECAR_URL: http://libreoffice:8000
+      # 共享转换服务由 infra-gateway 独立部署，经 internal 网络接入
+      LIBREOFFICE_SIDECAR_URL: ${LIBREOFFICE_SIDECAR_URL:-http://infra-libreoffice:8000}
       # 外部诊断助手 v2 通道（fault_diagnosis 功能，票 2237 起为单轨；旧 pve-01 lxc101 交付包已退役）。
       # DIAGNOSIS_ASSISTANT_URL 有意留空默认：v2 基址（域名还是 IP）待对方确认后由 CD 注入，
       # 空串 = 该功能返回「未配置」友好错误，而不是回落到一个已死的地址。
@@ -277,7 +179,7 @@ services:
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
       R2_BUCKET: ${R2_BUCKET:-}
-      # 绑定到 R2 bucket 的自定义域名（如 https://cdn.example.com），尾部斜杠会被去除
+      # 绑定到 R2 bucket 的自定义域名（如 https://assets.example.com），尾部斜杠会被去除
       R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN:-}
       # Swagger 文档（C 方案：旗标 + BasicAuth；prod 默认 false，临时开启需同时注入 USER/PASS）
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
@@ -285,7 +187,7 @@ services:
       SWAGGER_PASS: ${SWAGGER_PASS:-}
       TZ: Asia/Shanghai
     # 端口映射到宿主机回环，供 host 模式的 frontend nginx 反代访问
-    # PVE 环境：frontend 用 network_mode: host，需通过 127.0.0.1:${BACKEND_HOST_PORT} 访问 backend
+    # PVE 环境：独立网关使用 host 网络，需通过 127.0.0.1:${BACKEND_HOST_PORT} 访问 backend
     # 默认 8080；testing 环境经 BACKEND_HOST_PORT 环境变量固定为 18080
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8080}:8080"
@@ -293,7 +195,6 @@ services:
       # 默认 named volume；可经 UPLOADS_VOLUME/REPORTS_VOLUME 环境变量覆盖为 bind mount 路径
       - ${UPLOADS_VOLUME:-uploads-data}:/data/uploads
       - ${REPORTS_VOLUME:-reports-data}:/data/reports
-      - showcase-private:/data/private-showcase
       # 日志卷：应用内 lumberjack 轮转持久化（可经 LOGS_VOLUME 覆盖为 bind mount 路径）
       - ${LOGS_VOLUME:-logs-data}:/data/logs
     healthcheck:
@@ -304,6 +205,7 @@ services:
       start_period: 15s
     networks:
       - forklift-net
+      - infra-sidecar
     deploy:
       resources:
         limits:
@@ -353,7 +255,7 @@ services:
         max-file: "3"
 
   # ==========================================
-  # Caddy 前端服务（证书自动申请/续期 + API 反代 + 静态文件托管）
+  # 静态前端服务
   # ==========================================
   frontend:
     image: ${FRONTEND_IMAGE:-forklift-frontend:latest}
@@ -362,40 +264,9 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    # PVE 环境用 host 网络模式，绕过 Docker 网桥 iptables FORWARD policy DROP 拦截
-    # nginx 直接监听宿主机 80/443 端口（80 统一 301 → HTTPS），proxy_pass 到 127.0.0.1:8080 访问 backend
-    # 说明：镜像 master 以 root 运行以绑定 80/443（host 网络模式下 --cap-add 对非 root 不生效），
-    #       worker 由 nginx.conf 的 user nginx; 自动降权
-    network_mode: host
-    # PVE 宿主机 AppArmor 的 docker-default profile 会拒绝 nginx master 创建
-    # socketpair（worker 进程无法与 master 通信，日志报 "socketpair() failed
-    # (13: Permission denied)"，对外 80/443 无响应），必须解除 AppArmor 限制
-    security_opt:
-      - apparmor=unconfined
-    # healthcheck 保持禁用：host 网络模式下容器内没有独立网络命名空间，
-    # 真实探活由 deploy/deploy.py 在宿主机侧执行（HTTPS 443 /health，PR #483）。
-    # 历史注：早期「host 网络下 wget 行为异常导致误报 unhealthy」的归因有误——
-    # 真实原因是 80 端口 server 级 return 301 抢在 location 匹配前执行（issue #496），
-    # /health 实际返回 301，wget 跟随重定向后因证书不匹配而失败。
-    healthcheck:
-      disable: true
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-      # backend 宿主机映射端口（默认 8080；testing 环境固定 18080）
-      BACKEND_HOST_PORT: ${BACKEND_HOST_PORT:-8080}
-      # EdgeOne 回源鉴权 token（票 #1746）：与门户 NUXT_API_ORIGIN_TOKEN 同值。
-      # 为空且模板启用了鉴权时，容器入口会拒绝启动（fail closed，见 docker-entrypoint.sh）。
-      EDGE_ORIGIN_TOKEN: ${EDGE_ORIGIN_TOKEN:-}
-      # 证书策略（`auto` = ACME 自动签发；其余 = 内部自签）。判据与 APP_ENV 分开：
-      # 两套环境后端都是 APP_ENV=production，但冒烟环境不该去申请生产域名的证书。
-      TLS_MODE: ${TLS_MODE:-auto}
-      # ACME 账户邮箱（证书到期提醒与 Let's Encrypt 的联络信箱）
-      CADDY_ACME_EMAIL: ${CADDY_ACME_EMAIL:-}
-    volumes:
-      # 反代配置（Caddy 原生 {$VAR} 占位符，不做 envsubst）
-      - ../frontend/Caddyfile:/etc/caddy/Caddyfile:ro
-      # 证书与 OCSP 缓存：Caddy 自己申请、自己续期，落在命名卷里跨重启保留
-      - caddy-data:/data
+    networks: [forklift-net]
+    ports:
+      - "127.0.0.1:18081:8080"
     deploy:
       resources:
         limits:
@@ -413,9 +284,10 @@ services:
 networks:
   forklift-net:
     driver: bridge
+  infra-sidecar:
+    external: true
 
 volumes:
-  showcase-private: {}
   pgdata-prod:
     driver: local
   pgdata-testing-19:
@@ -425,8 +297,4 @@ volumes:
   reports-data:
     driver: local
   logs-data:
-    driver: local
-  # Caddy 的证书与 OCSP 缓存（/data）。放命名卷而不是绑定挂载：
-  # 证书由容器自己写，宿主机路径不需要人管，也不会被部署脚本的清理步骤误删。
-  caddy-data:
     driver: local

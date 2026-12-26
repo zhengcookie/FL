@@ -19,7 +19,7 @@ func Snippet(s string, n int) string {
 // EscapeLike 转义 LIKE 的元字符：用户串必须按**字面**匹配——
 // 否则「100%」会退化成「以 100 开头」、「%」直接命中全表（#980）。
 //
-// 单份实现（#3289）：search / course / portalproduct 三处原有同形副本，论坛与商城/简历/岗位
+// 单份实现（#3289）：search / course 两处原有同形副本，论坛与商城/简历/岗位
 // 也要同一口径；留三份就意味着「加一个域的搜索」= 抄第四遍。查询侧必须配 ESCAPE 子句。
 func EscapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)

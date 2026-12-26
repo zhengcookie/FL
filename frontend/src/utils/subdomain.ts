@@ -1,17 +1,11 @@
 // 子域名解析工具：通过 window.location.hostname 判断当前访问的子域名类型。
 // 六类子域名约定：
-//   - 主域名（www.example.com / localhost）：旧官网门户址。门户已迁 EdgeOne（主域 www.hrwai.cn，
-//     票 #1742），本仓在 www 上只保留「页面 301 + API」，SPA 不再跑在该子域；
-//     这里的 `main` 仍按「本站主域名」参与 URL 推导（跨子域跳转 / 外链判定）
+//   - main：根域和公开网校，用于跨子域跳转和外链判定。
 //   - training.主域名：学员培训 + AI 助手 + 学员登录
 //   - mentor.主域名：导师登录与工作区
-//   - manage.主域名：管理员登录与后台（hostname 前缀为 manage，内部类型仍为 admin）
+//   - admin.主域名：管理员登录与后台（hostname 前缀为 admin，内部类型仍为 admin）
 //   - recruit.主域名：企业招聘者登录与工作区
 //   - ai.主域名：AI 工作台与公开估值
-//
-// 注意：不使用根域名（example.com），主站统一走 www 子域名。
-// 根域名的请求由 nginx 一跳 301 到新站主域（门户迁 EdgeOne 后是 https://www.hrwai.cn，
-// 票 #1742）——不再经 www.根域名 二次跳；www 只留「页面 301 + API」。
 //
 // 跨子域名视为不同站点，localStorage 中存储的 token 不共享，
 // 用户在不同子域名间切换时需要重新登录。
@@ -25,7 +19,7 @@ export type SubdomainType = 'main' | 'training' | 'tutor' | 'admin' | 'recruit' 
 const SUBDOMAIN_PREFIX_MAP: Record<Exclude<SubdomainType, 'main'>, string> = {
   training: 'training',
   tutor: 'mentor', // 导师子域名前缀为 mentor
-  admin: 'manage', // 管理员子域名前缀为 manage（内部类型 admin 保持不变）
+  admin: 'admin',
   recruit: 'recruit',
   ai: 'ai'
 }
@@ -35,7 +29,7 @@ export function getSubdomain(): SubdomainType {
   if (typeof window === 'undefined') return 'main'
   const host = window.location.hostname.toLowerCase()
   if (host.startsWith('mentor.')) return 'tutor'
-  if (host.startsWith('manage.')) return 'admin'
+  if (host.startsWith('admin.')) return 'admin'
   if (host.startsWith('recruit.')) return 'recruit'
   if (host.startsWith('ai.')) return 'ai'
   if (host.startsWith('training.')) return 'training'
@@ -93,7 +87,7 @@ export function isIpDirectMode(): boolean {
  * （协议相对）与 `foo/bar`（相对地址）一并误判成站外，读者点站内链接也被拦一道。
  *
  * 口径：hostname 与当前一致（相对地址按当前页面解析），或落在本站域名族内
- * （根域名 + training / www / valuation / mentor / manage / recruit 等子域名）→ 本站。
+ * （根域名 + training / www / valuation / mentor / admin / recruit 等子域名）→ 本站。
  * 非 http(s)、无主机名的协议（mailto: / tel: 等）**不算本站**：它们不是网页导航，
  * 由调用方另行分类（见 ForumContent 的链接改写）。
  */

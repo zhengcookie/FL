@@ -1,7 +1,6 @@
 package api
 
 import (
-	"forklift-training/internal/portalshowcase"
 	"github.com/gin-gonic/gin"
 
 	"forklift-training/internal/admin"
@@ -23,7 +22,6 @@ import (
 	"forklift-training/internal/note"
 	"forklift-training/internal/notification"
 	"forklift-training/internal/points"
-	"forklift-training/internal/portalproduct"
 	"forklift-training/internal/practicemode"
 	"forklift-training/internal/questionbank"
 	"forklift-training/internal/questioninteraction"
@@ -53,19 +51,6 @@ type routeRegistrar struct {
 
 // routeRegistrars 全部域的注册入口（顺序 = 建路由顺序）。
 var routeRegistrars = []routeRegistrar{
-	{
-		Domain: "官网产品",
-		Register: func(api *gin.RouterGroup, rd RouterDeps, deps *Deps) {
-			portalshowcase.RegisterRoutes(api, rd.Session, deps.showcases, rd.Logger)
-			portalproduct.RegisterRoutes(api, rd.Session, deps.portalProductSvc, rd.Logger)
-		},
-	},
-	{
-		Domain: "官网咨询",
-		Register: func(api *gin.RouterGroup, _ RouterDeps, deps *Deps) {
-			registerPortalInquiry(api, deps.portalInquiryMailer, deps.Logger, deps.showcases.Inquiry)
-		},
-	},
 	{
 		Domain: "认证与账号",
 		Register: func(api *gin.RouterGroup, rd RouterDeps, deps *Deps) {

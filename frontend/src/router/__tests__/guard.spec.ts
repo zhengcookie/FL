@@ -332,7 +332,7 @@ describe('workspaceFallback 的子域身份不变式（回落出口不得跨子�
   it.each([
     ['tutor'],
     ['admin']
-  ] as const)('%s Cookie 开 training. 受限页 → 清态回 /login（原为角色回落弹 mentor./manage.）', (role) => {
+  ] as const)('%s Cookie 开 training. 受限页 → 清态回 /login（原为角色回落弹 mentor./admin.）', (role) => {
     // admin 与 tutor 都是动态角色（#2600 起讲师也走数据层）：能力集未落定会先被 4b 补拉一轮
     // （一次冗余请求，随后被清态），故两者都显式 settled。
     const d = resolveGuardDecision(

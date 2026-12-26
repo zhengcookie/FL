@@ -1,7 +1,7 @@
 """ReleaseTransaction module：部署事务的 plan → execute → rollback → verify。
 
 从 deploy.py Deployer 抽出的部署生命周期 module。核心变更：
-- plan 构造时生成 immutable 计划（全部服务含 libreoffice，覆盖完整生命周期）
+- plan 构造时生成 immutable 计划（全部应用服务，覆盖完整生命周期）
 - 每个服务条目记录 previous/target 双状态
 - execute 按计划推进，rollback 基于同一计划反转
 - 可变状态（applied / backup_error）归入 Transaction 内部

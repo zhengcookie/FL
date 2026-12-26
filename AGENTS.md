@@ -17,7 +17,7 @@
 | 文件 | 什么时候读 |
 | --- | --- |
 | [`docs/agents/checks.md`](docs/agents/checks.md) | **每次提交前**：四栈四件套、只跑一个测试、文件大小闸、CI 触发模型、运行时面证据机器语义、成本量尺与降本四条 |
-| [`docs/agents/release.md`](docs/agents/release.md) | push / PR / merge / 清理工作树前：分支 + PR + ruleset + squash 直发 production，证据主键与例外通道 |
+| [`docs/agents/release.md`](docs/agents/release.md) | push / PR / merge / 清理工作树前：分支 + PR + ruleset + squash 合并后本机手动发布，证据主键与例外通道 |
 | [`docs/agents/ui-conventions.md`](docs/agents/ui-conventions.md) | 改前端模板或样式前：UI 词汇、Tailwind 共存 R1–R4、不得触碰的边界 |
 | [`docs/agents/CODING_STANDARDS.md`](docs/agents/CODING_STANDARDS.md) | 新增 CI 门 / 守卫 / lint 规则 / 预检硬判据前（先查「不立守护」裁定）；评审 Standards 轴 |
 | [`docs/agents/comments.md`](docs/agents/comments.md) | 增删改注释前：三类判据、先例、「只减不增」棘轮 |

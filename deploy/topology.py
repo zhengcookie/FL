@@ -26,10 +26,6 @@ _APP_CONTAINERS = (
     "forklift-frontend-prod",
     "forklift-open-school-prod",
 )
-_PROFILE_CONTAINERS = {
-    "full": ("forklift-libreoffice-prod",),
-    "collector": ("forklift-collector-prod",),
-}
 _SAFE_RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 _CONTAINER_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\Z")
 _GIT_SHA = re.compile(r"[0-9a-fA-F]{7,40}\Z")
@@ -176,10 +172,8 @@ def _base_compose_file(resolved: Mapping[str, str], deploy_path: Path) -> Path:
     return composed
 
 
-def _expected_containers(mode: str, profiles: Sequence[str]) -> Tuple[str, ...]:
+def _expected_containers(mode: str, _profiles: Sequence[str]) -> Tuple[str, ...]:
     containers = list(_APP_CONTAINERS)
-    for profile in profiles:
-        containers.extend(_PROFILE_CONTAINERS.get(profile, ()))
     if mode == "docker":
         containers.append("forklift-pg-prod")
     return tuple(dict.fromkeys(containers))

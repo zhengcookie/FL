@@ -34,7 +34,7 @@
 - **电池 RUL**：基于特征提取与混合神经网络的锂电池剩余寿命预测（含 SOH、置信区间与建议）
 - **PDF 报告**：评估结果一键生成可下载的中文 PDF
 
-### 管理后台（`manage.`）与讲师工作区（`mentor.`）
+### 管理后台（`admin.`）与讲师工作区（`mentor.`）
 
 - 管理后台：账号与基础数据维护、课程 / 题库 / 标签、投稿与论坛审核、精选内容、职位管理、统计看板、AI 设置、审计日志、系统巡检、残值算法配置
 - 讲师工作区：章节编排、题库创建 / 维护 / 驳回、题库标签、投稿审核
@@ -50,14 +50,14 @@
 
 ### 子域名工作区（前端）
 
-前端为单一应用，按访问子域名切换工作区。浏览器工作区使用同源 `/api`，移动端和官网回源使用 `api.<domain>`（ADR-0077 / ADR-0115）。
+前端为单一应用，按访问子域名切换工作区。浏览器工作区使用同源 `/api`，移动端使用 `service.<domain>`（ADR-0077 / ADR-0115）。
 
 | 子域名 | 工作区 | 角色 | 主要内容 |
 | --- | --- | --- | --- |
-| `www` | 官网门户 | 访客 | **独立 Nuxt 仓库**，部署在腾讯云 EdgeOne；旧域 `gccsmile.com` 已硬切退役，不留 301（ADR-0077） |
+| `www` | 官网门户 | 访客 | **独立 Astro 仓库**，部署在腾讯云 EdgeOne；旧域 `gccsmile.com` 已硬切退役，不留 301（ADR-0077） |
 | `training.` | 培训学习 | 学员 `hrwai_user` | 课程、练习、模考、真题、论坛、投稿、积分、AI 工作台入口、简历、职位广场 |
 | `mentor.` | 讲师工作区 | 讲师 `tutor` | 章节、题库、标签、投稿审核 |
-| `manage.` | 管理后台 | 管理员 `admin` | 全站管理与配置 |
+| `admin.` | 管理后台 | 管理员 `admin` | 全站管理与配置 |
 | `ai.` | AI 工作台 | 访客 / 学员 `hrwai_user` | 残值评估助手、通用助手、智能维修诊断，访客可用估值 |
 | `recruit.` | 招聘工作区 | 企业招聘者 `recruiter` | 职位发布、简历库、投递管理 |
 
@@ -81,7 +81,7 @@
 
 ### 文件与对象存储
 
-`storage_driver` 可切换 `local` / `r2`（S3 兼容）。生产在资源域 `cdn.<domain>`（公开 URL 基址 `R2_PUBLIC_DOMAIN`，只允许 GET/HEAD）把 `featured/ avatars/ contributions/ resumes/ images/ chapters/ slides/ uploads/ reports/` 等前缀反代到对象存储网关。
+`storage_driver` 可切换 `local` / `r2`（S3 兼容）。生产在资源域 `assets.<domain>`（公开 URL 基址 `R2_PUBLIC_DOMAIN`，只允许 GET/HEAD）把 `featured/ avatars/ contributions/ resumes/ images/ chapters/ slides/ uploads/ reports/` 等前缀反代到对象存储网关。
 
 ## 技术栈
 
@@ -106,9 +106,9 @@
 
 ### 基础设施
 
-- PostgreSQL 18、S3 兼容网关（Ceph RGW）、LibreOffice sidecar
-- Docker Compose 编排；Caddy 反向代理（host 网络，自动证书 + `/api` 反代 + 静态托管 + 对象存储反代）
-- GitHub Actions CI/CD，公网 SSH 部署到自托管服务器；备选 Cloudflare Pages（`frontend/wrangler.jsonc`）
+- PostgreSQL 18、S3 兼容网关（Ceph RGW）
+- Docker Compose 编排；独立的 `infra-gateway` 提供 HTTPS、反向代理和 FL 与官网后台共用的 LibreOffice sidecar
+- GitHub Actions CI，生产从本机经 SSH 手动发布；备选 Cloudflare Pages（`frontend/wrangler.jsonc`）
 
 ## 项目结构
 
@@ -120,20 +120,19 @@
 │   ├── pkg/                 # httpx / paging / response
 │   ├── migrations/          # 迁移脚本（up/down 成对）
 │   ├── docs/                # Swagger 生成产物
-│   └── Dockerfile / docker-compose.yml（本地 postgres + libreoffice + backend）
+│   └── Dockerfile / docker-compose.yml（本地 postgres + backend）
 ├── frontend/                # Vue 3 前端（api / pages / components / stores / router / composables）
-│   ├── Caddyfile            # 生产反向代理（自动证书；api / cdn / 各工作区子域）
+│   ├── nginx.conf           # 回环端口上的 SPA 静态服务
 │   ├── wrangler.jsonc       # Cloudflare Pages 备选
 │   └── .env.example
 ├── training-app/            # uni-app x 移动端（学员端 + 招聘者端）
 ├── deploy/                  # 部署面（ADR-0088）：deploy.py / 生产 compose / 服务器脚本 / systemd / 判据测试
-├── libreoffice-sidecar/     # 文档转换服务镜像（PPT → WebP、简历 PDF）
 ├── scripts/                 # CI 守卫与预检（check-*.mjs、preflight-pr.ps1、submit-pr.ps1）
 ├── docs/                    # adr（入库）/ agents（入库）/ design（入库）/ verification（入库）；
 │                            # 其余目录默认不入库（见 .gitignore）
 ├── viz/                     # 设计原型（本地生成，不入库）
 ├── Makefile                 # 仓库根命令入口
-└── .github/workflows/       # ci / cd / testing-smoke / pr-evidence / branch-residue
+└── .github/workflows/       # ci / pr-evidence / branch-residue / triage-labels
 ```
 
 ## 环境要求
@@ -148,12 +147,17 @@
 
 ## 快速开始
 
-### 1. 启动后端依赖（PostgreSQL + LibreOffice）
+### 1. 启动后端依赖（PostgreSQL + 共享 LibreOffice）
+
+先在同一级目录检出 `infra-gateway`（也可用 `SIDECAR_DIR` 指向它）。转换服务源码和本地 Compose 已在该仓，`make dev-up` 会启动它（仅宿主机回环 `127.0.0.1:8000`）和本地 PostgreSQL：
 
 ```bash
-cd backend
-docker compose up -d          # postgres :5432 / libreoffice :8000 / backend :18080
+make dev-up                  # 共享 LibreOffice :8000 / postgres :5432
 ```
+
+需要容器化后端时，等共享网络创建后再执行 `docker compose -f backend/docker-compose.yml up -d --build backend`（宿主机 18080）。
+
+`make dev-down` 只停 FL 本地 PostgreSQL，不删除共享 sidecar；需要停它时在 `infra-gateway` 目录执行 `docker compose -f sidecar.yaml -f sidecar.local.yaml -p infra-libreoffice down`。
 
 后端容器把 8080 映射到宿主机 **18080**（避开 Windows Hyper-V 预留端口段），前端 dev 代理默认指向 `127.0.0.1:18080`。
 
@@ -184,7 +188,7 @@ make frontend-dev                              # 默认 :5173
 开发服务器把 `/api` 与 `/static` 代理到 `http://127.0.0.1:18080`。本地多子域名开发需在 `hosts` 添加：
 
 ```text
-127.0.0.1 training.localhost valuation.localhost mentor.localhost manage.localhost recruit.localhost
+127.0.0.1 training.localhost valuation.localhost mentor.localhost admin.localhost recruit.localhost
 ```
 
 ### 4. 移动端（可选）
@@ -241,7 +245,7 @@ make check           # vet + test（提交前轻量检查）
 make fmt / tidy      # 格式化 / 整理依赖
 make swagger         # 重新生成 Swagger 文档
 make gen             # 生成链：swagger -> apitypes -> aifeatures（顺序固定）
-make gen-deploy      # 重新生成 deploy/env.defaults 与 Caddyfile 生成区
+make gen-deploy      # 重新生成 deploy/env.defaults 与 网关资源匹配规则
 make migrate-up      # 执行数据库迁移
 make migrate-down    # 回滚最近一次迁移
 make dev             # dev-up + migrate-up + run（一步到位）
@@ -300,23 +304,21 @@ python3 deploy/deploy.py local                 # 构建前端 → 迁移 → 按
 python3 deploy/deploy.py local --skip-build    # 跳过前端构建
 python3 deploy/deploy.py --plan                # 只打印计划（--json 机器可读）
 python3 deploy/deploy.py rollback              # 回滚到 backups/last-version.txt
-python3 deploy/deploy.py down                  # 停栈（testing 冒烟收尾，命名卷保留）
+python3 deploy/deploy.py down                  # 停栈，命名卷保留
 ```
 
 - `deploy/deploy.py` 按「容器状态 + 镜像 ID + compose config-hash」算计划，只重建真正变化的服务；`postgres` 默认永不因应用变更而重建（配置漂移会中止，需显式 `--force-data-services`）
-- `deploy/docker-compose.prod.yml` 编排 `postgres` / `libreoffice` / `backend`（仅内网）/ `frontend`（Caddy，host 网络监听 80/443）
-- CD 通过公网 SSH 把部署文件上传到服务器 `/opt/forklift-training` 后执行 `deploy.py`；失败自动回滚，备份默认落在 `$DEPLOY_PATH/backups`
+- `deploy/docker-compose.prod.yml` 编排 `postgres` / `backend`（仅内网）/ `frontend`（静态文件，宿主机 127.0.0.1:18081）；转换服务由 `infra-gateway` 的共享 sidecar 提供
+- 生产发布在本机执行 `pwsh scripts/publish.ps1` 预览，确认后加 `-Apply`。首次部署见 [服务器配置](deploy/README.md#生产手动发布)。
 - 服务器初始化、备份 / 快照、巡检脚本与 systemd 单元都在 `deploy/` 下
 
 ### CI/CD（GitHub Actions）
 
-- **触发模型**：非 master 分支 push 跑全量 CI；**master 合并直发 production**（`gate` 回查来源 PR 的 `ci-summary` 与 testing 冒烟结论）；PR 事件不直接触发 ci / cd 主流水（PR 页显示的是同 commit 的分支检查），PR 侧另有 `testing-smoke` / `pr-evidence`
+- 非 master 分支 push 跑 CI，PR 触发证据检查。合并 master 不触发生产发布。
 - `ci.yml`：`changes` → `backend-lint` / `backend-test`（按包分两片）/ `frontend-check` / `security-scan` / `migration-check` / `mobile-test` → `ci-summary`；含守卫与门自身的自检 job
-- `cd.yml`：构建并推送镜像（内容未变则跳过）→ SSH 部署 → 健康检查 → 失败回滚；testing 探活通过后停容器
-- `testing-smoke.yml`：PR 打开 / 同步时补齐 testing 冒烟，并等到部署真的成功才放行检查
 - `pr-evidence.yml`：验收证据段校验，**只对命中运行时面的 PR 判红**；证据 = PR 正文一行 `跑于 <sha7>` + 门读数行原样（A1 形态，#2100）
 - `branch-residue.yml`：每日扫描合并后残留分支（只报警、不删）
-- **合并门禁**：ruleset 要求必检 `ci-summary` 通过且分支与 master 同步（PR 侧 `testing-smoke` 同属必过检查，须等到冒烟真的成功）；squash 生成的新 SHA 由生产 `gate` 回查来源 PR 对齐
+- **合并门禁**：ruleset 要求必检 `ci-summary` 通过且分支与 master 同步。
 
 ## 相关文档
 
@@ -336,9 +338,3 @@ python3 deploy/deploy.py down                  # 停栈（testing 冒烟收尾�
 ## 许可证
 
 本项目为**和润天下（广州）人工智能科技有限公司**内部系统，**未声明开源许可证**，仅供公司内部使用与授权合作方访问。未经授权，不得复制、分发、部署或修改本项目的任何部分。
-
-## 官网产品图片与批量导入
-
-在「官网产品」选择编辑。轮播图 1–3 张，首张为封面。详情图分通用、中文、英文、俄文四组，每组最多 20 张，按展示顺序上传或拖动排序。语言专属组整体替代通用组；不提供对应语言时仅显示通用组。保存草稿后上架才对外展示。
-
-批量导入请下载新版模板，A–N 列不变，O、P、Q、R 依次为通用、中文、英文、俄文详情图。在单元格内用半角分号、全角分号或换行分隔完整文件名，例如 `d02.png;d01.jpg`。同组不重复，跨产品可引用同一文件。旧模板仍可用。图片平铺到 ZIP 根目录，使用 JPEG 或 PNG，每张 ≤ 8 MB，宽高均不超过 10,000 像素，总像素 ≤ 4,000 万。每批 ≤ 100 款，Excel ≤ 4 MB，ZIP ≤ 2,000 个文件、压缩前后均 ≤ 100 MB。预检核对行号及图片数量，确认后生成草稿。文本自动翻译不会改动图片。

@@ -64,41 +64,28 @@ class FakeEnvironment:
 
 # ---------------------------------------------------------------- plan 构造
 class TestBuildReleasePlan(unittest.TestCase):
-    """plan 构造：含 libreoffice、每服务有 previous/target 双状态。"""
+    """plan 构造：每服务有 previous/target 双状态。"""
 
-    def test_plan_includes_libreoffice_when_enabled(self):
-        """libreoffice 启用时必须进 plan（修复快照/回滚缺失缺陷）。"""
+    def test_plan_includes_each_requested_service(self):
         env = FakeEnvironment(running_images={
             "backend": "forklift-backend:v1",
             "frontend": "forklift-frontend:v1",
-            "libreoffice": "forklift-libreoffice:v1",
+            "open_school": "forklift-backend:v1",
         })
         plan = build_release_plan(
             env=env,
             desired_images={
                 "backend": "forklift-backend:v2",
                 "frontend": "forklift-frontend:v2",
-                "libreoffice": "forklift-libreoffice:v2",
+                "open_school": "forklift-backend:v2",
             },
             decisions=None,
             migration_needed=True,
         )
         services = {s.service: s for s in plan.services}
-        self.assertIn("libreoffice", services, "libreoffice 必须在 plan 中")
-        self.assertEqual(services["libreoffice"].previous_image, "forklift-libreoffice:v1")
-        self.assertEqual(services["libreoffice"].target_image, "forklift-libreoffice:v2")
-
-    def test_plan_excludes_libreoffice_when_disabled(self):
-        """libreoffice 未启用时不进 plan。"""
-        env = FakeEnvironment()
-        plan = build_release_plan(
-            env=env,
-            desired_images={"backend": "b:v2", "frontend": "f:v2"},
-            decisions=None,
-            migration_needed=False,
-        )
-        services = {s.service for s in plan.services}
-        self.assertNotIn("libreoffice", services)
+        self.assertIn("open_school", services)
+        self.assertEqual(services["open_school"].previous_image, "forklift-backend:v1")
+        self.assertEqual(services["open_school"].target_image, "forklift-backend:v2")
 
     def test_plan_previous_image_unknown_when_not_running(self):
         """未运行的服务 previous_image 为 'unknown'。"""
@@ -178,11 +165,11 @@ class TestRollback(unittest.TestCase):
     """rollback：基于同一 plan 反转，只动 changed 服务。"""
 
     def test_rollback_restores_previous_images(self):
-        """rollback 将已 apply 的服务恢复到 previous_image（含 libreoffice）。"""
-        env = FakeEnvironment(running_images={"backend": "b:v1", "libreoffice": "lo:v1"})
+        """rollback 将所有已 apply 的服务恢复到 previous_image。"""
+        env = FakeEnvironment(running_images={"backend": "b:v1", "open_school": "b:old"})
         plan = build_release_plan(
             env=env,
-            desired_images={"backend": "b:v2", "libreoffice": "lo:v2"},
+            desired_images={"backend": "b:v2", "open_school": "b:new"},
             decisions=None,
             migration_needed=False,
         )
@@ -202,29 +189,29 @@ class TestRollback(unittest.TestCase):
             self.assertLess(sc_idx, rc_idx, f"set_service_image({sc[1]}) 应在 recreate 之前")
         services_rolled_back = {c[1] for c in recreate_calls}
         self.assertIn("backend", services_rolled_back)
-        self.assertIn("libreoffice", services_rolled_back)
+        self.assertIn("open_school", services_rolled_back)
 
     def test_rollback_uses_reversed_order(self):
         """rollback 按反转序执行：后部署的先回滚。"""
         env = FakeEnvironment(running_images={
-            "backend": "b:v1", "frontend": "f:v1", "libreoffice": "lo:v1",
+            "backend": "b:v1", "frontend": "f:v1", "open_school": "b:old",
         })
         plan = build_release_plan(
             env=env,
             desired_images={
-                "backend": "b:v2", "frontend": "f:v2", "libreoffice": "lo:v2",
+                "backend": "b:v2", "frontend": "f:v2", "open_school": "b:new",
             },
             decisions=None,
             migration_needed=False,
         )
         txn = ReleaseTransaction(plan, env)
-        txn.execute()  # apply 顺序：backend → frontend → libreoffice（按 plan 序）
+        txn.execute()  # apply 顺序：backend → frontend → open_school（按 plan 序）
         env.calls.clear()
-        txn.rollback()  # 应反转：libreoffice → frontend → backend
+        txn.rollback()  # 应反转：open_school → frontend → backend
         recreate_calls = [c for c in env.calls if c[0] == "recreate_service"]
         rollback_order = [c[1] for c in recreate_calls]
-        # plan 顺序是 backend → frontend → libreoffice，rollback 应反转
-        self.assertEqual(rollback_order, ["libreoffice", "frontend", "backend"])
+        # plan 顺序是 backend → frontend → open_school，rollback 应反转
+        self.assertEqual(rollback_order, ["open_school", "frontend", "backend"])
 
     def test_rollback_only_touches_applied_services(self):
         """rollback 只动 execute 中实际 apply 过的服务。"""

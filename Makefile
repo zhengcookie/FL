@@ -11,6 +11,8 @@ BACKEND      := backend
 FRONTEND     := frontend
 COMPOSE      ?= docker compose
 COMPOSE_FILE ?= $(BACKEND)/docker-compose.yml
+SIDECAR_DIR  ?= ../infra-gateway
+SIDECAR_COMPOSE = -f $(SIDECAR_DIR)/sidecar.yaml -f $(SIDECAR_DIR)/sidecar.local.yaml -p infra-libreoffice
 GO           ?= go
 SWAG         ?= swag
 NPM          ?= npm
@@ -45,7 +47,7 @@ help: ## 显示可用命令
 	$(info   swagger            重新生成 Swagger（需 swag v1.16.4）)
 	$(info   gen-apitypes       Swagger -> frontend/src/api/generated)
 	$(info   gen-aifeatures     生成 frontend/src/config/aiFeatures.ts)
-	$(info   gen-deploy         生成 deploy/env.defaults 与 Caddyfile 生成区)
+	$(info   gen-deploy         生成 deploy/env.defaults 与 网关资源匹配规则)
 	$(info   gen                生成链（swagger -> apitypes -> aifeatures，顺序固定）)
 	$(info )
 	$(info   ---- 前端（frontend/）----)
@@ -144,7 +146,7 @@ gen-apitypes: ## Swagger -> frontend/src/api/generated（契约类型）
 gen-aifeatures: ## 生成 frontend/src/config/aiFeatures.ts
 	cd $(BACKEND) && $(GO) run ./cmd/gen-aifeatures
 
-gen-deploy: ## 生成 deploy/env.defaults 与 Caddyfile 生成区
+gen-deploy: ## 生成 deploy/env.defaults 与 网关资源匹配规则
 	cd $(BACKEND) && $(GO) run ./cmd/gen-deploy
 
 gen: ## 生成链（swagger -> apitypes -> aifeatures，顺序固定）
@@ -153,7 +155,8 @@ gen: ## 生成链（swagger -> apitypes -> aifeatures，顺序固定）
 	$(MAKE) gen-aifeatures
 
 # ---------------------------------------------------------------- 本地依赖
-dev-up: ## 起本地 postgres（等健康）
+dev-up: ## 起共享 LibreOffice 与本地 postgres（等健康）
+	$(COMPOSE) $(SIDECAR_COMPOSE) up -d --build --wait libreoffice
 	$(COMPOSE) -f $(COMPOSE_FILE) up -d --wait postgres
 
 dev-down: ## 停本地依赖

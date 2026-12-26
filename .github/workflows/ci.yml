@@ -1,7 +1,7 @@
 name: CI - 持续集成
 
 # 只在「非 master 分支 push」时跑 CI：
-#   - master push 不跑：合并后由 cd.yml 的 push 触发器直发 production（gate 校验来源 PR 的 CI 结论）
+#   - master 合并后由本机手动发布。
 #   - pull_request 不跑：同一 commit 上 push 事件产生的 job check run 已经出现在 PR 的
 #     Checks 面板并能满足 ruleset 必检，无需再跑第二遍全量 CI（历史上一次 push 要等 8m×2）
 on:
@@ -39,8 +39,6 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       mobile: ${{ steps.filter.outputs.mobile }}
-      collector: ${{ steps.filter.outputs.collector }}
-      sidecar: ${{ steps.filter.outputs.sidecar }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,16 +61,6 @@ jobs:
               - '.github/workflows/**'
             mobile:
               - 'training-app/**'
-              - '.github/workflows/**'
-            # #2672：collector 是独立 Python 服务，不进 Go 后端；自带 PG 契约测试 job。
-            collector:
-              - 'collector/**'
-              - 'backend/migrations/**'
-              - '.github/workflows/**'
-            # #2975 / #2976：docx 正文块解析器是纯函数（仅标准库）；sidecar 端点测试 import app.py
-            # 但不跑 LibreOffice、不连网（soffice 调用被 mock）。
-            sidecar:
-              - 'libreoffice-sidecar/**'
               - '.github/workflows/**'
 
   # ============================================================
@@ -270,35 +258,6 @@ jobs:
 
       - name: 安装依赖
         run: npm install
-
-      # 部署面生成物新鲜度（ADR-0066 决策 2 / 票 #1364）：Caddy 的 RGW 投递分档匹配器由
-      # service.fileTypeTable 现算、就地覆写 frontend/Caddyfile 的生成区。
-      # 为什么挂在 frontend-check 而不是 backend-lint：生成物住在 frontend/，而 backend-lint /
-      # backend-test 都由 changes.backend 门控 —— 只改 Caddyfile（手改生成区、删掉一档）
-      # 时那两个 job 根本不跑，锁必须在这个面上也真跑一次。判据与上面的「Swagger 产物新鲜度」
-      # 同形：现算 → git diff 必须为空（同一次现算也顺带证明再生成是幂等的）。
-      - name: Set up Go（部署面生成物新鲜度用）
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: backend/go.sum
-
-      - name: 部署面生成物新鲜度（类型表 → Caddy 投递分档匹配器必须同步）
-        working-directory: ${{ github.workspace }}
-        run: |
-          (cd backend && go run ./cmd/gen-deploy -only caddy)
-          if ! git diff --exit-code -- frontend/Caddyfile; then
-            echo "::error::frontend/Caddyfile 的投递分档生成区与 service.fileTypeTable 不同步：请在 backend 下执行 go run ./cmd/gen-deploy 并提交生成物"
-            exit 1
-          fi
-          # 同一面再跑一遍 Caddy 的锁（全等 / 逐档 / 大小写语义 / 接线 / 结构 / 回源鉴权 / 部署链）。
-          # 为什么要在这里再跑一次 backend 包的测试：接线锁判的是 cdn 块里那两行 header，它们在
-          # 生成区**之外** ⇒ 上面的 git diff 比对看不见；而只改那两行（摘掉分档头、把值写死成
-          # attachment）的改动只命中 frontend/** ⇒ backend-lint / backend-test 整个被 changes.backend
-          # 跳过，全 CI 只有这个 job 会跑到。-count=1 是硬要求：产物在 Go 模块外、不算进 go test
-          # 结果缓存的输入集，而 setup-go 的缓存按 go.sum 取键 ⇒ 不加就会回 cached ok（ADR-0066 实施回记）。
-          (cd backend && go test ./internal/deploy/ -run TestCaddy -count=1)
-          (cd backend && go test ./internal/deploy/ -run TestDeployChain -count=1)
 
       - name: TypeScript 类型检查
         run: npm run type-check
@@ -711,8 +670,6 @@ jobs:
           node --test .github/scripts/lint-issue-references.test.mjs
           # #2139：证据日志可解码性（三类损坏 A/B1/B2 的判据 + mtime 范围口径 + mergeEncodingLint 合并函数）
           node --test .github/scripts/evidence-encoding.test.mjs
-          # #2455：ReleaseEvidence composite action 三步骤（waitForRun/checkDeployment/gateVerdict）轮询与 SHA 校验
-          node --test .github/scripts/release-evidence.test.mjs
 
   # ============================================================
   # Stage 6.7: 已收敛控件守卫的自检（守护的守护）
@@ -830,94 +787,20 @@ jobs:
         run: node --test scripts/complexity/path-encoding-review.test.mjs
 
   # ============================================================
-  # Stage 6.5: collector 端到端契约测试（spec #2671 / 票 #2672）
-  #   独立 Python 服务跑 fixture 进 → PG 行出；自带 postgres service，
-  #   本机无 DATABASE_URL 时测试类干净 skip，首跑在此 job（真 PG）。
-  # ============================================================
-  collector-test:
-    needs: [changes]
-    if: needs.changes.outputs.collector == 'true'
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:19.0-trixie
-        env:
-          POSTGRES_DB: forklift_test
-          POSTGRES_USER: testuser
-          POSTGRES_PASSWORD: testpass
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@v7
-
-      # 路径编码判据（#2885）：回显 core.quotepath 读数 + 用真实中文路径正反各证一次，
-      # 读数行 GIT_QUOTEPATH_RESULT 留进 job 日志。cwd 回仓库根：本 job 的 defaults.run.
-      # working-directory 不是仓库根，而脚本自己也会 git rev-parse --show-toplevel 定位（两重保险）。
-      - name: git 路径输出编码钉住（core.quotepath=false）
-        working-directory: ${{ github.workspace }}
-        run: bash scripts/check-git-quotepath.sh
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      - name: 安装 collector 依赖
-        run: python3 -m pip install -r collector/requirements.txt
-
-      - name: 端到端契约测试（fixture 进 → PG 行出，随机 schema）
-        env:
-          DATABASE_URL: postgres://testuser:testpass@localhost:5432/forklift_test?sslmode=disable
-        run: python3 -m unittest discover -s collector/tests -p 'test_*.py' -v
-
-  # ============================================================
-  # Stage 6.6：docx 正文块契约测试（票 #2975 / 规格 #2974）
-  # ============================================================
-  sidecar-test:
-    needs: [changes]
-    if: needs.changes.outputs.sidecar == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      # 解析器契约测试只用标准库；/convert-docx 端点测试要 import app.py（flask + Pillow），
-      # 不装依赖时那条用例会以 ImportError 整片判红（2026-11-29 #2976 实测）。
-      - name: 安装 sidecar 依赖（端点测试需要 flask / Pillow）
-        run: python3 -m pip install --disable-pip-version-check -r libreoffice-sidecar/requirements.txt
-
-      - name: docx 正文块与 /convert-docx 端点测试
-        run: python3 -m unittest discover -s libreoffice-sidecar/tests -p 'test_*.py' -v
-
-  # ============================================================
-  # Stage 7: CI 汇总 + testing 冒烟部署门禁
-  #   1) 汇总各 job 结论。本 job 的 check run 名（ci-summary）是 ruleset 配置的
-  #      必检状态检查，必须在每次分支 push 上运行并上报 success/failure，
-  #      不能被 skip —— skipped 不满足必检，PR 会永远停在 pending 无法合并。
-  #   2) CI 全绿且该分支有开启中的 PR 时，派发 CD workflow 部署 testing 冒烟。
+  # Stage 7: CI 汇总
+  #   汇总各 job 结论。本 job 的 check run 名（ci-summary）是 ruleset 配置的
+  #   必检状态检查，必须在每次分支 push 上运行并上报 success/failure，
+  #   不能被 skip —— skipped 不满足必检，PR 会永远停在 pending 无法合并。
   # ============================================================
   #   ⚠️ changes 必须在 needs 里（2026-09-28 修，真实缺陷 #2 / spec #1345）：它是所有子 job 的上游，
-  #   漏掉它时「changes 失败 ⇒ 子 job 全部 skipped ⇒ FAILED 为空 ⇒ 汇总 success」，
-  #   而 ci-summary 与 ensure-testing-smoke 是 ruleset 两条必检 + cd.yml 生产 gate 的 CI 判据 ⇒ 零检查的 PR 可直发 production。
-  #   两条锁见 scripts/ci-summary-needs.test.mjs（依赖闭包 + needs==check 清单相等），由 el-controls-selftest 跑。
+  #   漏掉它时「changes 失败 ⇒ 子 job 全部 skipped ⇒ FAILED 为空 ⇒ 汇总 success」。
+  #   锁见 scripts/ci-summary-needs.test.mjs（依赖闭包 + needs==check 清单相等），由 el-controls-selftest 跑。
   ci-summary:
-    needs: [changes, backend-lint, backend-test, frontend-check, mobile-test, collector-test, sidecar-test, pr-evidence-selftest, el-controls-selftest, security-scan, migration-check]
+    needs: [changes, backend-lint, backend-test, frontend-check, mobile-test, pr-evidence-selftest, el-controls-selftest, security-scan, migration-check]
     if: always()
     runs-on: ubuntu-latest
-    # 触发 CD workflow_dispatch 需要 actions:write；查分支 open PR 需要 pull-requests:read
     permissions:
-      actions: write
       contents: read
-      pull-requests: read
     steps:
       - name: 检查是否全部通过
         run: |
@@ -946,8 +829,6 @@ jobs:
           check "${{ needs.backend-test.result }}" "backend-test"
           check "${{ needs.frontend-check.result }}" "frontend-check"
           check "${{ needs.mobile-test.result }}" "mobile-test"
-          check "${{ needs.collector-test.result }}" "collector-test"
-          check "${{ needs.sidecar-test.result }}" "sidecar-test"
           check "${{ needs.pr-evidence-selftest.result }}" "pr-evidence-selftest"
           check "${{ needs.el-controls-selftest.result }}" "el-controls-selftest"
           check "${{ needs.migration-check.result }}" "migration-check"
@@ -961,47 +842,4 @@ jobs:
           fi
 
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**全部检查通过, 可以进入 CD 部署!**" >> $GITHUB_STEP_SUMMARY
-
-      # CI 全部通过后,主动触发 CD workflow
-      # gh CLI 需要 git 仓库上下文,必须先 checkout 代码
-      # !cancelled()：run 被并发取消时,if: always() 的 ci-summary 仍会执行,
-      # 不加这道判断会让「已被放弃的旧提交」照常派发部署（实测发生过）
-      - uses: actions/checkout@v7
-        if: success() && !cancelled() && github.event_name == 'push'
-
-      - name: 判定是否部署 testing
-        if: success() && !cancelled() && github.event_name == 'push'
-        id: deploy-gate
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # 只有开了 PR 的分支才值得占 testing 机器做冒烟：孤儿分支/试验分支直接跳过。
-          # 用 REST head=<owner>:<branch> 精确匹配（gh pr list --head 的 owner 前缀写法
-          # 在不同 gh 版本上表现不一致，已实测）
-          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" \
-                 --jq '(.[0].number // empty)')
-          if [ -z "$PR" ]; then
-            echo "分支 $GITHUB_REF_NAME 无开启中的 PR,跳过 testing 部署" >> "$GITHUB_STEP_SUMMARY"
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "deploy=true" >> "$GITHUB_OUTPUT"
-          echo ">>> 目标:PR #$PR → testing" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 触发 testing 部署
-        if: steps.deploy-gate.outputs.deploy == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # --ref 用分支名而非 master:让 CD run 的 head_sha == 被测 SHA,
-          # 生产 gate 之后能按这个 SHA 反查 testing 部署结论
-          echo ">>> 触发 CD workflow (testing), ref=$GITHUB_REF_NAME sha=$GITHUB_SHA"
-          gh workflow run cd.yml \
-            --ref "$GITHUB_REF_NAME" \
-            -f ref="$GITHUB_SHA" \
-            -f environment=testing
-          echo "✅ CD workflow 已触发 (env: testing)"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "**已触发 testing 冒烟部署 (commit: \`$GITHUB_SHA\`)**" >> "$GITHUB_STEP_SUMMARY"
+          echo "**全部检查通过!**" >> $GITHUB_STEP_SUMMARY

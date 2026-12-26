@@ -1,0 +1,48 @@
+{
+  "Inline": [
+    "bmp",
+    "doc",
+    "docx",
+    "gif",
+    "jpeg",
+    "jpg",
+    "mp4",
+    "pdf",
+    "png",
+    "ppt",
+    "pptx",
+    "webm",
+    "webp",
+    "xls",
+    "xlsx",
+    "zip"
+  ],
+  "Unsafe": [
+    "cjs",
+    "htm",
+    "html",
+    "js",
+    "mjs",
+    "svg",
+    "svgz",
+    "xhtml",
+    "xml"
+  ],
+  "Unknown": null,
+  "Prefixes": [
+    "app-assets",
+    "avatars",
+    "chapters",
+    "contributions",
+    "featured",
+    "featured/docx",
+    "featured/docx-media",
+    "images/ai-assistant",
+    "images/chapters",
+    "images/forum",
+    "images/questions",
+    "resumes",
+    "resumes/images",
+    "tutor-files"
+  ]
+}

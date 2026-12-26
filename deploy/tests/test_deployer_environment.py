@@ -35,8 +35,6 @@ def _make_deployer(**overrides):
     d.env_file = Path("/tmp/.env")
     d.backend_ref = "forklift-backend:v2"
     d.frontend_ref = "forklift-frontend:v2"
-    d.libreoffice_ref = "forklift-libreoffice:v2"
-    d.libreoffice_enabled = True
     d._compose = lambda: ["docker", "compose"]
     d.previous_images = {}
     for k, v in overrides.items():

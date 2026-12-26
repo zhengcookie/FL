@@ -50,7 +50,7 @@
                     <view v-for="(task, ti) in g.tasks" :key="task.code"
                         :class="['task-item', { 'task-item-last': ti == g.tasks.length - 1 }]">
                         <view class="task-icon-wrap">
-                            <image class="task-icon" :src="'https://cdn.gdyidao.cn/app-assets/points/' + taskIconFile(task.code, task.group)" mode="aspectFit"></image>
+                            <image class="task-icon" :src="'https://assets.gdyidao.cn/app-assets/points/' + taskIconFile(task.code, task.group)" mode="aspectFit"></image>
                         </view>
                         <view class="task-content">
                             <view class="task-title-row">

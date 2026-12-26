@@ -138,7 +138,7 @@ describe('商品详情页（#2518 第 5 刀）契约', () => {
   describe('⑤ 切图落位（image-assets.md：cdn app-assets 直出或包内字面量，禁 webp）', () => {
     it('商品图兜底走包内、注意事项图标走 cdn（2026-12-09 分包图迁 cdn）', () => {
       expect(PAGE).toContain('src="/static/icons/points-goods/goods-default.png"');
-      expect(PAGE).toContain('src="https://cdn.gdyidao.cn/app-assets/points/notice.png"');
+      expect(PAGE).toContain('src="https://assets.gdyidao.cn/app-assets/points/notice.png"');
     });
 
     it('goods-default 调色板 PNG 真的在包里，notice 不再占包内', () => {

@@ -21,8 +21,8 @@ describe('getSubdomain', () => {
     mockHostname('mentor.example.com')
     expect(getSubdomain()).toBe('tutor')
   })
-  it('manage. 解析为 admin', () => {
-    mockHostname('manage.example.com')
+  it('admin. 解析为 admin', () => {
+    mockHostname('admin.example.com')
     expect(getSubdomain()).toBe('admin')
   })
 })
@@ -52,6 +52,12 @@ describe('getDefaultWorkspaceBySubdomain', () => {
 })
 
 describe('buildSubdomainUrl', () => {
+  it('后台跳转只使用 admin 子域名', () => {
+    mockHostname('training.example.com')
+    expect(buildSubdomainUrl('admin', '/admin')).toBe('https://admin.example.com/admin')
+    mockHostname('manage.example.com')
+    expect(getSubdomain()).toBe('main')
+  })
   it('recruit 目标构建正确 URL', () => {
     mockHostname('training.example.com')
     const url = buildSubdomainUrl('recruit', '/recruit/resumes')
@@ -68,7 +74,7 @@ describe('isSameSiteUrl', () => {
     expect(isSameSiteUrl('https://training.example.com/forum/1')).toBe(true)
     expect(isSameSiteUrl('https://www.example.com/news')).toBe(true) // 门户站（独立 Nuxt 仓库，但仍是本站）
     expect(isSameSiteUrl('https://example.com/x')).toBe(true) // 根域名（nginx 301 到 www）
-    expect(isSameSiteUrl('https://manage.example.com/admin/x')).toBe(true)
+    expect(isSameSiteUrl('https://admin.example.com/admin/x')).toBe(true)
     expect(isSameSiteUrl('http://training.example.com/x')).toBe(true) // 协议不同也仍是本站
   })
 

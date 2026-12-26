@@ -73,14 +73,14 @@ function buildRoutes(): RouteRecordRaw[] {
 /** 兼容旧路径的重定向记录（/、/dashboard/*、/tutor/*）。 */
 const legacyRedirects: RouteRecordRaw[] = [
   // ========== 根路径兜底（IP 直连模式） ==========
-  // 官网已重构为独立 Nuxt 仓库（ADR-0001），Vue SPA 不再承载 '/'；
+  // 官网已重构为独立仓库（ADR-0001），Vue SPA 不再承载 '/'；
   // IP 直连模式下根路径按角色进入默认工作区
   {
     path: '/',
     redirect: () => {
       // 子域名已知（非 main / 非 IP 直连）→ 一律按**子域假想角色**落点（#1651 / ADR-0075）：
       // 不再按实际登录角色选工作区——那是 #1651 的根因（tutor/admin 的父域 Cookie 开
-      // training./recruit. 时被弹去 mentor./manage.）。身份校验交给守卫：不符角色由回落出口
+      // training./recruit. 时被弹去 mentor./admin.）。身份校验交给守卫：不符角色由回落出口
       // 的身份不变式清登录态回本子域登录页。IP 直连（getSubdomain 归 main）走原角色分支。
       const sub = getSubdomain()
       if (sub !== 'main') return getDefaultWorkspaceBySubdomain()

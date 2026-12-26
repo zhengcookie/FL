@@ -18,16 +18,15 @@ const (
 	FeaturedDocxDirPrefix     = "featured/docx"       // 内容精选导入的原始 Word（2026-11）
 	// FeaturedDocxMediaDirPrefix 内容精选 docx 正文块里的文档内图片（#2976，ADR-0114）。
 	// 独立子目录：块里只存 URL，图片不进原文档目录，清理与重转按前缀收窄。
-	FeaturedDocxMediaDirPrefix  = "featured/docx-media"
-	ContributionFileDirPrefix   = "contributions"          // 投稿附件文件
-	AvatarImageDirPrefix        = "avatars"                // 头像（走审核队列）
-	ResumeFileDirPrefix         = "resumes"                // 简历 PDF
-	ResumeImageDirPrefix        = "resumes/images"         // 简历工作照与证书原图
-	QuestionImageDirPrefix      = "images/questions"       // 题库题目图片
-	ChapterImageDirPrefix       = "images/chapters"        // 章节图文图片（可按章节分目录 images/chapters/<id>）
-	PortalProductImageDirPrefix = "images/portal-products" // 官网产品图片（#portal-media：对象存储 + WebP）
-	ChapterFileDirPrefix        = "chapters"               // 章节课件附件
-	TutorFileDirPrefix          = "tutor-files"            // 讲师文件库（分片上传，#2494）
+	FeaturedDocxMediaDirPrefix = "featured/docx-media"
+	ContributionFileDirPrefix  = "contributions"    // 投稿附件文件
+	AvatarImageDirPrefix       = "avatars"          // 头像（走审核队列）
+	ResumeFileDirPrefix        = "resumes"          // 简历 PDF
+	ResumeImageDirPrefix       = "resumes/images"   // 简历工作照与证书原图
+	QuestionImageDirPrefix     = "images/questions" // 题库题目图片
+	ChapterImageDirPrefix      = "images/chapters"  // 章节图文图片（可按章节分目录 images/chapters/<id>）
+	ChapterFileDirPrefix       = "chapters"         // 章节课件附件
+	TutorFileDirPrefix         = "tutor-files"      // 讲师文件库（分片上传，#2494）
 	// AppAssetDirPrefix 移动端代码包搬到 cdn 的静态资源（非用户上传、只读直出）。
 	// 不进 IsSiteAttachmentURL 语义（它不是附件），登记在此只为让 cdn 白名单只有一份来源。
 	AppAssetDirPrefix           = "app-assets"
@@ -36,8 +35,8 @@ const (
 
 // AttachmentDirPrefixes 全部附件目录前缀（顺序即登记顺序）。
 //
-// 用途：cdn 直出白名单（frontend/Caddyfile 的 @object_store）必须逐项覆盖本清单，
-// 由 backend/internal/deploy/caddy_topology_test.go 断言。新增上传子目录时
+// 用途：cdn 直出白名单（deploy/asset-policy.json）必须逐项覆盖本清单，
+// 由 backend/internal/deploy/asset_policy_test.go 断言。新增上传子目录时
 // **必须**在此登记——漏登记即漏白名单，表现为「对象在 RGW 里、cdn 却 404」。
 var AttachmentDirPrefixes = []string{
 	ForumImageDirPrefix,
@@ -51,7 +50,6 @@ var AttachmentDirPrefixes = []string{
 	ResumeImageDirPrefix,
 	QuestionImageDirPrefix,
 	ChapterImageDirPrefix,
-	PortalProductImageDirPrefix,
 	ChapterFileDirPrefix,
 	TutorFileDirPrefix,
 }
@@ -59,7 +57,7 @@ var AttachmentDirPrefixes = []string{
 // CDNServedPrefixes 需要 cdn 直出的全部前缀 = 只读静态资源 + 上传附件。
 //
 // 与 AttachmentDirPrefixes 分开：后者是「用户上传的附件」，前者是「cdn 白名单要覆盖的面」。
-// 判据 backend/internal/deploy/caddy_cdn_coverage_test.go 逐项断言本清单。
+// 判据 backend/internal/deploy/asset_policy_test.go 逐项断言本清单。
 var CDNServedPrefixes = append([]string{AppAssetDirPrefix}, AttachmentDirPrefixes...)
 
 // IsSiteAttachmentURL 判断 u 是否为本站在指定前缀下产生的附件 URL。两种形态：

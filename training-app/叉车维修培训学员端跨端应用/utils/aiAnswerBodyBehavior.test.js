@@ -39,7 +39,7 @@ const INLINE_UTS = path.join(__dirname, 'markdownInline.uts');
 const FORMAT_UTS = path.join(__dirname, 'format.uts');
 
 /** 站内基址只在这一处夹具出现：拼接口径归 `utils/format.resolveFileUrl`，本套件不重复实现它 */
-const API_BASE = 'https://api.gdyidao.cn/api';
+const API_BASE = 'https://service.gdyidao.cn/api';
 
 const SHELL_IMPORTS = ['IMAGE_ALT_FALLBACK', 'expandLegacyImageMarkers', 'parseMarkdown', 'resolveFileUrl', 'SUBSET_AI_ANSWER', 'splitInlineRuns', 'inlineRunsPlainText'];
 const SHELL_SRC = readText(SHELL_UTS);

@@ -32,7 +32,7 @@ func TestSaveImageCancellationStopsConversion(t *testing.T) {
 	defer cancel()
 	result := make(chan error, 1)
 	go func() {
-		_, err := store.SaveImageWithContext(ctx, []byte("image"), "upload.png", PortalProductImageDirPrefix)
+		_, err := store.SaveImageWithContext(ctx, []byte("image"), "upload.png", ChapterImageDirPrefix)
 		result <- err
 	}()
 	select {
@@ -62,17 +62,17 @@ func TestSaveImageConvertsToWebP(t *testing.T) {
 	defer server.Close()
 	st := &fileStoreMemStorage{}
 	store := NewFileStore(server.URL, st, zap.NewNop())
-	saved, err := store.SaveImage([]byte("png-bytes"), "abc.png", PortalProductImageDirPrefix)
+	saved, err := store.SaveImage([]byte("png-bytes"), "abc.png", ChapterImageDirPrefix)
 	if err != nil {
 		t.Fatalf("SaveImage 失败: %v", err)
 	}
 	if saved.ContentType != "image/webp" || !saved.WebP || saved.Size != len("webp-bytes") {
 		t.Fatalf("saved = %+v", saved)
 	}
-	if !strings.HasSuffix(saved.URL, ".webp") || !strings.Contains(saved.URL, PortalProductImageDirPrefix+"/") {
-		t.Fatalf("URL = %q，期望 %s 下的 .webp", saved.URL, PortalProductImageDirPrefix)
+	if !strings.HasSuffix(saved.URL, ".webp") || !strings.Contains(saved.URL, ChapterImageDirPrefix+"/") {
+		t.Fatalf("URL = %q，期望 %s 下的 .webp", saved.URL, ChapterImageDirPrefix)
 	}
-	if len(st.savedKeys) != 1 || !strings.HasPrefix(st.savedKeys[0], PortalProductImageDirPrefix+"/") {
+	if len(st.savedKeys) != 1 || !strings.HasPrefix(st.savedKeys[0], ChapterImageDirPrefix+"/") {
 		t.Fatalf("落盘 key = %v", st.savedKeys)
 	}
 }
@@ -86,7 +86,7 @@ func TestSaveImageKeepsOriginalWhenSidecarFallsBack(t *testing.T) {
 	for _, baseURL := range []string{server.URL, ""} {
 		st := &fileStoreMemStorage{}
 		store := NewFileStore(baseURL, st, zap.NewNop())
-		saved, err := store.SaveImage([]byte("png-bytes"), "abc.png", PortalProductImageDirPrefix)
+		saved, err := store.SaveImage([]byte("png-bytes"), "abc.png", ChapterImageDirPrefix)
 		if err != nil {
 			t.Fatalf("SaveImage 失败: %v", err)
 		}
@@ -103,7 +103,7 @@ func TestSaveImageKeepsOriginalWhenSidecarFallsBack(t *testing.T) {
 func TestSaveImagePropagatesStorageFailure(t *testing.T) {
 	st := &fileStoreMemStorage{failSave: io.ErrUnexpectedEOF}
 	store := NewFileStore("", st, zap.NewNop())
-	if _, err := store.SaveImage([]byte("png-bytes"), "abc.png", PortalProductImageDirPrefix); err == nil {
+	if _, err := store.SaveImage([]byte("png-bytes"), "abc.png", ChapterImageDirPrefix); err == nil {
 		t.Fatal("storage failure swallowed")
 	}
 }

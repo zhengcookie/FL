@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"forklift-training/internal/portalshowcase"
-	"os"
 	"time"
 
 	"go.uber.org/zap"
@@ -36,7 +34,6 @@ import (
 	"forklift-training/internal/note"
 	"forklift-training/internal/notification"
 	"forklift-training/internal/points"
-	"forklift-training/internal/portalproduct"
 	"forklift-training/internal/practicemode"
 	"forklift-training/internal/questionbank"
 	"forklift-training/internal/questioninteraction"
@@ -95,10 +92,6 @@ type Deps struct {
 	AIModelPort     aiassistant.ModelPort
 	ContentGenSvc   *core.ContentGenerateService
 	ExportStore     valuation.ExportStore
-
-	portalInquiryMailer core.MailSender
-	showcases           *portalshowcase.Service
-	portalProductSvc    *portalproduct.Service
 
 	CourseSvc            *course.Service
 	AdminSvc             *admin.Service
@@ -168,10 +161,6 @@ func NewDeps(cfg *config.Config, db *gorm.DB, st storage.Storage, logger *zap.Lo
 		SlideRenderer:   shared.slideRenderer,
 		NotificationSvc: shared.notifSvc,
 	}
-	if cfg.SMTP.Host != "" && cfg.SMTP.From != "" {
-		d.portalInquiryMailer = shared.mailSender
-	}
-
 	// 健康探针：只 Ping 不读表。api 层拿到的是一枚函数，不是 *gorm.DB（ADR-0056 §3）。
 	d.HealthProbe = func(ctx context.Context) error {
 		sqlDB, err := db.DB()
@@ -184,11 +173,6 @@ func NewDeps(cfg *config.Config, db *gorm.DB, st storage.Storage, logger *zap.Lo
 	// 各域装配：一行一域，顺序即依赖序（域之间只经 core 的共享单例交互）。
 	provideAuth(shared, d)
 	provideAI(shared, d)
-	d.portalProductSvc = portalproduct.New(db, d.FileSvc)
-	d.showcases = portalshowcase.New(db, d.portalProductSvc, os.Getenv("PORTAL_MEDIA_DIR"))
-	if err := d.showcases.PrivateStaging(context.Background()); err != nil {
-		logger.Warn("私有分片存储初始化失败，使用本地暂存", zap.Error(err))
-	}
 	provideForum(shared, d)
 	provideTraining(shared, d)
 	provideExam(shared, d)
@@ -198,34 +182,6 @@ func NewDeps(cfg *config.Config, db *gorm.DB, st storage.Storage, logger *zap.Lo
 	// 守护登记（ADR-0061 §1）：加守护 = 往这张表加一条，不需要在 cmd/server 里再手写一次 start。
 	// 闭包读 d 上的 service 字段（此刻已构造完），故登记排在各域装配之后。
 	d.Daemons = []daemon.Task{
-		{Name: "portal-media", Interval: 3 * time.Second, Run: func(ctx context.Context) {
-			if err := d.showcases.RunMedia(ctx); err != nil {
-				logger.Warn("媒体处理失败", zap.Error(err))
-			}
-		}},
-		{Name: "portal-showcase-translation", Interval: 3 * time.Second, Run: func(ctx context.Context) {
-			if err := d.showcases.Translate(ctx, d.AIModelPort); err != nil {
-				logger.Warn("官网内容翻译失败", zap.Error(err))
-			}
-		}},
-		{Name: "portal-product-translation", Interval: 3 * time.Second, Run: func(ctx context.Context) {
-			d.portalProductSvc.RunTranslations(ctx, d.AIModelPort, logger)
-		}},
-		// 官网产品媒体回收（#portal-media）：过期导入批次 + 孤儿媒体行/对象 + 前缀差集。
-		// 6 小时与本仓其它差集清理同节奏；空引用集/查询失败整轮放弃，单条失败下轮重试。
-		{Name: "portal-product-media-cleanup", Interval: 6 * time.Hour, Run: func(ctx context.Context) {
-			report, err := d.portalProductSvc.CleanupMedia(ctx, portalproduct.CleanupOptions{Write: true})
-			if err != nil {
-				logger.Warn("官网产品图片回收未全部完成", zap.Error(err))
-			}
-			if report.ExpiredBatchesRemoved > 0 || report.OrphanMediaRowsRemoved > 0 || report.PrefixObjectsRemoved > 0 {
-				logger.Info("官网产品图片回收完成",
-					zap.Int("expired_batches", report.ExpiredBatchesRemoved),
-					zap.Int("orphan_media", report.OrphanMediaRowsRemoved),
-					zap.Int("prefix_objects", report.PrefixObjectsRemoved),
-					zap.Int("failures", report.DeleteFailures))
-			}
-		}},
 		// 两个悬空文件清理都是 6 小时差集扫描（算法在各 service 里，这里只声明节奏）。
 		{Name: "forum-image-cleanup", Interval: 6 * time.Hour, Run: func(ctx context.Context) {
 			if cleaned := d.ForumImageSvc.CleanupOrphans(ctx); cleaned > 0 {

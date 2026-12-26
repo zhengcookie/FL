@@ -475,7 +475,7 @@ const HAND_DRAWN = ['antenna-stick', 'antenna-ball', 'm-head', 'm-face', 'm-ear'
 /** 吉祥物图像槽位：2026-11-14 起取设计稿导出的吉祥物（原为 `logo.png` 占位）；
  *  2026-12-09 起图搬 cdn `app-assets/`（主包瘦身，包内已删除），仍是同一张设计稿吉祥物。
  *  只锁「恰一处 + 在 mascot 盒内」，不锁尺寸与视觉——那归真机门。 */
-const MASCOT_SRC = 'https://cdn.gdyidao.cn/app-assets/login-mascot.png';
+const MASCOT_SRC = 'https://assets.gdyidao.cn/app-assets/login-mascot.png';
 
 function mascotFacts(src) {
   const all = stripAll(src);

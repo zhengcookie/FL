@@ -95,7 +95,7 @@ describe('#2518 第 4 刀（商城逐像素收口 824:6971）：默认书封 · 
   const card = read('pages/mall/components/mall-course-card.uvue');
 
   it('默认书封：cover_url 兜底走 cdn app-assets 直出（2026-12-09 分包图迁 cdn），五种书封不再占包内', () => {
-    expect(card).toMatch(/:src="'https:\/\/cdn\.gdyidao\.cn\/app-assets\/mall\/cover-' \+ coverNameOf\(title\) \+ '\.png'"/);
+    expect(card).toMatch(/:src="'https:\/\/assets\.gdyidao\.cn\/app-assets\/mall\/cover-' \+ coverNameOf\(title\) \+ '\.png'"/);
     for (const f of ['cover-ebook', 'cover-material-pro', 'cover-material-aux', 'cover-material-skill', 'cover-textbook']) {
       expect(h.exists(`pages/mall/static/${f}.png`)).toBe(false);
     }
@@ -107,7 +107,7 @@ describe('#2518 第 4 刀（商城逐像素收口 824:6971）：默认书封 · 
     const shopCard = read('pages/mall/components/mall-shop-card.uvue');
     expect(hot).toContain("from '../../../utils/mallCover'");
     expect(hot).toContain('return courseCoverName(title)');
-    expect(hot).toContain("https://cdn.gdyidao.cn/app-assets/mall/cover-' + coverNameOf(course.title) + '.png'");
+    expect(hot).toContain("https://assets.gdyidao.cn/app-assets/mall/cover-' + coverNameOf(course.title) + '.png'");
     // 三处消费面的纯 CSS 灰块兜底一并退役
     expect(page).not.toContain('product-img-placeholder');
     expect(card).not.toContain('product-img-placeholder');

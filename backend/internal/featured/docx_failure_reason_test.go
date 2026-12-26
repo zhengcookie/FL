@@ -26,7 +26,7 @@ import (
 // TestDocxFailureReasonClassifies 三档归类各认自己的形态，未知的一律兜底。
 //
 // 每条的原始错都是**生产里真出现过或真会出现**的形态（来源：登录日志里的样例、
-// libreoffice-sidecar/app.py 的返回串、filestore.ConvertDocx 的错前缀），不是编的。
+// infra-gateway/libreoffice/app.py 的返回串、filestore.ConvertDocx 的错前缀），不是编的。
 func TestDocxFailureReasonClassifies(t *testing.T) {
 	cases := []struct {
 		name string

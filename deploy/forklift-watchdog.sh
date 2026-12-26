@@ -70,10 +70,10 @@ ASSISTANT_HEALTH_URL=${WATCH_ASSISTANT_HEALTH_URL:-}
 # public_api：探「后端活没活」，与诊断功能解耦。原 /diagnosis/brands 随 PR #2265 删除；
 # 换成 /api/ai-assistant/models——它仍在、仍走统一信封，且不依赖对方 OSS/上游可用性
 # （配图链路是外部依赖，不该让外部抖动把整个后端判红）。
-PUBLIC_API_URL=${WATCH_PUBLIC_API_URL:-https://api.gdyidao.cn/api/ai-assistant/models}
+PUBLIC_API_URL=${WATCH_PUBLIC_API_URL:-https://service.gdyidao.cn/api/ai-assistant/models}
 # 反代探活的目标主机（#1760）：必须是**站群里的真实 Host**，不再是 localhost。
 # 留 WATCH_FE_HOST 覆盖口，是为了能在不打生产的前提下演练「探针失败必须变红」。
-FE_HOST=${WATCH_FE_HOST:-api.gdyidao.cn}
+FE_HOST=${WATCH_FE_HOST:-admin.gdyidao.cn}
 # disk_lxc：默认两段都清空 ⇒ 该面不适用。
 # lxc101（pve-01，VMID 101）是旧 v1 诊断助手的承载机，已于 2026-11-04 14:44 停机
 # （`pct status 101` ⇒ stopped）。停机前 7 天实测：真正的业务请求只有 13 条（11 条 chat +
@@ -226,7 +226,7 @@ probe_public_api() {
 
 # 前端「在跑」≠「在服务」：frontend 是 network_mode: host，compose 里 healthcheck 被显式
 # disable（#496 血账：host 网络下容器内 wget 跟随 301 → 证书不匹配 → 误报 unhealthy）。
-# 判据与 deploy/deploy.py 的宿主侧探活同口径（#483）：打 **api.<domain> 的 /health，只认 200**。
+# 判据与 deploy/deploy.py 的宿主侧探活同口径（#483）：打 **admin.<domain> 的 /health，只认 200**。
 #
 # 为什么不再打 https://localhost（#1760，2026-10-22 切换日实测）：
 # 那是 nginx 时代的事实 —— 443 上有 default_server 兜任何 Host。反代换成 Caddy 后没有

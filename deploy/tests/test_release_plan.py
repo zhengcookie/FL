@@ -187,7 +187,6 @@ class VersionedReleasePlanTest(unittest.TestCase):
             "backend": "registry:5000/org/backend:backend-old",
             "frontend": "registry:5000/org/frontend:frontend-old",
             "open_school": "registry:5000/org/backend:backend-old",
-            "libreoffice": "registry:5000/org/libreoffice:libreoffice-old",
         }
         plan = create_release_plan(
             env=self.env,
@@ -195,7 +194,6 @@ class VersionedReleasePlanTest(unittest.TestCase):
                 "backend": "b:new",
                 "frontend": "f:new",
                 "open_school": "b:new",
-                "libreoffice": "l:new",
             },
             decisions=None,
             migration_needed=False,
@@ -222,7 +220,6 @@ class VersionedReleasePlanTest(unittest.TestCase):
                     "backend": "b:new",
                     "frontend": "f:new",
                     "open_school": "b:new",
-                    "libreoffice": "l:new",
                 },
                 decisions=None,
                 migration_needed=False,
@@ -235,7 +232,6 @@ class VersionedReleasePlanTest(unittest.TestCase):
                     "backend": "unknown",
                     "frontend": "registry:5000/org/frontend:frontend-old",
                     "open_school": "registry:5000/org/backend:backend-old",
-                    "libreoffice": "registry:5000/org/libreoffice:libreoffice-old",
                 },
                 fallback_previous_topology=FakeTopology("placeholder").to_dict(),
             )

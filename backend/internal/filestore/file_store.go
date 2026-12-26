@@ -78,7 +78,7 @@ func (s *FileStore) Save(content []byte, filename, subfolder string) (string, er
 }
 
 // SavedFile 保存产物：调用方拿 URL 落库，还能知道实际内容类型、字节数与是否经 sidecar 转成 WebP。
-// SaveImage 与 Save 共用同一条写入实现（#portal-media：官网产品图片要记 type 与 byte_size）。
+// SaveImage 与 Save 共用同一条写入实现。
 type SavedFile struct {
 	URL         string
 	ContentType string

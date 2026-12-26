@@ -33,9 +33,6 @@ RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /bin/backfill-asset-d
 # 一次性运维命令（票 #2981 的存量 docx 正文块补转：ADR-0114）：
 #   docker compose -f deploy/docker-compose.prod.yml run --rm backend /app/bin/backfill-docx-blocks
 RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /bin/backfill-docx-blocks ./cmd/backfill-docx-blocks
-# 官网产品图片回收（ADR-0116）：过期导入批次 + 孤儿媒体行/对象 + 对象前缀差集（默认 dry-run，-write 才删）
-# 回填命令已随 000101 退役（PG 里的 content 列已删除）
-RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /bin/portal-media-cleanup ./cmd/portal-media-cleanup
 
 # ----- Runtime 阶段：轻量运行时镜像 -----
 FROM alpine:3.24
@@ -47,7 +44,6 @@ FROM alpine:3.24
 RUN apk add --no-cache \
         ca-certificates \
         tzdata \
-        ffmpeg \
         su-exec \
         wget && \
     cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
@@ -60,10 +56,9 @@ RUN addgroup -S app && adduser -S app -G app
 # /data 在镜像层预设属主，named volume 首次挂载会继承此权限（app 可写）
 # bind mount 场景需在宿主机设置目录权限，或通过 compose user: root override 由 entrypoint 修正
 RUN mkdir -p /app/bin /app/static/uploads/chapters /app/static/uploads/slides \
-        /data/uploads /data/reports /data/backups /data/private-showcase && \
+        /data/uploads /data/reports /data/backups && \
     chown -R app:app /app /data
 
-ENV PORTAL_MEDIA_DIR=/data/private-showcase
 WORKDIR /app
 
 # 从 builder 复制编译产物
@@ -72,7 +67,6 @@ COPY --from=builder /bin/open-school /app/bin/open-school
 COPY --from=builder /bin/migrate /app/bin/migrate
 COPY --from=builder /bin/backfill-asset-domain /app/bin/backfill-asset-domain
 COPY --from=builder /bin/backfill-docx-blocks /app/bin/backfill-docx-blocks
-COPY --from=builder /bin/portal-media-cleanup /app/bin/portal-media-cleanup
 
 # 复制迁移文件（启动时自动迁移需要）
 COPY --from=builder /build/migrations /app/migrations

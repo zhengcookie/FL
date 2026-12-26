@@ -80,20 +80,14 @@ LOG_STREAM = sys.stdout
 
 # 数据服务：只确保在跑，绝不因为应用镜像变更而重建（#2109 起 Redis 已退役，只剩 postgres）。
 DATA_SERVICES = ("postgres",)
-APP_SERVICES = ("libreoffice", "backend", "frontend", "open_school")
+APP_SERVICES = ("backend", "frontend", "open_school")
 # compose 中显式指定的容器名：用于清理同名但非本项目管理的残留容器（沿用旧脚本行为）。
 KNOWN_CONTAINERS = (
     "forklift-backend-prod",
     "forklift-open-school-prod",
     "forklift-frontend-prod",
     "forklift-pg-prod",
-    "forklift-libreoffice-prod",
 )
-APPARMOR_PROFILE_NAME = "docker-libreoffice"
-APPARMOR_PROFILE_SOURCE = Path(__file__).resolve().parent / "apparmor" / APPARMOR_PROFILE_NAME
-APPARMOR_ROOT = Path("/etc/apparmor.d")
-APPARMOR_PROFILES = Path("/sys/kernel/security/apparmor/profiles")
-APPARMOR_UNIX_FEATURE = Path("/sys/kernel/security/apparmor/features/network_v9/af_unix")
 
 
 # ======================================================================
@@ -442,7 +436,6 @@ class Deployer:
             self.env_file = self.deploy_path / ".env"
 
         self.profiles = [p.strip() for p in getenv("COMPOSE_PROFILES").split(",") if p.strip()]
-        self.libreoffice_enabled = "full" in self.profiles
         saved = self._load_saved_topology_environment()
         topology_environment = dict(saved)
         cd_environment = bool(os.environ.get("DEPLOY_ENVIRONMENT"))
@@ -488,7 +481,6 @@ class Deployer:
         self.image_tag = getenv("IMAGE_TAG", "latest")
         self.tag_backend = getenv("IMAGE_TAG_BACKEND") or self.image_tag
         self.tag_frontend = getenv("IMAGE_TAG_FRONTEND") or self.image_tag
-        self.tag_libreoffice = getenv("IMAGE_TAG_LIBREOFFICE") or self.image_tag
         self.registry_proxy = getenv("REGISTRY_PROXY").rstrip("/")
         self.registry_proxy_bind = getenv("REGISTRY_PROXY_BIND", "127.0.0.1")
         self.registry_mirror = getenv("REGISTRY_MIRROR", "ghcr.nju.edu.cn")
@@ -496,16 +488,13 @@ class Deployer:
         self.backend_ref = resolve_image("IMAGE_BACKEND", "BACKEND_IMAGE", self.tag_backend)
         self.open_school_ref = ""
         self.frontend_ref = resolve_image("IMAGE_FRONTEND", "FRONTEND_IMAGE", self.tag_frontend)
-        self.libreoffice_ref = resolve_image("IMAGE_LIBREOFFICE", "LIBREOFFICE_IMAGE", self.tag_libreoffice)
         # 未改写前的引用：代理回退 / 镜像源回退 / 旧镜像清理都以它为基准。
         self.backend_ref_orig = self.backend_ref
         self.frontend_ref_orig = self.frontend_ref
-        self.libreoffice_ref_orig = self.libreoffice_ref
         # 代理前缀改写（与旧脚本一致：.env 与镜像引用都用改写后的地址）。
         if self.registry_proxy:
             self.backend_ref = self._to_proxy(self.backend_ref)
             self.frontend_ref = self._to_proxy(self.frontend_ref)
-            self.libreoffice_ref = self._to_proxy(self.libreoffice_ref)
 
         self.health_retries = env_int("HEALTH_CHECK_RETRIES", 20)
         self.health_interval = env_int("HEALTH_CHECK_INTERVAL", 6)
@@ -601,7 +590,6 @@ class Deployer:
 
         self.backend_ref = rw(self.backend_ref_orig) or self.backend_ref
         self.frontend_ref = rw(self.frontend_ref_orig) or self.frontend_ref
-        self.libreoffice_ref = rw(self.libreoffice_ref_orig) or self.libreoffice_ref
 
     def _compose(self) -> List[str]:
         cmd = ["docker", "compose"]
@@ -694,8 +682,6 @@ class Deployer:
             "frontend": self.frontend_ref,
             "open_school": self.open_school_ref or self.backend_ref,
         }
-        if self.libreoffice_enabled:
-            images["libreoffice"] = self.libreoffice_ref
         return images
 
     def desired_app_image_ids(self) -> Dict[str, str]:
@@ -823,10 +809,7 @@ class Deployer:
         add("BACKEND_IMAGE", self.backend_ref or gv("BACKEND_IMAGE", "forklift-backend:latest"))
         add("OPEN_SCHOOL_IMAGE", self.open_school_ref)
         add("FRONTEND_IMAGE", self.frontend_ref or gv("FRONTEND_IMAGE", "forklift-frontend:latest"))
-        add("LIBREOFFICE_IMAGE", self.libreoffice_ref or gv("LIBREOFFICE_IMAGE", "forklift-libreoffice:latest"))
         add("DOMAIN", env_val(gv("DOMAIN", "localhost")))
-        add("TLS_MODE", gv("TLS_MODE", "auto"))  # 必须写出：compose 回落 auto，testing 会去申请公共证书（2026-10-22 实测）
-        add("CADDY_ACME_EMAIL", gv("CADDY_ACME_EMAIL"))
         add("UPLOAD_FOLDER", "/data/uploads")
         add("VOLUME_MOUNT_PATH", "/data")
         add("MAX_CONTENT_LENGTH_MB", "250")
@@ -838,7 +821,6 @@ class Deployer:
         add("R2_SECRET_ACCESS_KEY", env_val(gv("R2_SECRET_ACCESS_KEY")))
         add("R2_BUCKET", gv("R2_BUCKET"))
         add("R2_PUBLIC_DOMAIN", env_val(gv("R2_PUBLIC_DOMAIN")))
-        add("EDGE_ORIGIN_TOKEN", env_val(gv("EDGE_ORIGIN_TOKEN")))
         add("BACKEND_HOST_PORT", gv("BACKEND_HOST_PORT", "8080"))
         add("PG_VOLUME", getattr(self, "pg_volume", "") or gv("PG_VOLUME", "pgdata-prod"))
         add("UPLOADS_VOLUME", gv("UPLOADS_VOLUME", "uploads-data"))
@@ -959,7 +941,6 @@ class Deployer:
         log_warn(f"镜像加速代理未就绪（{self.registry_proxy}），本次改走国内镜像源 {self.registry_mirror or '（未配置）'}")
         self.backend_ref = self.backend_ref_orig
         self.frontend_ref = self.frontend_ref_orig
-        self.libreoffice_ref = self.libreoffice_ref_orig
         self._rewrite_to_mirror()
 
     def ensure_proxy_healthy(self) -> bool:
@@ -1109,8 +1090,6 @@ class Deployer:
         log_info(">>> 拉取最新镜像...")
         self.ensure_proxy_healthy()
         targets = [("后端", self.backend_ref), ("前端", self.frontend_ref)]
-        if self.libreoffice_enabled:
-            targets.append(("LibreOffice sidecar", self.libreoffice_ref))
         for name, image in targets:
             if not image:
                 continue
@@ -1188,7 +1167,7 @@ class Deployer:
 
     # ---------------------------------------------------------------- 备份
     def capture_previous_images(self) -> None:
-        """快照所有应用服务的当前镜像（含 libreoffice），回滚才能覆盖全部。"""
+        """快照所有应用服务的当前镜像，回滚才能覆盖全部。"""
         self.previous_images: Dict[str, str] = {}
         for service in self.desired_app_images():
             cid = self.compose_ps_id(service, include_stopped=False)
@@ -1247,7 +1226,7 @@ class Deployer:
         env_dump = ""
         try:
             for line in self.env_file.read_text(encoding="utf-8").splitlines():
-                if re.search(r"(DATABASE_URL|SECRET_KEY|JWT_SECRET_KEY|PASSWORD|API_KEY|R2_SECRET|R2_ACCESS_KEY|TENCENT_SMS_SECRET|EDGE_ORIGIN_TOKEN)", line):
+                if re.search(r"(DATABASE_URL|SECRET_KEY|JWT_SECRET_KEY|PASSWORD|API_KEY|R2_SECRET|R2_ACCESS_KEY|TENCENT_SMS_SECRET)", line):
                     continue
                 env_dump += line + "\n"
         except OSError:
@@ -1255,7 +1234,7 @@ class Deployer:
         backup_file.write_text(
             f"=== 备份时间: {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n"
             f"=== Git 提交: {getenv('IMAGE_TAG', 'unknown')} ===\n"
-            f"=== 镜像标签: backend={self.tag_backend} frontend={self.tag_frontend} libreoffice={self.tag_libreoffice} ===\n\n"
+            f"=== 镜像标签: backend={self.tag_backend} frontend={self.tag_frontend} ===\n\n"
             f"--- 运行中的容器 ---\n{ps_out}\n--- 当前镜像 ---\n{images_out}\n"
             f"--- 备份 .env（已过滤敏感项） ---\n{env_dump}\n"
             + (f"--- 数据库备份 ---\n文件: {db_file}\n" if db_file.exists() else ""),
@@ -1453,7 +1432,7 @@ class Deployer:
 
     # ---------------------------------------------------------------- 应用服务
     def plan_app(self) -> List[Decision]:
-        services = [s for s in APP_SERVICES if s != "libreoffice" or self.libreoffice_enabled]
+        services = list(APP_SERVICES)
         desired = self.desired_app_images()
         states = {name: self.service_state(name) for name in services}
         hashes = self.compose_config_hashes(services)
@@ -1519,7 +1498,7 @@ class Deployer:
 
         log_ok("后端健康检查通过")
         log_info(">>> 前端健康检查...")
-        fe_host = f"api.{getenv('DOMAIN', 'localhost')}"
+        fe_host = f"admin.{getenv('DOMAIN', 'localhost')}"
         frontend_ok = False
         code = "000"
         for attempt in range(1, self.health_retries + 1):
@@ -1578,10 +1557,10 @@ class Deployer:
         if self.keep_images <= 0:
             log_info("KEEP_IMAGES<=0，跳过旧镜像清理")
             return
-        repos = [self.backend_ref, self.frontend_ref, self.libreoffice_ref,
-                 self.backend_ref_orig, self.frontend_ref_orig, self.libreoffice_ref_orig]
+        repos = [self.backend_ref, self.frontend_ref,
+                 self.backend_ref_orig, self.frontend_ref_orig]
         if self.registry_mirror:
-            for orig in (self.backend_ref_orig, self.frontend_ref_orig, self.libreoffice_ref_orig):
+            for orig in (self.backend_ref_orig, self.frontend_ref_orig):
                 if orig.startswith("ghcr.io/"):
                     repos.append(f"{self.registry_mirror}/{orig[len('ghcr.io/'):]}")
         for repo in [r for r in repos if r]:
@@ -1637,7 +1616,6 @@ class Deployer:
                     "backend": self.backend_ref,
                     "frontend": self.frontend_ref,
                     "open_school": self.desired_app_images()["open_school"],
-                    "libreoffice": self.libreoffice_ref if self.libreoffice_enabled else "",
                 },
                 "migration_needed": migration,
                 "decisions": [
@@ -1664,39 +1642,6 @@ class Deployer:
         if cp.returncode != 0:
             raise DeployError(f"compose 配置校验失败:\n{(cp.stderr or cp.stdout or '').strip()}")
 
-    def ensure_libreoffice_apparmor_profile(self) -> None:
-        if not getattr(self, "libreoffice_enabled", False):
-            return
-        parser = shutil.which("apparmor_parser")
-        abi_tool = shutil.which("aa-features-abi")
-        if not parser:
-            raise DeployError("缺少 apparmor_parser，无法安装 LibreOffice sidecar AppArmor profile")
-        if not abi_tool:
-            raise DeployError("缺少 aa-features-abi，无法生成 LibreOffice sidecar AppArmor ABI")
-        if not APPARMOR_PROFILES.is_file():
-            raise DeployError("AppArmor 未启用，无法安装 LibreOffice sidecar profile")
-        try:
-            unix_feature = APPARMOR_UNIX_FEATURE.read_text(encoding="utf-8").strip()
-        except OSError as exc:
-            raise DeployError("当前内核未暴露 AppArmor Unix socket 能力，拒绝启动 LibreOffice sidecar") from exc
-        if unix_feature != "yes":
-            raise DeployError("当前内核不支持 AppArmor Unix socket 规则，拒绝启动 LibreOffice sidecar")
-        if not APPARMOR_PROFILE_SOURCE.is_file():
-            raise DeployError(f"缺少 AppArmor profile 资产: {APPARMOR_PROFILE_SOURCE}")
-
-        profile_path = APPARMOR_ROOT / APPARMOR_PROFILE_NAME
-        abi_path = APPARMOR_ROOT / "abi" / APPARMOR_PROFILE_NAME
-        try:
-            abi_path.parent.mkdir(parents=True, exist_ok=True)
-            self.run([abi_tool, "-x", "-w", str(abi_path)], capture=True)
-            content = APPARMOR_PROFILE_SOURCE.read_bytes()
-            if not profile_path.exists() or profile_path.read_bytes() != content:
-                profile_path.write_bytes(content)
-        except OSError as exc:
-            raise DeployError(f"写入 LibreOffice sidecar AppArmor profile 失败: {exc}") from exc
-        self.run([parser, "-Kr", str(profile_path)], capture=True)
-        log_ok("LibreOffice sidecar AppArmor profile 已安装")
-
     def deploy(self) -> None:
         self.preflight()
         # 先解析代理/镜像源，再写 .env —— 否则代理回退后 .env 里的镜像引用会与实际拉取路径不一致。
@@ -1705,7 +1650,6 @@ class Deployer:
         if self.mode != "local":
             self.write_env_file()
         self._validate_compose()
-        self.ensure_libreoffice_apparmor_profile()
         # 放在 .env 落盘之后：同名残留清理与后续 up / 变更计划必须用同一个 compose 项目名。
         self.cleanup_conflicting_containers()
         self.capture_previous_images()
@@ -1892,7 +1836,6 @@ class Deployer:
         except ReleasePlanError as exc:
             raise DeployError(str(exc)) from exc
         self.restore_previous_topology(plan)
-        self.ensure_libreoffice_apparmor_profile()
         self.apply_data(self.plan_data())
         self.wait_postgres()
         txn = ReleaseTransaction.restore(plan, DeployerEnvironment(self))

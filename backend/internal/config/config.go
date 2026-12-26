@@ -27,7 +27,7 @@ type Config struct {
 	UploadFolder          string
 	VolumeMountPath       string
 	MaxContentLength      int64
-	// LibreOfficeSidecarURL LibreOffice sidecar HTTP 地址(如 http://libreoffice:8000)。
+	// LibreOfficeSidecarURL LibreOffice sidecar HTTP 地址(如 http://infra-libreoffice:8000)。
 	// 为空时降级到本地 exec 调用(向后兼容)。
 	LibreOfficeSidecarURL string
 	// DiagnosisAssistantURL 外部诊断 RAG 助手（forklift-assistant 交付包）v2 基址。
@@ -263,7 +263,7 @@ func setDefaults() {
 	viper.SetDefault("database_url", "")
 	viper.SetDefault("cors_origins", "http://localhost:5173,http://localhost:5174,"+
 		"http://training.localhost:5173,http://valuation.localhost:5173,"+
-		"http://mentor.localhost:5173,http://manage.localhost:5173,http://recruit.localhost:5173")
+		"http://mentor.localhost:5173,http://admin.localhost:5173,http://recruit.localhost:5173")
 	viper.SetDefault("upload_folder", "")
 	viper.SetDefault("volume_mount_path", "")
 	viper.SetDefault("libreoffice_sidecar_url", "")

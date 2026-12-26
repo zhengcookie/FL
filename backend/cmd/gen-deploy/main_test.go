@@ -1,6 +1,3 @@
-// 本文件钉住 gen-deploy 的命令行契约 —— CI 的新鲜度锁直接调 `go run ./cmd/gen-deploy -only caddy`
-// （.github/workflows/ci.yml 的 frontend-check），所以「产物名写错 ⇒ 必须非零退出」这条要能被证伪：
-// 若 run() 变成「认不出名字就什么都不做、返回 nil」，那条锁会在产物根本没再生的情况下照绿。
 package main
 
 import (
@@ -30,10 +27,10 @@ func TestRunSelectsTargets(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"无参数：两份产物全部生成", nil, []string{"deploy/env.defaults", "frontend/Caddyfile"}},
+		{"无参数：两份产物全部生成", nil, []string{"deploy/env.defaults", "deploy/asset-policy.json"}},
 		{"-only env：只生成默认值文件", []string{"-only", "env"}, []string{"deploy/env.defaults"}},
-		// CI 用的就是这一条 —— 拼错这个取值等于把新鲜度锁变成空跑。
-		{"-only caddy：只覆写 Caddyfile 生成区", []string{"-only", "caddy"}, []string{"frontend/Caddyfile"}},
+
+		{"-only assets：只生成 资源策略", []string{"-only", "assets"}, []string{"deploy/asset-policy.json"}},
 		{"-out：显式路径只作用于 env.defaults", []string{"-out", "/tmp/env.defaults"}, []string{"deploy/env.defaults@/tmp/env.defaults"}},
 	}
 	for _, c := range cases {
@@ -59,8 +56,8 @@ func TestRunRejectsBadFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"-only 取值不是产物名（静默空跑就是假绿）", []string{"-only", "caddyz"}},
-		{"-only 传空产物名以外的值", []string{"-only", "env,caddy"}},
+		{"-only 取值不是产物名（静默空跑就是假绿）", []string{"-only", "assetsz"}},
+		{"-only 传空产物名以外的值", []string{"-only", "env,assets"}},
 		{"-out 与 -only 互斥", []string{"-out", "/tmp/x", "-only", "env"}},
 	}
 	for _, c := range cases {
@@ -79,7 +76,7 @@ func TestRunRejectsBadFlags(t *testing.T) {
 // TestFindTargetMatchesSpecs 产物名与生成器声明不许各自漂移：
 // -only 的可选值必须恰好是 targets 里登记的两份产物。
 func TestFindTargetMatchesSpecs(t *testing.T) {
-	for _, name := range []string{"env", "caddy"} {
+	for _, name := range []string{"env", "assets"} {
 		if _, ok := findTarget(name); !ok {
 			t.Errorf("-only %s 认不出来：CI/文档里的用法会直接失败", name)
 		}

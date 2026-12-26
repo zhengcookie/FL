@@ -16,49 +16,16 @@ sys.path.insert(0, str(DEPLOY_DIR))
 
 from effective_config import EffectiveConfig
 from topology import resolve_topology, snapshot_path_for, write_topology_snapshot
-WORKFLOW_PATH = ROOT / ".github" / "workflows" / "cd.yml"
 WATCHDOG_PATH = DEPLOY_DIR / "forklift-watchdog.sh"
 BACKUP_PATH = DEPLOY_DIR / "backup-daily.sh"
 
 
-class WorkflowTopologyTest(unittest.TestCase):
-    def setUp(self):
-        self.workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
-
-    def test_workflow_passes_environment_and_database_values_without_interpreting_mode(self):
-        lines = [line.strip() for line in self.workflow.splitlines()]
-        self.assertIn("DEPLOY_ENVIRONMENT: ${{ needs.gate.outputs.environment }}", lines)
-        self.assertIn("DB_MODE: ${{ vars.DB_MODE }}", lines)
-        self.assertIn("POSTGRES_IMAGE: ${{ vars.POSTGRES_IMAGE }}", lines)
-        self.assertIn("PG_VOLUME: ${{ secrets.PG_VOLUME }}", lines)
-        for name in ("DB_MODE", "POSTGRES_IMAGE", "PG_VOLUME"):
-            value_line = next(line for line in lines if line.startswith(name + ":"))
-            self.assertNotRegex(value_line, r"&&|\|\||==|!=")
-        self.assertNotRegex(self.workflow, r"if\s+.*DB_MODE|case\s+.*DB_MODE")
-        self.assertNotIn("POSTGRES_IMAGE:-postgres:18-alpine", self.workflow)
-        self.assertNotIn("PG_VOLUME=pgdata-testing-19", self.workflow)
-        self.assertIn("printf 'export DEPLOY_ENVIRONMENT=%q\\n'", self.workflow)
-
-    def test_upload_tar_contains_every_deploy_python_module(self):
-        start = self.workflow.index("tar czf /tmp/deploy-files.tar.gz")
-        end = self.workflow.index("scp -o ConnectTimeout=15", start)
-        tar_block = self.workflow[start:end]
-        modules = sorted((ROOT / "deploy").glob("*.py"))
-        self.assertGreaterEqual(len(modules), 4)
-        for module in modules:
-            with self.subTest(module=module.name):
-                self.assertIn(f"deploy/{module.name}", tar_block)
-
-    def test_upload_tar_contains_libreoffice_apparmor_profile(self):
-        start = self.workflow.index("tar czf /tmp/deploy-files.tar.gz")
-        end = self.workflow.index("scp -o ConnectTimeout=15", start)
-        tar_block = self.workflow[start:end]
-        self.assertIn("deploy/apparmor/docker-libreoffice", tar_block)
-        self.assertTrue((DEPLOY_DIR / "apparmor" / "docker-libreoffice").is_file())
-
-    def test_libreoffice_compose_uses_managed_apparmor_profile(self):
+class ComposeSidecarOwnershipTest(unittest.TestCase):
+    def test_fl_compose_does_not_own_the_libreoffice_service(self):
         compose = (DEPLOY_DIR / "docker-compose.prod.yml").read_text(encoding="utf-8")
-        self.assertIn("apparmor=docker-libreoffice", compose)
+        self.assertNotIn("\n  libreoffice:\n", compose)
+        self.assertNotIn("apparmor=docker-libreoffice", compose)
+        self.assertIn("infra-sidecar", compose)
 
 
 class ShellTopologyConsumerTest(unittest.TestCase):
@@ -114,8 +81,8 @@ exit 1
             "SMTP_HOST=smtp.example.test\n"
             "SMTP_USERNAME=ops@example.test\n"
             "SMTP_PASSWORD=not-a-real-secret\n"
-            "WATCH_PUBLIC_API_URL=https://api.example.test/api/ai-assistant/models\n"
-            "WATCH_FE_HOST=api.example.test\n"
+            "WATCH_PUBLIC_API_URL=https://service.example.test/api/ai-assistant/models\n"
+            "WATCH_FE_HOST=admin.example.test\n"
             "WATCH_DISK_CRIT_PCT=100\n",
             encoding="utf-8",
         )
@@ -164,7 +131,6 @@ exit 1
             config=EffectiveConfig(declarations={"DB_MODE": "docker", "PG_VOLUME": "pgdata-prod"}),
             environment={"IMAGE_TAG": "sha-current", "DB_MODE": mode},
             deploy_path=self.tmp,
-            profiles=("full",),
         )
         write_topology_snapshot(snapshot_path_for(self.tmp), topology)
         self.deploy_env.write_text(
@@ -211,7 +177,6 @@ exit 1
                 self.assertNotIn("jq ", source)
         watchdog = WATCHDOG_PATH.read_text(encoding="utf-8")
         self.assertNotIn("EXPECT_CONTAINERS=(forklift-", watchdog)
-        self.assertNotIn("forklift-libreoffice-prod", watchdog)
 
     def test_watchdog_uses_snapshot_containers_and_only_external_tls_probe(self):
         for mode in ("docker", "external"):

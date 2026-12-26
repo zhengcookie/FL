@@ -9,7 +9,7 @@
 //   3. authRequiredStep      —— 需登录而未登录（决策附带清登录态标记）
 //   4. subdomainRoleStep     —— 专属子域身份匹配（#1614）：已登录但角色与该子域缺席角色
 //                               不符 → 清登录态回本子域登录页。父域 Cookie 使学员登录态在
-//                               mentor./manage. 生效，须先判「不是本子域的人」，否则角色
+//                               mentor./admin. 生效，须先判「不是本子域的人」，否则角色
 //                               回落会被子域边界整页弹去 training
 //                               （#1651 补全：共号子域上的同一不变式落在回落出口，见 ADR-0075）
 //   5. roleStep              —— 角色校验
@@ -220,7 +220,7 @@ export const roleStep: GuardStep = (input, state) => {
 function workspaceFallback(input: GuardInput, state: GuardState): GuardDecision {
   // #1651 / ADR-0075 —— 回落出口的子域身份不变式：父域 Cookie 让任何登录态在所有子域生效，
   // 回落决策若把用户送向「当前子域之外的工作区」，会被 subdomainBoundaryStep 升级成整页跳转
-  // （tutor/admin 的 Cookie 开 training./recruit. 被弹去 mentor./manage.，即 #1614 的镜像）。
+  // （tutor/admin 的 Cookie 开 training./recruit. 被弹去 mentor./admin.，即 #1614 的镜像）。
   // 出口①（身份落点异域）：目标落点子域 ≠ 当前子域，或 admin/tutor 的静态落点子域 ≠ 当前
   // 子域（他们在共号子域上本就是「别人」，落点再同域也是替别人选的路）→ 清登录态回本子域
   // 登录页并携带回跳，让用户就地换身份。

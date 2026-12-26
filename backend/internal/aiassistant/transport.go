@@ -255,9 +255,6 @@ func (a *einoAIAdapter) CompleteStructured(ctx context.Context, featureKey strin
 	}
 	started := time.Now()
 	agent, configured := "valuation", a.structuredFormat
-	if featureKey == FeaturePortalProductTranslate {
-		agent, configured = "portal_product", ""
-	}
 	defer func() { a.recordModelCall(agent, featureKey, mc.Model, started, resultErr) }()
 	format, err := structuredOutputFormat(mc.BaseURL, configured)
 	if err != nil {

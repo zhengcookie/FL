@@ -58,7 +58,7 @@ func validateDocxConvertStatus(status string) error {
 	}
 }
 
-// DocxBlocksVersion 正文块契约版本，与 libreoffice-sidecar 的 BLOCKS_VERSION 同值。
+// DocxBlocksVersion 正文块契约版本，与 infra-gateway/libreoffice 的 BLOCKS_VERSION 同值。
 // 落库时连同 blocks 一起存成 {version, blocks}，读者端按版本决定怎么解释块。
 const DocxBlocksVersion = 1
 
@@ -281,7 +281,7 @@ func isTimeout(err error) bool {
 }
 
 // isDocumentConversionFailure sidecar 应答了、但这份文档没转出来。
-// 认得两种形态：① sidecar 回的 LibreOffice rc 失败串（见 libreoffice-sidecar/app.py 的
+// 认得两种形态：① sidecar 回的 LibreOffice rc 失败串（见 infra-gateway/libreoffice/app.py 的
 // `LibreOffice 转换 docx 失败(rc=…)`）；② 转换服务说产物是空的。
 func isDocumentConversionFailure(err error) bool {
 	msg := err.Error()

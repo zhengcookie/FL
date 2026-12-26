@@ -96,16 +96,16 @@ describe('题库练习原型位图契约（banner 与四入口）', () => {
   const list = read('pages/practice/components/practice-module-list.uvue');
 
   it('banner 走 cdn app-assets（2026-12-09 起 200 K 线按全局合计，分包图不进包）', () => {
-    expect(banner).toContain('src="https://cdn.gdyidao.cn/app-assets/practice/practice-banner.png"');
+    expect(banner).toContain('src="https://assets.gdyidao.cn/app-assets/practice/practice-banner.png"');
     expect(h.exists('pages/practice/static/practice-banner.png')).toBe(false);
     expect(banner).not.toMatch(/🏗️|banner-emoji|linear-gradient/);
   });
 
   it('四入口使用同套 3D 切片（cdn 直出），主包共用图仍走包内', () => {
     const cdnAssets = [
-      'https://cdn.gdyidao.cn/app-assets/practice/past-paper.png',
-      'https://cdn.gdyidao.cn/app-assets/practice/mock-exam.png',
-      'https://cdn.gdyidao.cn/app-assets/practice/mock-contest.png',
+      'https://assets.gdyidao.cn/app-assets/practice/past-paper.png',
+      'https://assets.gdyidao.cn/app-assets/practice/mock-exam.png',
+      'https://assets.gdyidao.cn/app-assets/practice/mock-contest.png',
     ];
     for (const asset of cdnAssets) {
       expect(grid).toContain(`src="${asset}"`);
@@ -449,4 +449,3 @@ describe('按卷练习承载（#2463：答题页新增 paper 承载 + 续练，�
     expect(pick(paperUtil, 'PAPER_NOT_FOUND_PREFIX')).toBe(transportPrefix);
   });
 });
-
