@@ -2,7 +2,7 @@
 # 目标：产出轻量 Go 后端镜像（LibreOffice 已拆分到 sidecar 容器）
 
 # ----- Builder 阶段：编译静态二进制 -----
-FROM golang:1.26.11-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 # 安装构建依赖（git 用于 go module 下载）
 RUN apk add --no-cache git ca-certificates tzdata
@@ -35,7 +35,7 @@ RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /bin/backfill-asset-d
 RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /bin/backfill-docx-blocks ./cmd/backfill-docx-blocks
 
 # ----- Runtime 阶段：轻量运行时镜像 -----
-FROM alpine:3.24
+FROM alpine:3.25
 
 # 安装运行时依赖（已移除 LibreOffice + poppler-utils + font-noto-cjk,改由 sidecar 容器提供）：
 # - ca-certificates tzdata su-exec：基础依赖
