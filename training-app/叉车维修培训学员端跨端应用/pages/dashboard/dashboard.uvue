@@ -64,7 +64,7 @@
                 <!-- 口径（#1608 §8⑤ 裁定：双轴改单轴，值域映射后端既有 filter；直播/录播、免费/付费两轴删除）
                      #2535：胶囊改等宽网格（设计稿 956_2984 三个胶囊平分一行） -->
                 <view class="filter-section">
-                    <text class="filter-label">口径</text>
+                    <!-- <text class="filter-label">口径</text> -->
                     <view class="filter-options">
                         <view v-for="(opt, idx) in filterOptions" :key="idx" class="filter-chip mb-20"
                             :class="{ 'filter-chip--active': selectedFilter === idx, 'filter-chip--last': idx === filterOptions.length - 1 }"

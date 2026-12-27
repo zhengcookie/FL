@@ -221,6 +221,17 @@ describe('左入口可见性（最近对话 / 会话列表，2026-10-27）', () 
     expect(nav).not.toMatch(/centerTitle/);
     expect(read(NAVBAR)).not.toMatch(/centerTitle/);
   });
+
+  it('⑥ 第一行默认字形受 leadingInSubtitle 抑制，panel 下沉到副标题行且保留 leftClick', () => {
+    const navBar = read(NAVBAR);
+    expect(navBar).toMatch(/<text v-else-if="leftIcon\.length > 0 && !suppressLeftGlyph" class="nav-bar-icon"/);
+    expect(navBar).toMatch(/const suppressLeftGlyph = computed\(\(\): boolean => \{\s*return props\.leadingInSubtitle && props\.subtitle\.length > 0\s*\}\)/);
+    expect(nav).toMatch(/:leading-in-subtitle="true"/);
+    expect(nav).toMatch(/<template #left><\/template>/);
+    expect(nav).toMatch(/<template #leading>[\s\S]*?class="nav-panel-box"/);
+    expect(navBar).toMatch(/<view v-if="leadingInSubtitle" class="nav-bar-subtitle-leading" @click="onLeftClick">/);
+    expect(navBar).toMatch(/<slot name="leading"><\/slot>/);
+  });
 });
 
 /** 左抽屉承载菜单（#2786）：取代退役的「右入口可见性」一组。 */
