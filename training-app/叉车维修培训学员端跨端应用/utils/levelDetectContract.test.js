@@ -129,7 +129,7 @@ const GIT_PATH_REGISTRY = [
   { file: 'scripts/lib/auto-screenshot.ps1', kind: 'decoded', sites: 1, evidence: 'ConvertFrom-GitQuotedPath',
     note: '1270 两条 --name-only 都带 --relative，输出过解码器（S14 另有断言）' },
   { file: 'scripts/lib/behavior-subset.ps1', kind: 'quotepath-off', sites: 2, evidence: 'core.quotepath=false',
-    note: '54/55 的 diff --name-only 与 ls-files --others 走同一条 argv（57 行加 -c core.quotepath=false）' },
+    note: 'merge-base 与 diff --name-only / ls-files --others 均带 -c core.quotepath=false，中文改动路径不转义' },
   { file: 'scripts/lib/gate-commit.ps1', kind: 'quotepath-off', sites: 1, evidence: 'core.quotepath=false',
     note: '#2874 补的：141 判 docs/verification/ 归档-only，此前缺解码 ⇒ 归档名含中文时恒判非归档' },
   { file: 'scripts/lib/hx-noop.ps1', kind: 'allow-count', sites: 1, evidence: '$statusOk = ($LASTEXITCODE -eq 0)',
@@ -237,4 +237,3 @@ describe('git 路径输出收口（#2874：裸调用守卫 + 允许列表）', (
     expect(gate).toMatch(/-c core\.quotepath=false[^\r\n]*diff --name-only --relative/);
   });
 });
-

@@ -12,16 +12,24 @@
 
 Matt 负责「把一件事做对」，tstack 只提供措辞与交接规范，FL 负责「能不能合」。**交付动作没有第二个入口**——提交 / 推送 / 开 PR / 合并 / 收尾一律按八步第 7、8 步与根 `docs/agents/release.md`；任何通用技能与 FL 规则冲突时**一律让位 FL**。
 
+## 按档位取技能（先判断，再加载）
+
+按 [`check-routing.md`](check-routing.md) 定档，**技能是可选方法，不是开工仪式**。只有命中下表或用户要求，且当前步骤确实需要时才读对应 `SKILL.md`；不预读全部技能，不因近似描述自动调用，现有规则够用直接做。
+
+- **轻量**：不默认澄清、TDD、审查或归因循环；需求确不清、行为测试确需先写或根因确实难定，才取对应的一个技能。
+- **标准**：只取业务需要的方法（测试先行用 `tdd`；根因难定用 `diagnosing-bugs`）；用户要求或有实质风险才选一种评审，不搬 `implement` 全套。
+- **完整**：按真实风险加深分析，每轮须有明确待证问题；`code-review`（规范 / 规格）与 `review-code`（穷举缺陷）二选一，不无条件叠跑近似技能。
+
 ## Matt 开发层：职责与调用边界
 
 | 技能 | 在本线干什么 | 边界（不许越的线） |
 | --- | --- | --- |
 | `grilling` | 需求澄清、把模糊处问清（人唤） | 已明确的票不必再烤；产出回写票或 ADR，别只留在会话里 |
 | `to-spec` → `to-tickets` | 写成 spec、拆成票 | 票落 GitHub Issues（`gh`），label 按本线五个 triage role；**`implement-spec` 在本仓禁用** |
-| `implement` | 按票实现：先 tdd，再 code-review | 它的收尾句是「把改动提交到当前分支」——**在本线必须落成八步第 2–6 步 + 走 `release.md`**，绝不在 `master` 上提交、绝不跳过门禁 |
-| `tdd` | 红-绿-重构，先写测试 | 本线两腿（`jest.config.unit.js` 接线 / `jest.config.behavior.js` 行为）各有归属，选错腿 = 0 套件假绿，归属问 `node scripts/classify-guards.mjs` |
-| `code-review`（Matt） | 评审：标准轴 + 规格轴，两路子 agent 并行 | 对象是「从某个基点以来的改动」；**与 tstack 的 `review-code` 是两个物件**（见「重复能力」节） |
-| `diagnosing-bugs` | 困难 bug 与性能回退的归因循环 | 归因结论回写票；修完仍走八步 |
+| `implement` | 可选的按票实现方法：需要哪一步才用其中的 TDD / code-review | 不是每票必调；它的收尾句是「把改动提交到当前分支」——**在本线必须落成八步第 2–6 步 + 走 `release.md`**，绝不在 `master` 上提交、绝不跳过门禁 |
+| `tdd` | 行为适合测试先行时使用：红-绿-重构 | 本线两腿（`jest.config.unit.js` 接线 / `jest.config.behavior.js` 行为）各有归属，选错腿 = 0 套件假绿，归属问 `node scripts/classify-guards.mjs` |
+| `code-review`（Matt） | 按需评审：标准轴 + 规格轴，两路子 agent 并行 | 对象是「从某个基点以来的改动」；**与 tstack 的 `review-code` 是两个物件**（见「重复能力」节），不默认叠跑 |
+| `diagnosing-bugs` | 难复现的 bug 与性能回退的归因循环 | 已能直接定位的简单 Bug 不走循环；归因结论回写票，修完仍走八步 |
 
 ## tstack 交付层：FL 落点
 

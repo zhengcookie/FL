@@ -24,6 +24,7 @@ const { withUtf8Discipline } = require('./probeSpawn.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const TOOL = path.join(ROOT, 'scripts', 'behavior-suite-deps.mjs');
+const GUARD_SPLIT = path.join(ROOT, 'scripts', 'lib', 'guard-split.js');
 const SCRIPT = path.join(ROOT, 'scripts', 'dev-finish.ps1');
 const SUBSET_LIB = path.join(ROOT, 'scripts', 'lib', 'behavior-subset.ps1');
 // #2175：Invoke-BehaviorLeg 在函数体内 dot-source 采集层库；被 AST 抽取外置执行时那里 $PSScriptRoot 是空串
@@ -79,6 +80,43 @@ const FAKE_JEST = [
   '',
 ].join('\n');
 
+// 真映射的独立夹具：只复制映射器与它唯一的判据源，把仓库放进真实的
+// `training-app/叉车维修培训学员端跨端应用/` 子目录，验证收集器交出的仓库相对路径
+// 能被真工具消费。空执行器只记录被调起的套件，判「计划 = 实际」而不额外跑假用例。
+const BASELINE_JEST = [
+  "'use strict';",
+  "const fs = require('node:fs');",
+  "const path = require('node:path');",
+  "const dir = path.join(__dirname, 'baseline-repo', 'training-app', '叉车维修培训学员端跨端应用', 'utils');",
+  "if (process.argv.includes('--listTests')) {",
+  "  fs.readdirSync(dir).filter((f) => f.endsWith('.test.js')).sort()",
+  "    .forEach((f) => console.log(path.join(dir, f)));",
+  '  process.exit(0);',
+  '}',
+  "const at = process.argv.indexOf('--runTestsByPath');",
+  'const suite = process.argv[at + 1];',
+  "fs.appendFileSync(path.join(__dirname, 'calls.log'), path.basename(suite) + '\\n');",
+  "console.log('Test Suites: 1 passed, 1 total');",
+  "console.log('Tests: 1 passed, 1 total');",
+  "console.log('Time: 0.01 s');",
+  'process.exit(0);',
+  '',
+].join('\n');
+
+const FIXTURE_BEHAVIOR = (target) => [
+  "'use strict';",
+  "const path = require('node:path');",
+  "require('child_process');",
+  `module.exports = path.join(__dirname, '${target}');`,
+  '',
+].join('\n');
+// 生成 PowerShell 源码列表时，只把夹具行为源的行原样嵌入单引号 here-string。
+const fixtureBehaviorSource = FIXTURE_BEHAVIOR('delta.uts');
+const fixtureBehaviorLines = fixtureBehaviorSource.trimEnd().split('\n');
+if (fixtureBehaviorLines.some((line) => line.startsWith("'@"))) {
+  throw new Error('夹具行为源不得包含单引号 here-string 终止符');
+}
+
 /**
  * 一次真跑四件事（同一个 harness 进程，省掉四次 pwsh 启动）：
  *   legSubset  —— 假 jest 列 3 个套件、只交 2 个 ⇒ 只这 2 个起进程、planned=2、退出码 0
@@ -86,6 +124,8 @@ const FAKE_JEST = [
  *   resultLine —— `Write-UnitGateArtifacts -Mode changed` 的首 token / mode 字段；默认模式逐字不变
  *   subset     —— 真调 `Get-BehaviorSubset`（与 node 工具同源；改动清单固定一份，**不读工作树**）；工具路径不存在 ⇒ Ok=$false
  *   changedGit —— 临时 git 仓库：已跟踪改动 + **未跟踪** 文件都要在清单里
+ *   baseline   —— 临时真 git 仓库逐状态取证：未暂存 / 已暂存 / 已提交 / 提交后再改无关文件 /
+ *                 新源文件 + 相关行为测试 / 连续两次提交；每次都走真收集器、真映射、真调用协议
  */
 function runHarness() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-2034-'));
@@ -99,9 +139,47 @@ function runHarness() {
   const inputPath = path.join(root, 'input.json');
   const resultPath = path.join(root, 'result.json');
   const harnessPath = path.join(root, 'harness.ps1');
+  const fixtureRepo = path.join(root, 'baseline-repo');
+  const mobileSeg = 'training-app/叉车维修培训学员端跨端应用';
+  const fixtureMobile = path.join(fixtureRepo, ...mobileSeg.split('/'));
+  fs.mkdirSync(path.join(fixtureMobile, 'scripts', 'lib'), { recursive: true });
+  fs.mkdirSync(path.join(fixtureMobile, 'utils'), { recursive: true });
+  fs.mkdirSync(path.join(fixtureMobile, 'docs'), { recursive: true });
+  fs.copyFileSync(TOOL, path.join(fixtureMobile, 'scripts', 'behavior-suite-deps.mjs'));
+  fs.copyFileSync(GUARD_SPLIT, path.join(fixtureMobile, 'scripts', 'lib', 'guard-split.js'));
+  for (const name of ['alpha', 'gamma', 'unrelated']) {
+    fs.writeFileSync(path.join(fixtureMobile, 'utils', `${name}.uts`), `export const ${name.toUpperCase()} = 1\n`, 'utf8');
+  }
+  fs.writeFileSync(
+    path.join(fixtureMobile, 'utils', 'consumer.uts'),
+    "import { ALPHA } from './alpha'\nexport const CONSUMER = ALPHA\n",
+    'utf8'
+  );
+  for (const name of ['alpha', 'consumer', 'gamma', 'unrelated']) {
+    fs.writeFileSync(path.join(fixtureMobile, 'utils', `${name}Behavior.test.js`), FIXTURE_BEHAVIOR(`${name}.uts`), 'utf8');
+  }
+  // 非空接线腿是 splitSuites 的前提；它不在行为腿映射里，不应被 -Changed 调起。
+  fs.writeFileSync(
+    path.join(fixtureMobile, 'utils', 'wiringContract.test.js'),
+    "const fs = require('node:fs');\nconst path = require('node:path');\nmodule.exports = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');\n",
+    'utf8'
+  );
+  fs.writeFileSync(path.join(fixtureMobile, 'README.md'), '# fixture\n', 'utf8');
+  fs.writeFileSync(path.join(fixtureMobile, 'docs', 'notes.md'), '# notes\n', 'utf8');
+  fs.writeFileSync(path.join(root, 'baseline-jest.cjs'), BASELINE_JEST, 'utf8');
   fs.writeFileSync(
     inputPath,
-    JSON.stringify({ script: SCRIPT, subsetLib: SUBSET_LIB, captureLib: CAPTURE_LIB, legDir, projectDir: ROOT, tmp: root }),
+    JSON.stringify({
+      script: SCRIPT,
+      subsetLib: SUBSET_LIB,
+      captureLib: CAPTURE_LIB,
+      legDir,
+      projectDir: ROOT,
+      tmp: root,
+      fixtureRepo,
+      fixtureMobile,
+      baselineRunner: `node "${path.join(root, 'baseline-jest.cjs')}"`,
+    }),
     'utf8'
   );
 
@@ -177,10 +255,67 @@ function runHarness() {
     "[System.IO.File]::WriteAllText((Join-Path $repo 'tracked.txt'), 'x')",
     '& git -C $repo add tracked.txt 2>$null',
     '& git -C $repo commit -qm init 2>$null',
+    '& git -C $repo update-ref refs/remotes/origin/master HEAD',
     "[System.IO.File]::WriteAllText((Join-Path $repo 'tracked.txt'), 'y')",
     "[System.IO.File]::WriteAllText((Join-Path $repo '新页.uvue'), 'z')",
     '$gitPaths = @(Get-ChangedPathsForSubset -ProjectDir $repo)',
     "$out['changedGit'] = @{ paths = ($gitPaths -join '|') }",
+    '',
+    '# ---- ⑥ 真 Git 生命周期：收集器和真映射工具的总线 ----',
+    '$repoGit = $spec.fixtureRepo',
+    '$mobile = $spec.fixtureMobile',
+    '$out[\'baseline\'] = [ordered]@{}',
+    '& git -C $repoGit init -q -b main 2>$null',
+    '& git -C $repoGit config user.email a@b.c',
+    '& git -C $repoGit config user.name t',
+    '& git -C $repoGit config core.autocrlf false',
+    '& git -C $repoGit add -- . 2>$null',
+    '& git -C $repoGit commit -qm base 2>$null',
+    '& git -C $repoGit update-ref refs/remotes/origin/master HEAD',
+    'function Invoke-FixtureGit([string[]]$GitArgs, [string]$What) {',
+    '  Push-Location -LiteralPath $mobile',
+    '  try {',
+    '    $text = (& git -c core.quotepath=false @GitArgs 2>&1 | Out-String)',
+    '    if ($LASTEXITCODE -ne 0) { throw "夹具 $What 失败（exit $LASTEXITCODE）：$text" }',
+    '  } finally { Pop-Location }',
+    '}',
+    'Invoke-FixtureGit @(\'switch\', \'-c\', \'feat/p0\') \'create feature branch\'',
+    'function Save-Baseline([string]$label) {',
+    '  $paths = @(Get-ChangedPathsForSubset -ProjectDir $mobile)',
+    '  $info = Get-BehaviorSubset -ProjectDir $mobile -Changed $paths',
+    '  $reasons = [ordered]@{}',
+    '  $lines = @($info.Explain)',
+    '  for ($i = 0; $i -lt $lines.Count - 1; $i++) {',
+    "    if ($lines[$i] -match '^  (utils/.+\\.test\\.js)$') { $reasons[$Matches[1]] = (($lines[$i + 1]) -replace '^\\s+← ', '').Trim() }",
+    '  }',
+    '  $callLog = Join-Path $spec.tmp \'calls.log\'',
+    '  Remove-Item -LiteralPath $callLog -ErrorAction SilentlyContinue',
+    '  $run = Invoke-BehaviorLeg -ProjectDir $mobile -Runner $spec.baselineRunner -StallSeconds 30 -TotalTimeoutSeconds 0 -OnlySuites @($info.Subset)',
+    '  $calls = @()',
+    '  if (Test-Path -LiteralPath $callLog) { $calls = @(Get-Content -LiteralPath $callLog | Where-Object { $_.Trim() }) }',
+    "  $out['baseline'][$label] = @{ paths = @($paths); ok = $info.Ok; error = $info.Error; total = $info.Total; subset = @($info.Subset); reasons = $reasons; calls = @($calls); planned = $run.Planned; completed = $run.Completed; discovered = $run.Discovered; exitCode = $run.ExitCode; output = $run.Output }",
+    '}',
+    "$alphaPath = Join-Path $mobile 'utils/alpha.uts'",
+    "$notesPath = Join-Path $mobile 'docs/notes.md'",
+    "$deltaPath = Join-Path $mobile 'utils/delta.uts'",
+    "$deltaTestPath = Join-Path $mobile 'utils/deltaBehavior.test.js'",
+    "[System.IO.File]::WriteAllText($alphaPath, \"export const ALPHA = 2`n\")",
+    "Save-Baseline 'A_unstaged'",
+    'Invoke-FixtureGit @(\'add\', \'--\', \'utils/alpha.uts\') \'stage alpha\'',
+    "Save-Baseline 'A_staged'",
+    'Invoke-FixtureGit @(\'commit\', \'-m\', \'change alpha\') \'commit alpha\'',
+    "Save-Baseline 'B_committed'",
+    "[System.IO.File]::WriteAllText($notesPath, \"# notes (unrelated change)`n\")",
+    "Save-Baseline 'C_after_commit_unrelated'",
+    'Invoke-FixtureGit @(\'restore\', \'--\', \'docs/notes.md\') \'restore notes\'',
+    "[System.IO.File]::WriteAllText($deltaPath, \"export const DELTA = 1`n\")",
+    "[System.IO.File]::WriteAllText($deltaTestPath, @'",
+    ...fixtureBehaviorLines,
+    "'@)",
+    "Save-Baseline 'D_new_source_and_behavior'",
+    'Invoke-FixtureGit @(\'add\', \'--\', \'utils/delta.uts\', \'utils/deltaBehavior.test.js\') \'stage delta\'',
+    'Invoke-FixtureGit @(\'commit\', \'-m\', \'add delta with its behavior suite\') \'commit delta\'',
+    "Save-Baseline 'E_two_commits'",
     '',
     'ConvertTo-Json -InputObject $out -Depth 6 -Compress | Set-Content -LiteralPath \'' + resultPath + '\' -Encoding UTF8',
     "'DONE'",
@@ -376,8 +511,79 @@ describeWin('#2034 行为腿受影响子集：接线（假 jest / 真 Invoke-Beh
 
   test('S5: 改动清单含未跟踪文件（新写的 .uts/.uvue 还没 git add 时不能被漏掉）', () => {
     const paths = ctx.changedGit.paths.split('|');
-    expect(paths).toContain('tracked.txt'); // 已跟踪改动（git diff HEAD）
+    expect(paths).toContain('tracked.txt'); // 已跟踪改动（merge-base 到工作树的 diff）
     expect(paths).toContain('新页.uvue'); // 未跟踪新增（git ls-files --others）
+  });
+
+  test('B1: 未暂存 / 已暂存 / 已提交都选同一受影响子集，实际只调用这些套件', () => {
+    for (const state of ['A_unstaged', 'A_staged', 'B_committed']) {
+      const s = ctx.baseline[state];
+      expect(s.ok).toBe(true);
+      expect(s.paths).toEqual(['training-app/叉车维修培训学员端跨端应用/utils/alpha.uts']);
+      expect(s.subset).toEqual(['utils/alphaBehavior.test.js', 'utils/consumerBehavior.test.js']);
+      expect(s.reasons['utils/alphaBehavior.test.js']).toContain('direct:alpha.uts');
+      expect(s.reasons['utils/consumerBehavior.test.js']).toContain('import-closure:consumer.uts');
+      expect(s.calls).toEqual(['alphaBehavior.test.js', 'consumerBehavior.test.js']);
+      expect(s.planned).toBe(s.subset.length);
+      expect(s.completed).toBe(s.planned);
+      expect(s.discovered).toBe(5);
+      expect(s.exitCode).toBe(0);
+    }
+  });
+
+  test('B2: 提交后再改无关文件不会冲掉已提交改动引起的子集；受影响范围仍按净改动计算', () => {
+    const s = ctx.baseline.C_after_commit_unrelated;
+    expect(s.ok).toBe(true);
+    expect(s.paths).toEqual([
+      'training-app/叉车维修培训学员端跨端应用/docs/notes.md',
+      'training-app/叉车维修培训学员端跨端应用/utils/alpha.uts',
+    ]);
+    expect(s.subset).toEqual(['utils/alphaBehavior.test.js', 'utils/consumerBehavior.test.js']);
+    expect(s.calls).toEqual(['alphaBehavior.test.js', 'consumerBehavior.test.js']);
+    expect(s.planned).toBe(2);
+    expect(s.discovered).toBe(5);
+    expect(s.exitCode).toBe(0);
+  });
+
+  test('B3: 新源文件 + 相关未跟踪行为套件都能被映射，并从新套件起执行', () => {
+    const s = ctx.baseline.D_new_source_and_behavior;
+    expect(s.ok).toBe(true);
+    expect(s.paths).toEqual([
+      'training-app/叉车维修培训学员端跨端应用/utils/alpha.uts',
+      'training-app/叉车维修培训学员端跨端应用/utils/delta.uts',
+      'training-app/叉车维修培训学员端跨端应用/utils/deltaBehavior.test.js',
+    ]);
+    expect(s.subset).toEqual([
+      'utils/alphaBehavior.test.js',
+      'utils/consumerBehavior.test.js',
+      'utils/deltaBehavior.test.js',
+    ]);
+    expect(s.reasons['utils/deltaBehavior.test.js']).toContain('direct:delta.uts');
+    expect(s.calls).toEqual(['alphaBehavior.test.js', 'consumerBehavior.test.js', 'deltaBehavior.test.js']);
+    expect(s.planned).toBe(3);
+    expect(s.discovered).toBe(6);
+    expect(s.exitCode).toBe(0);
+  });
+
+  test('B4: 连续两次提交仍保留第一次的受影响套件；未命中的兄弟套件不调用', () => {
+    const s = ctx.baseline.E_two_commits;
+    expect(s.ok).toBe(true);
+    expect(s.paths).toEqual([
+      'training-app/叉车维修培训学员端跨端应用/utils/alpha.uts',
+      'training-app/叉车维修培训学员端跨端应用/utils/delta.uts',
+      'training-app/叉车维修培训学员端跨端应用/utils/deltaBehavior.test.js',
+    ]);
+    expect(s.subset).toEqual([
+      'utils/alphaBehavior.test.js',
+      'utils/consumerBehavior.test.js',
+      'utils/deltaBehavior.test.js',
+    ]);
+    expect(s.calls).toEqual(['alphaBehavior.test.js', 'consumerBehavior.test.js', 'deltaBehavior.test.js']);
+    expect(s.calls).not.toContain('gammaBehavior.test.js');
+    expect(s.calls).not.toContain('unrelatedBehavior.test.js');
+    expect(s.planned).toBe(3);
+    expect(s.discovered).toBe(6);
+    expect(s.exitCode).toBe(0);
   });
 });
 
@@ -391,9 +597,19 @@ describe('#2034 行为腿受影响子集：脚本接线（读源码，钉「不�
     expect(src).toMatch(/\[switch\]\$Changed/);
     const pkg = JSON.parse(readText(path.join(ROOT, 'package.json')));
     expect(pkg.scripts['test:unit:changed']).toContain('scripts/dev-finish.ps1 -Changed');
-    // 本模式不新增行为腿/接线腿的 jest 参数 —— 跑的还是 package.json 那两条
+    // 接线腿还是 package.json 那条；行为腿默认直接跑同一 package 的 Jest，保留同一参数。
     expect(branch).toContain('& npm run test:unit');
-    expect(branch).toContain("npm run test:behavior --");
+    expect(branch).toContain('$changedBehaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })');
+    expect(branch).not.toContain('npm run test:behavior --');
+    // 参数只从 package.json 读一次，不演 shell 串接；失败时保留显式抛出，不空跑。
+    expect(src).toMatch(/function Get-BehaviorJestRunner \{/);
+    const resolver = src.slice(src.indexOf('function Get-BehaviorJestRunner {'), src.indexOf('\nfunction Test-HeadDriftedSince'));
+    expect(resolver).toContain('if ($behaviorScript -notmatch');
+    expect(resolver).toContain('Get-WtJestEntryPath -NodeModules $nodeModules');
+    expect(resolver).toContain('Test-Path -LiteralPath $jestEntry -PathType Leaf');
+    expect(resolver).toMatch(/if \(\$jestArgs\) \{ \$runner \+= ' ' \+ \$jestArgs \}/);
+    // 上面工具尾行提示的并行 npx 命令不是本次跑法。
+    expect(branch).toMatch(/上面工具尾行那条 npx jest 不带 -i，不是本次跑法/);
     expect(branch).not.toContain('jest.config.unit.js');
     expect(branch).not.toContain('jest.config.behavior.js');
     // 工具尾行那条并行命令只作为「不是本次跑法」的提示出现，不许真被当命令抄进来执行

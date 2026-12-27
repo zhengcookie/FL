@@ -57,7 +57,7 @@
 | 动技能供给 / 专项 AI 工作流 | [`skills.md`](docs/agents/skills.md) · [`ai-workflow.md`](docs/agents/ai-workflow.md) |
 | 凭据范围 | [`credential-scope.md`](docs/agents/credential-scope.md) |
 | 维护词表 / 动票 / 打 triage label | [`domain.md`](docs/agents/domain.md) · [`issue-tracker.md`](docs/agents/issue-tracker.md) · [`triage-labels.md`](docs/agents/triage-labels.md) |
-| 按改动类型选检查（页面 / 逻辑 / 构建 / 图片 / 设备 / 纯文档） | [`check-routing.md`](docs/agents/check-routing.md) |
+| 按影响面定档、按改动类型选检查（页面 / 逻辑 / 构建 / 图片 / 设备 / 纯文档） | [`check-routing.md`](docs/agents/check-routing.md) |
 
 其余按需文档已在上文各节就地点名。
 

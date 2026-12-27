@@ -1272,10 +1272,20 @@ describe('Write-UnitGateArtifacts 全量单测门落盘（#1546，行为级：�
     //   8 行 × 0.8s，4s 时 Tee 版控制台已有 3 行、Out-String 版还是空的）—— 那样「日志里有进度行」
     //   成立、「跑的人看得见进度」不成立，正是本票要修的那件事。两件事分开钉：调用点形状 + 兜法本体。
     expect(branch).toMatch(/^ {8}\$unitOutput = Invoke-GateLegCommand \{ & npm run test:unit \}$/m);
-    // #1994：行为腿改成逐套件驱动（`Invoke-BehaviorLeg`）。执行器仍是 package.json 那一条
-    // `npm run test:behavior --`（只在尾部追加 --runTestsByPath）—— 所以下面「不抄 jest 参数」的判据不变。
+    // #1994：行为腿改成逐套件驱动（`Invoke-BehaviorLeg`），默认执行器现由 package.json 的
+    // test:behavior 解析一次，各套件仍追加 --runTestsByPath；不另抄 jest 参数。
     expect(branch).toMatch(/^ {8}\$behaviorRun = Invoke-BehaviorLeg -ProjectDir \$ProjectDir -Runner \$behaviorRunner `$/m);
-    expect(branch).toContain("npm run test:behavior --");
+    expect(branch).toContain('$behaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })');
+    const resolverAt = scriptSrc.indexOf('function Get-BehaviorJestRunner {');
+    expect(resolverAt).toBeGreaterThan(-1);
+    expect(resolverAt).toBeLessThan(branchStart);
+    const resolverBody = scriptSrc.slice(resolverAt, scriptSrc.indexOf('\nfunction Test-HeadDriftedSince', resolverAt));
+    expect(resolverBody).toMatch(/\.\s*\$initLib/);
+    expect(resolverBody).toContain('Get-WtJestEntryPath -NodeModules $nodeModules');
+    expect(resolverBody).toContain('Test-Path -LiteralPath $jestEntry -PathType Leaf');
+    expect(resolverBody).toMatch(/if \(\$jestArgs\) \{ \$runner \+= ' ' \+ \$jestArgs \}/);
+    // 覆盖入口依然是显式参数（假 jest / 排障），默认调用不得暗中造一份参数。
+    expect(scriptSrc).toMatch(/\[string\]\$BehaviorRunner = ''/);
     expect(branch).toMatch(/^ {8}\$behaviorExitCode = \$behaviorRun\.ExitCode$/m);
     expect(branch).not.toMatch(/npm run test:(unit|behavior)[^\r\n]*\|\s*Out-String/);
     const helperStart = scriptSrc.indexOf('function Invoke-GateLegCommand {');
@@ -1641,11 +1651,11 @@ describe('③ 门本地快路径（#1654）', () => {
     expect(pkg.scripts['test:behavior:local']).not.toMatch(/\s-i\b/);
     // #1994：行为腿的 npm 入口从 `& npm run test:behavior` 变成执行器默认值 `npm run test:behavior --`
     // （逐套件驱动时在尾部追加 --runTestsByPath）。不变式仍是「分支里只出现那一条、且不出现 local 那条」。
-    expect((gateBranch.match(/npm run test:behavior(?!:)/g) || [])).toEqual(['npm run test:behavior']);
-    expect(gateBranch).toContain("npm run test:behavior --");
+    expect((gateBranch.match(/npm run test:behavior(?!:)/g) || [])).toEqual([]);
+    expect(gateBranch).toContain('$behaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })');
+    expect((gateBranch.match(/Get-BehaviorJestRunner -ProjectDir/g) || [])).toEqual(['Get-BehaviorJestRunner -ProjectDir']);
     expect(gateBranch).not.toContain('test:behavior:local');
     // `npm test` 是两腿的串行合成（不是只跑接线那一半）：一键全量不该悄悄少跑行为面。
     expect(pkg.scripts.test).toBe('npm run test:unit && npm run test:behavior');
   });
 });
-

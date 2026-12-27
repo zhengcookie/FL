@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Web 前端（`frontend/`） | 本仓**原有**前端规范 | `docs/agents/checks.md` 前端项 + `docs/agents/ui-conventions.md` + 本表 —— **不套移动端专项** |
 | 后端（`backend/`） | 本仓**原有**后端规范 | `docs/agents/checks.md` 后端四件套 + `docs/agents/comments.md` + 本表 —— **不套移动端专项** |
-| 移动端（`training-app/叉车维修培训学员端跨端应用/`） | 移动端八步执行单 **+** 移动端专项 AI 工作流 | 移动端 `AGENTS.md`「八步执行单」+ [`ai-workflow.md`](../../training-app/叉车维修培训学员端跨端应用/docs/agents/ai-workflow.md) |
+| 移动端（`training-app/叉车维修培训学员端跨端应用/`） | 移动端八步执行单；先定任务档位与检查，需要时才取专项技能 | 移动端 `AGENTS.md`「八步执行单」+ [`check-routing.md`](../../training-app/叉车维修培训学员端跨端应用/docs/agents/check-routing.md) + 需要技能时看 [`ai-workflow.md`](../../training-app/叉车维修培训学员端跨端应用/docs/agents/ai-workflow.md)「按档位取技能」 |
 | 跨栈（同时动两栈以上） | **分别**执行各自那套 | 各栈文档各管自己；移动端专项**不扩散**到前端 / 后端 |
 | 认不出 | 先澄清再动手 | 不默认触发任何一栈的专项 |
 
@@ -32,16 +32,16 @@
 
 ## 表
 
-规则：**本表列出的意图以本表为准，技能自身描述里的触发词冲突时让位**；表未覆盖的意图可自主选择。
+规则：**先判断这个方法是否真的需要，再加载对应技能**——简单明确的改动按项目规则直接做，不因近似触发词自动套整套流程；本表列出的意图以本表为准，技能自身描述里的触发词冲突时让位；表未覆盖的意图可自主选择。
 
 | 意图 | 默认入口 | 什么时候换另一个 |
 | --- | --- | --- |
 | 需求/目标不清，要澄清 | `grilling`（人唤） | 要出书面问卷 → `to-questionnaire` |
 | 把结论写成 spec / 拆成票 | `to-spec` → `to-tickets` | 无（移动端另有「会话切分约定」，见移动端 `AGENTS.md`，本表不改它） |
-| 执行已拆好的票 | 移动端票 = `training-app/叉车维修培训学员端跨端应用/docs/agents/issue-dispatch.md` 一行派活；根侧票 = `docs/agents/release.md` 七步 + DoD | 可用 `implement`（先取票报题、自带 `tdd`/`code-review`），但其「Commit your work to the current branch」让位 `docs/agents/multi-agent-git.md`；**`implement-spec` 禁用于本仓**——integration branch + draft PR 与「开 PR 的时机」及证据主键（`release.md`）正面冲突。本地文件形拆票（`plan-feature`→`execute-task`，落 `docs/plans/<feature>/`、本地不入库）存量一处，新拆票默认 `to-spec`→`to-tickets` 上 GitHub |
-| 调试疑难、报错归因 | `diagnosing-bugs`（它读 `CONTEXT.md` 与所属侧 ADR） | 无 |
-| 测试先行实现行为 | `tdd` | 无 |
-| 审「是否符合本仓规范与 spec」 | `code-review`（显式给固定点） | 对实现做穷举式缺陷扫描 → `review-code`（六轮） |
+| 执行已拆好的票 | 移动端票 = `training-app/叉车维修培训学员端跨端应用/docs/agents/issue-dispatch.md` 一行派活；根侧票 = `docs/agents/release.md` 七步 + DoD | 可选 `implement`（不是每票必用；按需取其中 `tdd`/`code-review`），其「Commit your work to the current branch」让位 `docs/agents/multi-agent-git.md`；**`implement-spec` 禁用于本仓**——integration branch + draft PR 与「开 PR 的时机」及证据主键（`release.md`）正面冲突。本地文件形拆票（`plan-feature`→`execute-task`，落 `docs/plans/<feature>/`、本地不入库）存量一处，新拆票默认 `to-spec`→`to-tickets` 上 GitHub |
+| 调试疑难、根因不清、性能回退 | `diagnosing-bugs`（它读 `CONTEXT.md` 与所属侧 ADR；仅取相关部分） | 已能直接定位的简单 Bug 不调用归因循环 |
+| 行为适合测试先行且确实需要 | `tdd` | 简单明确的小改不默认用；已有相关测试按验证路线跑即可 |
+| 审「是否符合本仓规范与 spec」（用户要求或有实质风险） | `code-review`（显式给固定点） | 对实现做穷举式缺陷扫描 → `review-code`（六轮）；二者按真实风险二选一，不默认叠跑 |
 | 领域词汇 / ADR | `domain-modeling` + `docs/agents/domain.md` | ADR 文件名一律中文（本条在册裁定压过技能的英文命名习惯） |
 | 建隔离工作树 | **只在并发 / 需长占用检出的情形建**，且**只走 `training-app/叉车维修培训学员端跨端应用/scripts/new-worktree.ps1 -Task <票号>`** | 常规任务**不建树**（主树切分支即可）；**禁止**裸用 `git worktree add`（含任何技能自带的兜底路径）—— 见根 `AGENTS.md`「建树与并发」与移动端 `training-app/叉车维修培训学员端跨端应用/docs/agents/dev-loop.md`「Qoder 托管 worktree 的使用边界」 |
 | 临时产物 / handoff 落点 | `.scratch/`，且落**主树**（仓库根），不落 worktree | 压过 `handoff` 技能文档里「存 OS 临时目录、不进工作区」那条；主树限定是实测加的：`wt-*` 里没有 `.scratch/`（该目录已被 `.gitignore` 忽略），在 worktree 内落会静默落在未跟踪目录里、换个树就找不见 |

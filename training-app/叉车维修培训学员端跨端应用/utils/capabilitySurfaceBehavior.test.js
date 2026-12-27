@@ -30,6 +30,7 @@ const path = require('path');
 /** 读源码一律经共享读者归一 EOL（ADR-0019）：与检出平台无关，Windows CRLF 也免疫。 */
 const { readText } = require('./utsHarness');
 const { encodeCommand } = require('./probeSpawn.js');
+const { createDevFinishDryRunProject } = require('./devFinishFixture');
 const ROOT = path.join(__dirname, '..');
 const LIB_REL = path.join('scripts', 'lib', 'capability-surface.ps1');
 const DEV_FINISH_REL = path.join('scripts', 'dev-finish.ps1');
@@ -266,31 +267,42 @@ describe('capability-surface.ps1 行为级守护（运行期）', () => {
     expect(template).toContain('①b');
   });
 
-  // H7：接线行为 —— `dev:finish -DryRun` 不取锁、不占设备、不跑 jest，但必须真把提示行打出来。
+  // H7：接线行为 —— `dev:finish -DryRun` 不执行运行步骤、不占设备、不跑 jest，但必须真把提示行打出来。
   // 用 -DryRun 而不是文本断言：脚本里写了调用、却把打印放进了走不到的分支，是本仓反复踩过的形态。
+  // DryRun 仍受真实 dev-finish 单跑闸保护；直接对真实检出跑，会与外层 changed 持有的同树锁相撞。
+  // 故把实际 scripts/ 复制进一次性 git 项目（含一个已跟踪能力面文件，随后修改），让同一脚本
+  // 按夹具路径计算独立互斥体；不改生产锁，也不碰真实日志。
   test('H7: dev-finish.ps1 -DryRun 真的打出能力面提示行', () => {
-    const script = [
-      '$ErrorActionPreference = "Stop"',
-      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
-      '$OutputEncoding = [System.Text.Encoding]::UTF8',
-      `& ${q(path.join(ROOT, DEV_FINISH_REL))} -DryRun`,
-    ].join('\n');
-    const encoded = encodeCommand(script);
-    let out;
+    const project = createDevFinishDryRunProject({
+      'composables/useBiometric.uts': 'export function readBiometric() {\n}\n',
+    });
     try {
-      out = String(execFileSync(powershellExe(), psArgs(['-EncodedCommand', encoded]), {
-        cwd: ROOT,
-        encoding: 'utf8',
-        timeout: 120000,
-        windowsHide: true,
-        maxBuffer: 8 * 1024 * 1024,
-      }));
-    } catch (e) {
-      throw new Error(`dev-finish -DryRun 失败（fail-closed 不跳过）：\n${e.stdout || ''}\n${e.stderr || e.message}`);
+      fs.appendFileSync(path.join(project.root, 'composables', 'useBiometric.uts'), 'uni.startSoterAuthentication({\n})\n', 'utf8');
+      const script = [
+        '$ErrorActionPreference = "Stop"',
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+        '$OutputEncoding = [System.Text.Encoding]::UTF8',
+        `& ${q(project.devFinish)} -DryRun`,
+      ].join('\n');
+      const encoded = encodeCommand(script);
+      let out;
+      try {
+        out = String(execFileSync(powershellExe(), psArgs(['-EncodedCommand', encoded]), {
+          cwd: project.root,
+          encoding: 'utf8',
+          timeout: 120000,
+          windowsHide: true,
+          maxBuffer: 8 * 1024 * 1024,
+        }));
+      } catch (e) {
+        throw new Error(`dev-finish -DryRun 失败（fail-closed 不跳过）：\n${e.stdout || ''}\n${e.stderr || e.message}`);
+      }
+      expect(out).toContain('不执行任何操作'); // DryRun 本体仍在
+      expect(out).toContain('本批触及能力面：是');
+      expect(out).toMatch(/CAPABILITY_SURFACE touched=yes\b/);
+    } finally {
+      project.cleanup();
     }
-    expect(out).toContain('不执行任何操作'); // DryRun 本体仍在
-    expect(out).toContain('本批触及能力面：');
-    expect(out).toMatch(/CAPABILITY_SURFACE touched=(yes|no)/);
   }, 180000);
 
   test('H8: 空改动集 / 不存在的文件不崩', () => {

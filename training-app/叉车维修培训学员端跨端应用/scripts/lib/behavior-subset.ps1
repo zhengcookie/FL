@@ -7,12 +7,13 @@
     判据与四条兜底边住在 `scripts/behavior-suite-deps.mjs`（PR #2030 已合，覆盖率报告
     `docs/design/2019-行为腿受影响子集覆盖率报告.md`）。本文件只做两件事：
 
-      1. `Get-ChangedPathsForSubset`：取本次改动（`git diff HEAD` + 未跟踪）——纯读、无副作用；
+      1. `Get-ChangedPathsForSubset`：取本次改动（merge-base 到工作树 + 未跟踪）——纯读、无副作用；
       2. `Get-BehaviorSubset`：把清单喂给工具（stdin，`--changed-json`），拿回 `total/subset/reasons/explain`。
 
-    为什么改动清单要含**未跟踪**文件：`-Changed` 是收口前的本地动作，此时新写的 `.uts` / 新页
-    常常还没 `git add`。`git diff HEAD` 看不见它们，于是「新加的页」这种最该跑的改动反而算不出子集 ——
-    那正是报告 §8 记录过的缺口形态。
+    改动基准是 `-Base`（默认目标分支 `origin/master`）与 `HEAD` 的 merge-base，不是 `HEAD`：
+    diff 取基点直接到工作树的净改动，覆盖已提交、已暂存和未暂存修改；提交后再改无关文件，
+    也不会盖住功能分支上已提交的改动。未跟踪的新 `.uts` / 测试等另由 `ls-files` 纳入（不含忽略项）。
+    目标分支不存在或无共同祖先 ⇒ throw（不拿空列表或本地旧分支冒充基准）。
 
     为什么用 `--changed-json` 而不是解析人读文本：人读文本里有 `  <path>` 这样的行，解析它等于在
     PowerShell 里复制一份格式；工具把同一份文本作为 `explain` 一并给出后，本文件只**打印**它，
@@ -28,12 +29,17 @@
 
 function Get-ChangedPathsForSubset {
     <#
-      本次改动清单（仓库根相对路径，一行一条）。含未跟踪文件，见 .SYNOPSIS 的理由。
+      本次改动清单（仓库根相对路径，一行一条）。含已提交、已暂存、未暂存和未跟踪文件，见 .SYNOPSIS。
       `core.quotepath=false`：中文目录名不做 octal 转义（与 dev-finish 取 porcelain 同一取法，#1037）。
-      取不到（git 不可用 / 不在仓库里）⇒ throw，由调用点判「环境不可用」而不是「没有改动」。
+      基准或 merge-base 取不到（git 不可用 / 不在仓库里 / 目标分支无共同祖先）⇒ throw，
+      由调用点判「环境不可用」而不是「没有改动」。
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true)][string]$ProjectDir)
+    param(
+        [Parameter(Mandatory = $true)][string]$ProjectDir,
+        [string]$Base = 'origin/master'
+
+    )
 
     # 子进程（git）的 stdout 按 `[Console]::OutputEncoding` 解码：本机默认 **gb2312** ⇒ 中文目录名
     # 会变成乱码串；而乱码路径喂给映射工具**一条套件都匹配不到**（假绿的另一种形态，与 #1526 的
@@ -50,9 +56,13 @@ function Get-ChangedPathsForSubset {
 
     try {
         $paths = [System.Collections.Generic.List[string]]::new()
+        $baseRaw = @(& git -C $ProjectDir -c core.quotepath=false merge-base -- $Base HEAD 2>$null)
+        if ($LASTEXITCODE -ne 0 -or -not $baseRaw) { throw "git merge-base -- $Base HEAD 失败（exit $LASTEXITCODE）：基准 $Base 不可用或与 HEAD 无共同祖先" }
+        $mergeBase = "$($baseRaw | Select-Object -First 1)".Trim()
+        if (-not $mergeBase) { throw "git merge-base -- $Base HEAD 没返回合并基点" }
         foreach ($spec in @(
-                @('diff', '--name-only', 'HEAD'),
-                @('ls-files', '--others', '--exclude-standard')
+                @('diff', '--name-only', '--no-renames', $mergeBase),
+                @('ls-files', '--others', '--exclude-standard', '--full-name')
             )) {
             $gitArgs = @('-C', $ProjectDir, '-c', 'core.quotepath=false') + $spec
             $raw = @()

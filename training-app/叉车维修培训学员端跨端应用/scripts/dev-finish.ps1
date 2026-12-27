@@ -118,9 +118,8 @@ param(
     # 序号口径 = `jest --listTests`（与 jest 自己的串行执行序同源）里的位置；机检行写 `resumedFrom=`。
     [ValidateRange(0, 100000)]
     [int]$BehaviorResumeFrom = 0,
-    # 测试/排障用的执行器覆盖：默认空串 ⇒ `npm run test:behavior --`（package.json 里那一条，
-    # 不在脚本里抄第二份 jest 参数）。假 jest 用 `node <fake>` 走同一条协议（--listTests /
-    # --runTestsByPath <path>）。正常门调用点不传它。
+    # 测试/排障用的执行器覆盖：默认空串 ⇒ 直接运行 package.json 的 test:behavior（不经每套件 npm）。
+    # 假 jest 用 `node <fake>` 走同一协议（--listTests / --runTestsByPath <path>）。
     [string]$BehaviorRunner = ''
 )
 
@@ -185,6 +184,42 @@ function Write-Result {
     param([bool]$Ok, [string]$Msg)
     if ($Ok) { Write-Host "  ✅ $Msg" -ForegroundColor Green }
     else { Write-Host "  ❌ $Msg" -ForegroundColor Red }
+}
+
+function Get-BehaviorJestRunner {
+    <#
+      把 package.json 的 test:behavior 转成逐套件行为腿的执行器（不经过 npm 启动包装器）：
+      直接以当前 Node 入口运行本树本地 Jest，参数仍从 package.json 原样取，再追加
+      `--runTestsByPath`。只在腿开始前解析一次，仍由既有 Invoke-BehaviorLeg 逐套件起进程。
+      入口路径与初始化脚本同源（scripts/lib/wt-bootstrap.ps1，按工程目录定位）；
+      依赖缺失时抛出，绝不能以空套件或零退出假装通过。
+    #>
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][string]$ProjectDir)
+    $pkgPath = Join-Path $ProjectDir 'package.json'
+    if (-not (Test-Path -LiteralPath $pkgPath -PathType Leaf)) { throw "test:behavior 找不到 package.json：$pkgPath" }
+    $pkg = [System.IO.File]::ReadAllText($pkgPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    $behaviorScript = "$($pkg.scripts.'test:behavior')"
+    # 这里只承载已有的单一命令；不模拟 shell 的管道 / 串接 / 重定向 / 变量展开。
+    if ($behaviorScript -notmatch '^\s*jest(?:\s+([^&|<>^%()\r\n]*))?$') {
+        throw "package.json test:behavior 须是单条 jest 命令，不能含 shell 管道、串接、重定向或变量：$behaviorScript"
+    }
+    $jestArgs = "$($Matches[1])".Trim()
+    if (-not (Get-Command 'Get-WtJestEntryPath' -CommandType Function -ErrorAction SilentlyContinue)) {
+        $initLib = Join-Path $ProjectDir 'scripts\lib\wt-bootstrap.ps1'
+        if (-not (Test-Path -LiteralPath $initLib -PathType Leaf)) { throw "找不到 Jest 入口真源：$initLib" }
+        . $initLib
+    }
+    $nodeModules = Join-Path $ProjectDir 'node_modules'
+    $jestEntry = Get-WtJestEntryPath -NodeModules $nodeModules
+    if (-not (Test-Path -LiteralPath $jestEntry -PathType Leaf)) {
+        throw "test:behavior 需要本树本地 Jest 入口：$jestEntry（依赖未安装或树未初始化）"
+    }
+    $node = @(Get-Command node -CommandType Application -ErrorAction SilentlyContinue) | Select-Object -First 1
+    if ($null -eq $node -or -not $node.Source) { throw 'test:behavior 找不到 Node 可执行程序' }
+    $runner = '"' + $node.Source + '" "' + $jestEntry + '"'
+    if ($jestArgs) { $runner += ' ' + $jestArgs }
+    return $runner
 }
 
 function Test-HeadDriftedSince {
@@ -914,8 +949,8 @@ function Invoke-GateLegCommand {
     接着跑下一个」的接口。逐套件起进程后：
       · 每个套件自己一个进程树 ⇒ 卡住时只 kill 这一棵树，下一套件照常起；
       · 套件序 = `jest --listTests` 的顺序（与 `-i` 串行执行序同源）⇒ 第 i 个套件是稳定起点；
-      · 每个进程仍走 package.json 里**那一条** `npm run test:behavior --`（只在尾部追加
-        `--runTestsByPath`）⇒ 不在本文件抄第二份 jest 参数（#974 的 pattern 双份漂移同形）。
+      · 每个进程直接运行 package.json 的 **test:behavior** 所指向的本地 Jest 入口，原样展开那条
+        命令的参数，再追加 `--runTestsByPath`；保留 -i 串行、独立进程树、看门狗和断点续跑。
 
     看门狗口径（一行一个事实，写进日志原文）：
       · 套件级 stall：某套件自**上次输出**（reporter 的 JEST_SUITE 心跳行 / 任何 stdout/stderr）
@@ -967,7 +1002,7 @@ function Invoke-BehaviorLeg {
     $sb = [System.Text.StringBuilder]::new()
     $append = { param([string]$Text) if ($null -ne $Text -and $Text.Length -gt 0) { [void]$sb.Append($Text) } }
 
-    # ---- 套件清单：走同一条 npm 脚本，`--listTests` 由 jest 自己兑现（不做第二份 testMatch 计算）----
+    # ---- 套件清单：同一个 Jest，`--listTests` 由 jest 兑现（不做第二份 testMatch 计算）----
     $listPsi = [System.Diagnostics.ProcessStartInfo]::new()
     $listPsi.FileName = $env:ComSpec
     $listPsi.Arguments = '/d /s /c "' + $Runner + ' --listTests"'
@@ -1390,7 +1425,7 @@ if ($Changed) {
     try {
         $changedPaths = @(Get-ChangedPathsForSubset -ProjectDir $ProjectDir)
         if ($changedPaths.Count -eq 0) {
-            Write-Result $false '无改动 ⇒ 算不出「受影响子集」（本模式看的是相对 HEAD 的工作树改动：已提交的改动不在其中 —— 刚 commit 完再跑本模式必然落到这里，这不是「算错了」）。两条路：① 提交前跑本模式（推荐：八步执行单第 3 步在 commit 之前）；② 已提交就只能走 -UnitGate 全量门（0 套件不等于绿）'
+            Write-Result $false '无改动 ⇒ 算不出「受影响子集」（本模式以目标分支 origin/master 与 HEAD 的 merge-base 为基准，含已提交、暂存、未暂存及未跟踪改动；确实没有差异时不能把 0 套件当绿）。若目标分支不是 origin/master，在本地设好对应目标分支引用后，调用 Get-ChangedPathsForSubset -Base <ref>'
             exit 2
         }
         $subsetInfo = Get-BehaviorSubset -ProjectDir $ProjectDir -Changed $changedPaths
@@ -1407,7 +1442,7 @@ if ($Changed) {
         exit 2
     }
     Write-Host ''
-    Write-Host "  行为腿执行：逐套件 npm run test:behavior -- --runTestsByPath <suite>（-i 串行由 package.json 那条提供；上面工具尾行那条 npx jest 不带 -i，不是本次的跑法 —— 同批默认并行会 flake，#2019 §7.2 注 1）" -ForegroundColor DarkGray
+    Write-Host "  行为腿执行：逐套件直接运行 package.json test:behavior 的本地 Jest，再追加 --runTestsByPath <suite>（保留 -i 串行，不另抄参数；上面工具尾行那条 npx jest 不带 -i，不是本次跑法）" -ForegroundColor DarkGray
     Write-Host "  判据：子集跑绿；全量（CI 4 片 / -UnitGate）只看「有没有**新**红」—— 本地全量本来就有环境噪声红（#2019 §7.2 注 2）" -ForegroundColor DarkGray
 
     # ---- 接线腿：与全量门同一条命令（全量、-i 串行），不是第二份 jest 参数 ----
@@ -1442,7 +1477,7 @@ if ($Changed) {
 
     # ---- 行为腿：只有「跑哪些套件」不同，看门狗 / 续跑 / 汇总口径全走既有实现 ----
     $changedBehaviorStarted = Get-Date
-    $changedBehaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { 'npm run test:behavior --' })
+    $changedBehaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })
     $behaviorRun = $null
     try {
         $behaviorRun = Invoke-BehaviorLeg -ProjectDir $ProjectDir -Runner $changedBehaviorRunner `
@@ -1643,9 +1678,8 @@ if ($UnitGate) {
     # 读成「这一半没问题」，正是本票要防的形态。行为腿的每行 `JEST_SUITE i=…/N` 就是串行下的进度心跳
     # （`-i` 不动，#1410 裁定不变；单个套件内部仍可能长静默，故入口第一行要写预期时长）。
     $behaviorStarted = Get-Date
-    # 行为腿的执行器：默认就是 package.json 里那一条（只在尾部追加 `--runTestsByPath`），
-    # 不在本文件抄第二份 jest 参数（#974）；`-BehaviorRunner` 只给假 jest / 排障用。
-    $behaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { 'npm run test:behavior --' })
+    # 默认直接运行 package.json 中 test:behavior 的 Jest；`-BehaviorRunner` 只给假 jest / 排障用。
+    $behaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })
     $behaviorRun = $null
     try {
         $behaviorRun = Invoke-BehaviorLeg -ProjectDir $ProjectDir -Runner $behaviorRunner `
