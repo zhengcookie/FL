@@ -70,7 +70,7 @@ func tokenFor(t *testing.T, db *gorm.DB, who string) string {
 	)
 	switch who {
 	case "tutor":
-		hashed, err := core.HashPassword("seedpass123")
+		hashed, err := ledgerSeedHash()
 		if err != nil {
 			t.Fatalf("哈希种子口令失败: %v", err)
 		}
@@ -81,7 +81,7 @@ func tokenFor(t *testing.T, db *gorm.DB, who string) string {
 	case "public":
 		return ""
 	default:
-		hashed, err := core.HashPassword("seedpass123")
+		hashed, err := ledgerSeedHash()
 		if err != nil {
 			t.Fatalf("哈希种子口令失败: %v", err)
 		}

@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,6 +41,14 @@ import (
 	"forklift-training/internal/testutil"
 )
 
+var adminContractHash = sync.OnceValues(func() (string, error) {
+	return core.HashPassword("admin123")
+})
+
+var ledgerSeedHash = sync.OnceValues(func() (string, error) {
+	return core.HashPassword("seedpass123")
+})
+
 // newAdminContractDeps 构建装配根（含 JWT + 能力位的真实路由依赖），返回 admin token。
 func newAdminContractDeps(t *testing.T) (*Deps, *gorm.DB, string) {
 	t.Helper()
@@ -53,7 +62,10 @@ func newAdminContractDepsOn(t *testing.T, db *gorm.DB) (*Deps, *gorm.DB, string)
 	t.Helper()
 	testutil.SetTestGinMode()
 
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, err := adminContractHash()
+	if err != nil {
+		t.Fatalf("生成管理员测试密码哈希失败: %v", err)
+	}
 	admin := testutil.SeedAdmin(t, db, "admin1", adminPwd)
 
 	cfg := &config.Config{
