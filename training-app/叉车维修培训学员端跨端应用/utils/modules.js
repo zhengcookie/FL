@@ -395,6 +395,8 @@ const MODULES = {
       'pages/forum/components/forum-featured-filter.uvue',
       'pages/forum/components/forum-markdown-blocks.uvue',
       'pages/forum/components/forum-markdown-input.uvue',
+      // #3309 发帖所见即所得改造：触点编辑的块级富文本编辑器，只服务发帖/编辑单卡（仍由 forum-create 直接接线）。
+      'pages/forum/components/forum-rich-editor.uvue',
       // #2973：@ 提及候选列表（只被 forum-reply-panel 消费）。判据与候选集在 utils/forumMention，
       // 本件只摆列表与置灰；落 pages/forum/components/ 是因为它只服务回复浮层、不是跨页共享件。
       'pages/forum/components/forum-mention-list.uvue',
@@ -453,6 +455,13 @@ const MODULES = {
         budget: 672,
         reason: '适老化 calc 覆盖层（MP-only 段）叠加在既有样式块之后；#3308 回复浮层可点件共享按压与透明 hit 盒接线（+52）；#3312 关闭 × 与添加图片 icon 换 PNG（+6）',
         issue: '#3243',
+      },
+      // 发帖 WYSIWYG 改造：块级富文本编辑器（五个原生 textarea 载体 + 五格式/撤销重做/图片/提示带/适老相容的
+      // 最终排版样式）独立成件才够承载「直接编辑最终排版」；模板+样式占绝对多数，属 ADR-0023 ⑤ 样式型超限。
+      'pages/forum/components/forum-rich-editor.uvue': {
+        budget: 684,
+        reason: '发帖/编辑页承载所见即所得块级富文本编辑器（5 个原生输入载体直呈终版样式 + 紧凑工具条 + 撤销重做 + 图片区），非逻辑膨胀；与既有 600 行软预算并列登记实况',
+        issue: '#3309',
       },
     },
     maxDepth: MAX_DEPTH,

@@ -1,0 +1,281 @@
+.rich-input {
+    flex-direction: column;
+    margin-top: 12rpx;
+}
+.rte-toolbar {
+    flex-direction: row;
+    align-items: center;
+    min-height: 88rpx;
+}
+.rte-toolbar-spacer {
+    flex: 1;
+}
+.rte-tool-hit {
+    width: 88rpx;
+    min-height: 88rpx;
+    align-items: center;
+    justify-content: center;
+}
+.rte-tool {
+    width: 72rpx;
+    min-height: 68rpx;
+    border-radius: 12rpx;
+    align-items: center;
+    justify-content: center;
+}
+.rte-tool.active {
+    background-color: $primary-tint;
+}
+.rte-tool-glyph {
+    font-size: 24rpx;
+    font-weight: 600;
+    color: $text-color-secondary;
+}
+.rte-tool-glyph.active {
+    color: $primary-color;
+}
+.rte-history-glyph {
+    font-size: 24rpx;
+    color: $text-color-secondary;
+}
+.rte-canvas {
+    flex-direction: column;
+    background-color: $text-color-inverse;
+    padding-top: 16rpx;
+    padding-bottom: 4rpx;
+}
+.rte-block {
+    flex-direction: column;
+}
+.rte-block-hit {
+    padding-top: 20rpx;
+    padding-bottom: 20rpx;
+}
+.rte-divider {
+    height: 2rpx;
+    background-color: $md-color-divider;
+    border-radius: 2rpx;
+}
+.rte-gap-heading-first {
+    margin-top: 0rpx;
+}
+.rte-gap-heading {
+    margin-top: $md-space-40;
+}
+.rte-gap-after-heading {
+    margin-top: $md-space-16;
+}
+.rte-gap-divider {
+    margin-top: $md-space-16;
+}
+.rte-gap-normal {
+    margin-top: $md-space-24;
+}
+.rte-gap-list-item {
+    margin-top: $md-space-list-item;
+}
+.rte-text {
+    padding: 0;
+    background-color: transparent;
+    font-size: $md-size-body;
+    line-height: $md-line-body;
+    color: $md-color-text;
+}
+.rte-grow {
+    flex: 1;
+}
+.rte-row {
+    flex-direction: row;
+}
+.rte-row-heading {
+    flex-direction: column;
+}
+.rte-text-heading {
+    font-weight: $md-weight-heading;
+    color: $md-color-heading;
+}
+.rte-sz-h1 {
+    font-size: $md-size-h1;
+    line-height: $md-line-h1;
+}
+.rte-sz-h2 {
+    font-size: $md-size-h2;
+    line-height: $md-line-h2;
+}
+.rte-sz-h3 {
+    font-size: $md-size-h3;
+    line-height: $md-line-h3;
+}
+.rte-sz-h4 {
+    font-size: $md-size-h4;
+    line-height: $md-line-h4;
+}
+.rte-sz-h5 {
+    font-size: $md-size-h4;
+    line-height: $md-line-h4;
+}
+.rte-sz-h6 {
+    font-size: $md-size-h4;
+    line-height: $md-line-h4;
+}
+.rte-paragraph {
+    font-size: $md-size-body;
+    line-height: $md-line-body;
+    color: $md-color-text;
+}
+.rte-row-list {
+    align-items: flex-start;
+}
+.rte-list-marker {
+    font-size: $md-size-list-bullet;
+    line-height: $md-line-list-text;
+    color: $md-color-muted;
+    margin-right: $md-gap-list-bullet;
+}
+.rte-list-text {
+    font-size: $md-size-list-text;
+    line-height: $md-line-list-text;
+    color: $md-color-text;
+}
+.rte-row-quote {
+    align-items: stretch;
+}
+.rte-quote-bar {
+    width: $md-quote-bar;
+    background-color: $md-color-divider;
+    margin-right: $md-quote-padding-left;
+}
+.rte-quote-text {
+    font-size: $md-size-quote;
+    line-height: $md-line-quote;
+    color: $md-color-muted;
+}
+.rte-code-wrap {
+    background-color: $md-code-bg;
+    border-radius: $md-code-radius;
+    padding: $md-code-padding;
+}
+.rte-code {
+    font-size: $md-size-code;
+    line-height: $md-line-code;
+    font-family: $md-font-code;
+    color: $md-color-text;
+}
+.rte-inline-images {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding-bottom: 8rpx;
+}
+.rte-image-cell {
+    width: 208rpx;
+    height: 208rpx;
+    margin-right: 16rpx;
+    margin-bottom: 16rpx;
+    position: relative;
+}
+.rte-image-hit {
+    width: 208rpx;
+    height: 208rpx;
+    border-radius: 12rpx;
+    overflow: hidden;
+}
+.rte-image {
+    width: 208rpx;
+    height: 208rpx;
+    border-radius: 12rpx;
+}
+.rte-image-remove-hit {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 56rpx;
+    height: 56rpx;
+    align-items: center;
+    justify-content: center;
+}
+.rte-image-remove {
+    width: 44rpx;
+    height: 44rpx;
+    border-radius: 22rpx;
+    background-color: rgba(0, 0, 0, 0.55);
+    align-items: center;
+    justify-content: center;
+}
+.rte-image-remove-icon {
+    width: 22rpx;
+    height: 22rpx;
+}
+.rte-counter-row {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: 16rpx;
+}
+.rte-counter {
+    font-size: 24rpx;
+    color: $text-color-placeholder;
+}
+.rte-counter-total {
+    font-size: 24rpx;
+    color: $text-color-placeholder;
+    margin-left: 4rpx;
+}
+.rte-add-image-row {
+    flex-direction: row;
+    margin-top: 16rpx;
+}
+.rte-add-image-hit {
+    min-height: 88rpx;
+}
+.rte-add-image {
+    flex-direction: row;
+    align-items: center;
+    min-height: 88rpx;
+    padding-left: 16rpx;
+    padding-right: 16rpx;
+    border-radius: 12rpx;
+}
+.rte-add-image-icon {
+    width: 36rpx;
+    height: 36rpx;
+    margin-right: 12rpx;
+}
+.rte-add-image-text {
+    font-size: 28rpx;
+    color: $primary-color;
+}
+.rte-add-image-count {
+    font-size: 24rpx;
+    color: $text-color-placeholder;
+    margin-left: 12rpx;
+}
+.rte-image-hint {
+    font-size: 24rpx;
+    line-height: 36rpx;
+    color: $text-color-placeholder;
+    margin-top: 8rpx;
+    padding-left: 16rpx;
+}
+.rte-uploading-row {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 16rpx;
+    padding-bottom: 8rpx;
+}
+.rte-uploading-text {
+    font-size: 24rpx;
+    color: $text-color-placeholder;
+}
+.rte-region-notice {
+    font-size: 24rpx;
+    line-height: 36rpx;
+    color: $text-color-placeholder;
+    margin-top: 12rpx;
+}
+.rte-boundary-notice {
+    font-size: 24rpx;
+    line-height: 36rpx;
+    color: $text-color-placeholder;
+    margin-top: 8rpx;
+}
+@import '../../../styles/forum-press.scss';

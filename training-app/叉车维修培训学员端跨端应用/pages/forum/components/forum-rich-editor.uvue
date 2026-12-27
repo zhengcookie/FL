@@ -1,0 +1,422 @@
+/**
+ * 发布新贴 · 所见即所得块级富文本编辑器（#3309）。原生 textarea 按块直呈终版样式；数据与序列化在 utils/forumTopicRichText.uts。
+ */
+<template>
+    <view class="rich-input">
+        <view v-if="!isPlain" class="rte-toolbar">
+            <view v-for="btn in formatButtons" :key="btn.kind" class="rte-tool-hit"
+                @click="onFormatTap(btn.kind)">
+                <view class="rte-tool" :class="formatButtonClass(btn.kind)" :hover-class="formatHoverClass"
+                    @touchstart="formatDown(btn.kind)" @touchend="formatUp(btn.kind)" @touchcancel="formatCancel(btn.kind)">
+                    <text :class="formatGlyphClass(btn.kind)">{{ btn.label }}</text>
+                </view>
+            </view>
+            <view class="rte-toolbar-spacer"></view>
+            <view class="rte-tool-hit" @click="onHistory(false)">
+                <view class="rte-tool" :class="undoPressClass" :hover-class="undoHoverClass"
+                    @touchstart="undoDown" @touchend="undoUp" @touchcancel="undoCancel">
+                    <text class="rte-history-glyph">撤销</text>
+                </view>
+            </view>
+            <view class="rte-tool-hit" @click="onHistory(true)">
+                <view class="rte-tool" :class="redoPressClass" :hover-class="redoHoverClass"
+                    @touchstart="redoDown" @touchend="redoUp" @touchcancel="redoCancel">
+                    <text class="rte-history-glyph">重做</text>
+                </view>
+            </view>
+        </view>
+
+        <view class="rte-canvas">
+            <view v-for="(block, idx) in displayBlocks" :key="block.mountKey" class="rte-block"
+                :class="blockGapClass(idx)">
+                <!-- 分割线：不可输入，工具直接插入；不占内容 -->
+                <view v-if="block.kind == RICH_DIVIDER" class="rte-block-hit" @click="onDividerTap(block.rowId)">
+                    <view class="rte-divider"></view>
+                </view>
+                <view v-else-if="block.kind == RICH_HEADING" class="rte-row-heading">
+                    <textarea class="rte-text rte-text-heading" :class="'rte-sz-h' + block.level"
+                        :value="block.text" :maxlength="maxlength" :placeholder="block.placeholder"
+                        :auto-height="true" :show-confirm-bar="false" :cursor-spacing="24"
+                        :focus="block.focus"
+                        @input="onBlockInput(block.rowId, $event as InputEvent)" @focus="onRowFocus(block.rowId)" @blur="onRowBlur(block.rowId)"></textarea>
+                </view>
+                <!-- 列表：项目符号 / 序号与最终渲染一致；回车续项、空项再回车退出 -->
+                <view v-else-if="block.kind == RICH_LIST" class="rte-row rte-row-list">
+                    <text class="rte-list-marker">{{ block.level == 1 ? block.marker : bulletGlyph }}</text>
+                    <textarea class="rte-text rte-list-text rte-grow" :value="block.text"
+                        :maxlength="maxlength" :placeholder="block.placeholder" :auto-height="true"
+                        :show-confirm-bar="false" :cursor-spacing="24"
+                        :focus="block.focus"
+                        @input="onBlockInput(block.rowId, $event as InputEvent)" @focus="onRowFocus(block.rowId)" @blur="onRowBlur(block.rowId)"></textarea>
+                </view>
+                <view v-else-if="block.kind == RICH_QUOTE" class="rte-row rte-row-quote">
+                    <view class="rte-quote-bar"></view>
+                    <textarea class="rte-text rte-quote-text rte-grow" :value="block.text"
+                        :maxlength="maxlength" :placeholder="block.placeholder" :auto-height="true"
+                        :show-confirm-bar="false" :cursor-spacing="24"
+                        :focus="block.focus"
+                        @input="onBlockInput(block.rowId, $event as InputEvent)" @focus="onRowFocus(block.rowId)" @blur="onRowBlur(block.rowId)"></textarea>
+                </view>
+                <view v-else-if="block.kind == RICH_CODE" class="rte-code-wrap">
+                    <textarea class="rte-text rte-code" :value="block.text"
+                        :maxlength="maxlength" :placeholder="block.placeholder" :auto-height="true"
+                        :show-confirm-bar="false" :cursor-spacing="24"
+                        :focus="block.focus"
+                        @input="onBlockInput(block.rowId, $event as InputEvent)" @focus="onRowFocus(block.rowId)" @blur="onRowBlur(block.rowId)"></textarea>
+                </view>
+                <textarea v-else class="rte-text rte-paragraph" :value="block.text"
+                    :maxlength="maxlength" :placeholder="block.placeholder" :auto-height="true"
+                    :show-confirm-bar="false" :cursor-spacing="24"
+                    :focus="block.focus"
+                    @input="onBlockInput(block.rowId, $event as InputEvent)" @focus="onRowFocus(block.rowId)" @blur="onRowBlur(block.rowId)"></textarea>
+            </view>
+
+            <!-- 图片与最终展示一致：正文块在前、图片在后，同一文档流内直接可见；上传完成即在正文编辑后出现 -->
+            <view v-if="showImages && previewImages.length > 0" class="rte-inline-images">
+                <view v-for="(img, imgIdx) in previewImages" :key="img" class="rte-image-cell">
+                    <view class="rte-image-hit" :class="imagePressClassFor(imageKeyFor(imgIdx))" :hover-class="imageHoverClass"
+                        @touchstart="imageDownAt(imageKeyFor(imgIdx))" @touchend="imageUpAt(imageKeyFor(imgIdx))" @touchcancel="imageCancelAt(imageKeyFor(imgIdx))"
+                        @click="onPreviewImage(imgIdx)">
+                        <image class="rte-image" :src="img" mode="aspectFill" :webp="true" />
+                    </view>
+                    <view class="rte-image-remove-hit" :class="imageRemovePressClassFor(imgIdx)"
+                        @click.stop="onRemoveImage(imgIdx)">
+                        <view class="rte-image-remove" :hover-class="imageHoverClass">
+                            <image class="rte-image-remove-icon" src="/static/icons/forum/close.png" mode="aspectFit"></image>
+                        </view>
+                    </view>
+                </view>
+            </view>
+            <view v-if="showImages && uploading" class="rte-uploading-row">
+                <text class="rte-uploading-text">图片上传中…完成后插入正文</text>
+            </view>
+
+            <!-- 字数固定在编辑区右下方 -->
+            <view class="rte-counter-row">
+                <text class="rte-counter">{{ contentLength }}</text>
+                <text class="rte-counter-total">/{{ maxlength }}</text>
+            </view>
+        </view>
+
+        <!-- 图片入口与原有上传业务一致：单一入口选图上传；上传中显示进度，不阻塞正文编辑 -->
+        <view v-if="showImages" class="rte-add-image-row">
+            <view class="rte-add-image-hit" @click="onAddImage">
+                <view class="rte-add-image" :class="addImagePressClass" :hover-class="addImageHoverClass"
+                    @touchstart="addImageDown" @touchend="addImageUp" @touchcancel="addImageCancel">
+                    <image v-if="!uploading" class="rte-add-image-icon" src="/static/icons/forum/add-image.png" mode="aspectFit" />
+                    <text class="rte-add-image-text">{{ uploading ? '上传中...' : '添加图片' }}</text>
+                    <text class="rte-add-image-count">{{ imageCount }}/{{ maxImages }}</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- 两条功能提示保留在编辑区之外（属地披露 / 能力边界） -->
+        <text v-if="showRegionNotice" class="rte-region-notice">{{ regionNotice }}</text>
+        <text class="rte-boundary-notice">{{ boundaryNotice }}</text>
+    </view>
+</template>
+
+<script setup lang="uts">
+import { ref, computed, nextTick, onUnmounted, watch } from 'vue'
+import { RICH_PARAGRAPH, RICH_HEADING, RICH_LIST, RICH_QUOTE, RICH_CODE, RICH_DIVIDER,
+    createRichDraft, createRichPlainDraft, createRichHistory, cloneRichBlocks, findRichBlockIndex,
+    firstEditableRichId, updateRichText, formatRichBlocks, insertRichDivider,
+    serializeRichBlocks, serializeRichPlainBlocks, richPlainLength, recordRichHistory, stepRichHistory } from '../../../utils/forumTopicRichText'
+import type { RichBlock, RichHistory, RichSnapshot, RichHistoryStep, RichChangeResult } from '../../../utils/forumTopicRichText'
+import { FORUM_MAX_TOPIC_IMAGES } from '../../../constants/app'
+import { FORUM_REGION_NOTICE, FORUM_MARKDOWN_BOUNDARY_NOTICE } from '../../../utils/forumDisplay'
+import { usePressable, usePressableGroup } from '../../../composables/usePressable'
+
+type DisplayBlock = {
+    rowId : string
+    mountKey : string
+    kind : string
+    text : string
+    level : number
+    marker : string
+    placeholder : string
+    focus : boolean
+}
+
+type ToolButton = { kind : string, label : string }
+
+const props = withDefaults(defineProps<{
+    content?: string
+    format?: string
+    previewImages?: string[]
+    imageCount?: number
+    maxImages: number
+    maxlength?: number
+    showImages?: boolean
+    uploading?: boolean
+    showRegionNotice?: boolean
+}>(), {
+    content: '',
+    format: 'markdown',
+    previewImages: () => [] as string[],
+    imageCount: 0,
+    maxlength: 10000,
+    showImages: true,
+    uploading: false,
+    showRegionNotice: true,
+})
+
+const emit = defineEmits<{
+    (e: 'update:content', value: string): void
+    (e: 'add-image'): void
+    (e: 'remove-image', index: number): void
+    (e: 'preview-image', index: number): void
+}>()
+
+const formatButtons : ToolButton[] = [
+    { kind: RICH_HEADING, label: '标题' },
+    { kind: RICH_LIST, label: '列表' },
+    { kind: RICH_QUOTE, label: '引用' },
+    { kind: RICH_CODE, label: '代码' },
+    { kind: RICH_DIVIDER, label: '分割线' },
+]
+const bulletGlyph : string = '•'
+const regionNotice : string = FORUM_REGION_NOTICE
+const boundaryNotice : string = FORUM_MARKDOWN_BOUNDARY_NOTICE
+
+// ===== 文档态 =====
+const blocks = ref<RichBlock[]>([])
+const history = ref<RichHistory>(createRichHistory())
+const activeId = ref<string>('')
+// 原生 focus prop 的目标块与本机已见真实聚焦的行分开记：重新挂载时旧 textarea 的 blur 迟到，不能误清掉新块的聚焦请求
+const focusTargetId = ref<string>('')
+const focusedRowId = ref<string>('')
+const remountSeq = ref<number>(0)
+const mounted = ref<boolean>(true)
+let actionSeq : number = 0
+
+/** 非 Markdown 档（历史纯文本帖）：整段原样编辑，不出现格式工具栏 */
+const isPlain = computed<boolean>(() : boolean => props.format != 'markdown')
+
+const placeholderText = computed<string>(() : string => '请输入内容（1-' + props.maxlength.toString() + ' 字）')
+
+const contentLength = computed<number>(() : number => richPlainLength(blocks.value))
+
+/** 当前聚焦块（或最近操作块）的格式：只用于工具栏高亮 */
+const activeKind = computed<string>(() : string => {
+    const bi = findRichBlockIndex(blocks.value, activeId.value)
+    if (bi < 0) return ''
+    return blocks.value[bi].kind
+})
+
+/** 视图用的行列表：rowId 就是块 id（只用于 focus 定位，不入库也不参与序列化） */
+const displayBlocks = computed<DisplayBlock[]>(() : DisplayBlock[] => {
+    const rows : DisplayBlock[] = []
+    let ordered = 0
+    const seqText : string = remountSeq.value.toString()
+    for (let i = 0; i < blocks.value.length; i++) {
+        const b = blocks.value[i]
+        if (b.kind == RICH_LIST && b.level == 1) {
+            ordered++
+        } else {
+            ordered = 0
+        }
+        let marker = ''
+        if (b.kind == RICH_LIST && b.level == 1) marker = ordered.toString() + '.'
+        let placeholder = ''
+        if (i == 0 && contentLength.value == 0) placeholder = placeholderText.value
+        const rowId : string = b.id
+        rows.push({
+            rowId: rowId,
+            mountKey: b.id + '@' + seqText,
+            kind: b.kind, text: b.text, level: b.level, marker: marker, placeholder: placeholder,
+            focus: focusTargetId.value == rowId,
+        } as DisplayBlock)
+    }
+    return rows
+})
+
+// 工具栏组合订阅（主格式五键 / 图片二键）与独立按压三键
+const { pressClassFor: formatPressClassFor, hoverClass: formatHoverClass, onDownAt: formatDown, onUpAt: formatUp, onCancelAt: formatCancel } = usePressableGroup()
+const { pressClassFor: imagePressClassFor, hoverClass: imageHoverClass, onDownAt: imageDownAt, onUpAt: imageUpAt, onCancelAt: imageCancelAt } = usePressableGroup()
+const { pressClass: undoPressClass, hoverClass: undoHoverClass, onDown: undoDown, onUp: undoUp, onCancel: undoCancel } = usePressable()
+const { pressClass: redoPressClass, hoverClass: redoHoverClass, onDown: redoDown, onUp: redoUp, onCancel: redoCancel } = usePressable()
+const { pressClass: addImagePressClass, hoverClass: addImageHoverClass, onDown: addImageDown, onUp: addImageUp, onCancel: addImageCancel } = usePressable()
+
+function formatButtonClass(kind : string) : string {
+    const pressed : string = formatPressClassFor(kind)
+    if (activeKind.value == kind) {
+        return pressed == '' ? 'active' : 'active ' + pressed
+    }
+    return pressed
+}
+function formatGlyphClass(kind : string) : string {
+    return activeKind.value == kind ? 'rte-tool-glyph active' : 'rte-tool-glyph'
+}
+function imageRemovePressClassFor(index : number) : string {
+    return imagePressClassFor('remove:' + index.toString())
+}
+/** 原生的按压组合键只收字符串 key；图片循环里的下标是 number，统一在模板外转成字符串再传入。 */
+function imageKeyFor(index : number) : string {
+    return index.toString()
+}
+
+/** 与最终渲染同一套块间距节奏（标题自身更开、紧跟标题/分隔线的块收窄、列表项之间更紧） */
+function blockGapClass(index : number) : string {
+    const kind : string = blocks.value[index].kind
+    const prev : string = index > 0 ? blocks.value[index - 1].kind : ''
+    if (kind == RICH_DIVIDER) return 'rte-gap-divider'
+    if (kind == RICH_HEADING) return index == 0 ? 'rte-gap-heading-first' : 'rte-gap-heading'
+    if (kind == RICH_LIST && prev == RICH_LIST) return 'rte-gap-list-item'
+    if (prev == RICH_HEADING || prev == RICH_DIVIDER) return 'rte-gap-after-heading'
+    return index == 0 ? '' : 'rte-gap-normal'
+}
+
+function serializeCurrent() : string {
+    if (isPlain.value) return serializeRichPlainBlocks(blocks.value)
+    return serializeRichBlocks(blocks.value)
+}
+
+function syncContent() : void {
+    emit('update:content', serializeCurrent())
+}
+
+function bumpRemount() : void {
+    remountSeq.value = remountSeq.value + 1
+}
+
+/** 请求原生输入控件重新获取焦点：落 false 后下一帧置 true，让新挂载的 textarea 真正得到 focus */
+function requestFocus(id : string) : void {
+    if (id == '') return
+    focusTargetId.value = ''
+    focusedRowId.value = ''
+    nextTick(() : void => {
+        if (!mounted.value) return
+        focusTargetId.value = id
+    })
+}
+
+/** 原生真实回焦才认作已聚焦；已有新块请求时忽略旧节点迟到的 focus，用户手点新块则同步聚焦目标 */
+function onRowFocus(rowId : string) : void {
+    if (!mounted.value) return
+    if (focusTargetId.value != '' && focusTargetId.value != rowId) return
+    focusedRowId.value = rowId
+    activeId.value = rowId
+    if (focusTargetId.value != rowId) focusTargetId.value = rowId
+}
+
+function onRowBlur(rowId : string) : void {
+    // 只认可已真实聚焦行的失焦；重挂载时旧节点的迟到 blur 不命中，因此不清新目标
+    if (focusedRowId.value != rowId) return
+    focusedRowId.value = ''
+    if (focusTargetId.value == rowId) focusTargetId.value = ''
+}
+
+/** 从父层内容恢复草稿；自己上抛的等值回弹不会进来（watch 里先比等值） */
+function restoreContent(next : string) : void {
+    blocks.value = isPlain.value ? createRichPlainDraft(next) : createRichDraft(next)
+    activeId.value = firstEditableRichId(blocks.value)
+    focusTargetId.value = ''
+    focusedRowId.value = ''
+    history.value = createRichHistory()
+    bumpRemount()
+}
+
+// 父级换了一条帖子（详情异步到达）或档位就位：重置草稿并从新正文恢复
+watch((): string => props.content, (next : string) : void => {
+    if (!mounted.value) return
+    if (next == serializeCurrent()) return
+    restoreContent(next)
+})
+watch((): string => props.format, () : void => {
+    if (!mounted.value) return
+    restoreContent(props.content)
+})
+
+onUnmounted(() => {
+    mounted.value = false
+})
+
+restoreContent(props.content)
+
+function pushHistory(key : string) : void {
+    const snapshot : RichSnapshot = { blocks: cloneRichBlocks(blocks.value), activeId: activeId.value } as RichSnapshot
+    history.value = recordRichHistory(history.value, snapshot, key, Date.now())
+}
+
+/** 正文输入：Markdown 档实时按行拆块（列表回车续项 / 标题回车接正文 / 引用代码保留换行），纯文本档整段原样 */
+function onBlockInput(rowId : string, e : InputEvent) : void {
+    if (!mounted.value) return
+    const value : string = e.detail.value
+    if (isPlain.value) {
+        if (blocks.value.length == 0) return
+        const next = cloneRichBlocks(blocks.value)
+        next[0].text = value
+        blocks.value = next
+        activeId.value = rowId
+        syncContent()
+        return
+    }
+    pushHistory('type:' + rowId)
+    const res : RichChangeResult = updateRichText(blocks.value, rowId, value)
+    blocks.value = res.blocks
+    activeId.value = res.activeId
+    syncContent()
+    if (res.activeId != rowId) {
+        // 回车拆出新块：先落 false 再下一帧拉起，让新挂载的 textarea 得到 focus
+        requestFocus(res.activeId)
+    }
+}
+
+
+function onFormatTap(kind : string) : void {
+    if (isPlain.value) return
+    actionSeq++
+    if (kind == RICH_DIVIDER) {
+        pushHistory('divider:' + actionSeq.toString())
+        const res : RichChangeResult = insertRichDivider(blocks.value, activeId.value)
+        blocks.value = res.blocks
+        activeId.value = res.activeId
+        bumpRemount()
+        syncContent()
+        requestFocus(res.activeId)
+        return
+    }
+    pushHistory('format:' + kind + ':' + actionSeq.toString())
+    const res : RichChangeResult = formatRichBlocks(blocks.value, activeId.value, kind)
+    blocks.value = res.blocks
+    activeId.value = res.activeId
+    bumpRemount()
+    syncContent()
+    requestFocus(res.activeId)
+}
+
+function onHistory(redo : boolean) : void {
+    if (isPlain.value) return
+    const current : RichSnapshot = { blocks: cloneRichBlocks(blocks.value), activeId: activeId.value } as RichSnapshot
+    const step : RichHistoryStep = stepRichHistory(history.value, current, redo)
+    if (!step.changed) return
+    history.value = step.history
+    blocks.value = step.blocks
+    activeId.value = step.activeId
+    bumpRemount()
+    syncContent()
+    requestFocus(step.activeId)
+}
+
+function onDividerTap(rowId : string) : void {
+    activeId.value = rowId
+    focusTargetId.value = ''
+    focusedRowId.value = ''
+}
+
+function onAddImage() : void {
+    if (props.uploading) return
+    emit('add-image')
+}
+function onRemoveImage(index : number) : void {
+    emit('remove-image', index)
+}
+function onPreviewImage(index : number) : void {
+    emit('preview-image', index)
+}
+</script>
+
+<style lang="scss">
+    @import "./forum-rich-editor.scss";
+</style>

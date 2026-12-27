@@ -139,10 +139,12 @@ describe('共享按压原语：唯一视觉类与单点分端（#3306）', () =>
       'pages/forum/components/forum-topic-body.uvue', 'components/forum-wysiwyg-input.uvue',
       'components/forum-wysiwyg-toolbar.uvue', 'components/forum-wysiwyg-image-area.uvue',
       'pages/forum/forum-create.uvue',
+      // #3309 WYSIWYG 改造：新发帖富文本编辑器工具栏/撤销重做/图片区共用同一按压原语
+      'pages/forum/components/forum-rich-editor.uvue',
     ];
     const users = h.filesUnder('.', /\.uvue$/, true).filter((f) => !f.startsWith('uni_modules/') && h.read(f).includes('usePressable'));
     expect(users.sort()).toEqual(Array.from(new Set([CARD, DETAIL, MARKDOWN_INPUT].concat(SURFACE))).sort());
-    expect(users.length).toBe(23);
+    expect(users.length).toBe(24);
     for (const f of [DETAIL, CARD, MARKDOWN_INPUT].concat(SURFACE)) {
       const src = h.read(f);
       const tmpl = src.slice(0, src.indexOf('<script'));

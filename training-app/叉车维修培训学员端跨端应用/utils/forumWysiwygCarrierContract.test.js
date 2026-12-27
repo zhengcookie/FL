@@ -42,19 +42,20 @@ describe('AC① 新发帖：一律 markdown 落库，输入形态只剩一种', 
     expect(page).not.toContain('showFormatSwitch')
   })
 
-  it('#3309 能力端新建不再挂 WYSIWYG；与编辑态同一个 ForumMarkdownInput，只经 update:content 收结果', () => {
+  it('#3309 能力端新建不再挂旧 WYSIWYG；发帖/编辑单卡挂 ForumRichEditor，只经 update:content 收结果', () => {
     expect(page).not.toContain('ForumWysiwygInput')
     expect(page).not.toContain('ForumWysiwygToolbar')
     expect(page).not.toContain('useRichEditor')
-    expect(page).toContain('<ForumMarkdownInput :content="content"')
+    expect(page).toContain('<ForumRichEditor :content="content"')
     expect(page).toContain('@update:content="onContentChange"')
     expect(page).toContain('@add-image="onAddImage"')
     expect(page).toContain('@remove-image="onRemoveImage"')
     expect(page).toContain('@preview-image="onPreviewImage"')
-    // 只有一个发帖/编辑输入实例（资源投稿分支另算），没有条件分支留第二种形态
+    // 发帖/编辑单卡（非资源投稿）只挂一个富文本输入实例，不再有编写/预览双模式或第二种输入形态
     const card = page.slice(page.indexOf('class="post-card"'), page.indexOf('class="post-submit"'))
-    expect(card.match(/<ForumMarkdownInput/g)).toHaveLength(1)
+    expect(card.match(/<ForumRichEditor/g)).toHaveLength(1)
     expect(card).not.toContain('ForumWysiwygInput')
+    expect(card).not.toContain('view-tabs')
   })
 })
 
@@ -84,7 +85,7 @@ describe('AC③ 空正文禁用 + 回复浮层保真提示仍在（#3309：发�
 
   it('输入区在提交按钮之前（同一张卡内，正文下方）', () => {
     const card = page.slice(page.indexOf('class="post-card"'))
-    const input = card.indexOf('<ForumMarkdownInput')
+    const input = card.indexOf('<ForumRichEditor')
     const button = card.indexOf('class="submit-btn"')
     expect(input).toBeGreaterThan(-1)
     expect(button).toBeGreaterThan(input)

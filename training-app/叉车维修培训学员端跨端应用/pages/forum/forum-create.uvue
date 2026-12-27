@@ -60,11 +60,11 @@
                         v-model="title" />
                     <text class="post-title-counter">{{ title.length }}/100</text>
 
-                    <!-- 输入区形态（#3309）：发帖与编辑共用同一个 Markdown 输入组件与同一排五枚中文键；
-                         不再挂完整 WYSIWYG 编辑器，所有端走同一条路径。 -->
-                    <ForumMarkdownInput :content="content"
-                        :preview-images="imagePreviewUrls" :image-count="images.length" variant="topic"
-                        :max-images="topicImageLimit" :maxlength="10000" placeholder="请输入内容（1-10000 字）"
+                    <!-- 输入区形态（#3309）：发帖与编辑共用同一个所见即所得富文本编辑器 —— 直接在最终排版上输入，
+                         工具栏五键只改当前块格式，不再有「编写 / 预览」双模式。 -->
+                    <ForumRichEditor :content="content"
+                        :preview-images="imagePreviewUrls" :image-count="images.length"
+                        :max-images="topicImageLimit" :maxlength="10000"
                         :format="effectiveFormat" :uploading="uploadingImage"
                         @update:content="onContentChange" @add-image="onAddImage"
                         @remove-image="onRemoveImage" @preview-image="onPreviewImage" />
@@ -115,6 +115,7 @@
     import { useForumCreateForm } from './composables/useForumCreateForm'
     import ForumContributionForm from './components/forum-contribution-form.uvue'
     import ForumMarkdownInput from './components/forum-markdown-input.uvue'
+    import ForumRichEditor from './components/forum-rich-editor.uvue'
     import { usePressable } from '../../composables/usePressable'
 
     /** 发帖面的图片限额（`constants/app` 单点；组件不持缺省值，本页只报自己那一档） */

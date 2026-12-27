@@ -1,0 +1,439 @@
+/**
+ * 发帖页块级富文本模型（唯一事实源）。
+ * 编辑块 → 论坛 Markdown → 发布页原有解析/渲染组件；格式由工具栏直接作用于当前块，
+ * 不要求作者输入标题/列表/引用/围栏记号。图片仍由既有 images 流水线落库。
+ */
+import { parseMarkdown, SUBSET_FORUM } from './markdown'
+import { splitInlineRuns, inlineRunsPlainText } from './markdownInline'
+import type { MarkdownBlock } from '../types/index'
+
+export type RichBlock = {
+    id : string
+    kind : string
+    text : string
+    level : number
+}
+
+export type RichChangeResult = {
+    blocks : RichBlock[]
+    activeId : string
+}
+
+export type RichSnapshot = {
+    blocks : RichBlock[]
+    activeId : string
+}
+
+export type RichHistory = {
+    past : RichSnapshot[]
+    future : RichSnapshot[]
+    lastKey : string
+    lastAt : number
+}
+
+export type RichHistoryStep = {
+    changed : boolean
+    history : RichHistory
+    blocks : RichBlock[]
+    activeId : string
+}
+
+export const RICH_HISTORY_LIMIT : number = 60
+export const RICH_TYPING_PAUSE_MS : number = 800
+
+export const RICH_PARAGRAPH : string = 'paragraph'
+export const RICH_HEADING : string = 'heading'
+export const RICH_LIST : string = 'list'
+export const RICH_QUOTE : string = 'quote'
+export const RICH_CODE : string = 'code'
+export const RICH_DIVIDER : string = 'divider'
+
+let blockSequence : number = 0
+
+function nextId() : string {
+    blockSequence++
+    return 'rich-' + blockSequence.toString()
+}
+
+export function createRichBlock(kind : string, text : string = '', level : number = 0) : RichBlock {
+    const safeLevel : number = kind == RICH_HEADING && (level < 1 || level > 6)
+        ? 2 : (kind == RICH_HEADING || kind == RICH_LIST) ? level : 0
+    return { id: nextId(), kind: kind, text: text, level: safeLevel } as RichBlock
+}
+
+export function cloneRichBlocks(source : RichBlock[]) : RichBlock[] {
+    const result : RichBlock[] = []
+    for (let i = 0; i < source.length; i++) {
+        const b = source[i]
+        result.push({ id: b.id, kind: b.kind, text: b.text, level: b.level } as RichBlock)
+    }
+    return result
+}
+
+/**
+ * 行内文字原样输出。不注入反斜杠转义：发布/详情页的论坛行内渲染器（utils/markdownInline）不识别反斜杠转义，
+ * 转义符会原样显示给读者；「5*3」「a_b_c」这类未成对的记号本来就按普通文字渲染。
+ * 编辑器不提供行内样式工具，普通文字保持为普通文字；成对的 ** / * / ` 记号在最终展示按既有行内规则渲染。
+ */
+function escapeRichInline(text : string) : string {
+    return text
+}
+
+/**
+ * 行首块记号（#、>、-、+、N.）不在这里加反斜杠：论坛 Markdown 渲染器不识别反斜杠转义，加了会把「\」显示给读者。
+ * 已知边界：普通正文块里直接键入恰好以这些记号开头的行，发布后的 Markdown 解析会把它当成对应块
+ * （属既有 Markdown 语法的固有限制，详见交付说明）；回编后类型跟随解析结果，不会丢字。
+ */
+export function escapeRichLine(text : string) : string {
+    return text.trim()
+}
+
+function headingLine(level : number, text : string) : string {
+    let marks : string = ''
+    const count = level < 1 ? 2 : level > 6 ? 6 : level
+    for (let k = 0; k < count; k++) marks = marks + '#'
+    return marks + ' ' + text.trim()
+}
+
+function longestBacktickRun(text : string) : number {
+    let longest = 0
+    let n = 0
+    for (let i = 0; i < text.length; i++) {
+        if (text.substring(i, i + 1) == '`') {
+            n++
+            if (n > longest) longest = n
+        } else {
+            n = 0
+        }
+    }
+    return longest
+}
+
+/** 块模型 → 论坛 Markdown；连续同类型列表项合并为一个列表块。 */
+export function serializeRichBlocks(blocks : RichBlock[]) : string {
+    const parts : string[] = []
+    const kinds : string[] = []
+    const levels : number[] = []
+    let orderedNumber : number = 0
+    for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i]
+        if (b.kind == RICH_DIVIDER) {
+            parts.push('---')
+            kinds.push(RICH_DIVIDER)
+            levels.push(0)
+            orderedNumber = 0
+            continue
+        }
+        if (b.kind == RICH_CODE) {
+            if (b.text.length == 0) continue
+            const fenceLength = longestBacktickRun(b.text) + 1
+            let fence : string = ''
+            for (let n = 0; n < (fenceLength < 3 ? 3 : fenceLength); n++) fence = fence + '`'
+            parts.push(fence + '\n' + b.text.replace(/\r\n/g, '\n') + '\n' + fence)
+            kinds.push(RICH_CODE)
+            levels.push(0)
+            orderedNumber = 0
+            continue
+        }
+        if (b.kind == RICH_LIST) {
+            const lines = b.text.replace(/\r\n/g, '\n').split('\n')
+            for (let li = 0; li < lines.length; li++) {
+                const line = lines[li].trim()
+                if (line.length == 0) continue
+                let item : string = ''
+                if (b.level == 1) {
+                    orderedNumber++
+                    item = orderedNumber.toString() + '. ' + escapeRichInline(line)
+                } else {
+                    orderedNumber = 0
+                    item = '- ' + escapeRichInline(line)
+                }
+                const last = parts.length - 1
+                if (last >= 0 && kinds[last] == RICH_LIST && levels[last] == b.level) {
+                    parts[last] = parts[last] + '\n' + item
+                } else {
+                    parts.push(item)
+                    kinds.push(RICH_LIST)
+                    levels.push(b.level)
+                }
+            }
+            continue
+        }
+        if (b.kind == RICH_HEADING) {
+            if (b.text.trim().length > 0) {
+                parts.push(headingLine(b.level, b.text))
+                kinds.push(RICH_HEADING)
+                levels.push(b.level)
+            }
+        } else if (b.kind == RICH_QUOTE) {
+            if (b.text.trim().length > 0) {
+                const lines = b.text.replace(/\r\n/g, '\n').split('\n')
+                let quote = ''
+                for (let qi = 0; qi < lines.length; qi++) {
+                    if (qi > 0) quote = quote + '\n'
+                    quote = quote + '> ' + escapeRichInline(lines[qi])
+                }
+                parts.push(quote)
+                kinds.push(RICH_QUOTE)
+                levels.push(0)
+            }
+        } else {
+            const lines = b.text.replace(/\r\n/g, '\n').split('\n')
+            let paragraph = ''
+            for (let pi = 0; pi < lines.length; pi++) {
+                const line = lines[pi].trim()
+                if (line.length == 0) continue
+                if (paragraph.length > 0) paragraph = paragraph + '\n'
+                paragraph = paragraph + escapeRichLine(line)
+            }
+            if (paragraph.length > 0) {
+                parts.push(paragraph)
+                kinds.push(RICH_PARAGRAPH)
+                levels.push(0)
+            }
+        }
+        orderedNumber = 0
+    }
+    return parts.join('\n\n')
+}
+
+/** 发布页的 Markdown（含历史帖子）→ 编辑块。 */
+export function createRichDraft(content : string) : RichBlock[] {
+    const normalized = content.replace(/\r\n/g, '\n')
+    if (normalized.trim().length == 0) return [createRichBlock(RICH_PARAGRAPH, '', 0)]
+    const parsed : MarkdownBlock[] = parseMarkdown(normalized, SUBSET_FORUM)
+    const blocks : RichBlock[] = []
+    for (let i = 0; i < parsed.length; i++) {
+        const b = parsed[i]
+        if (b.type == RICH_HEADING) {
+            blocks.push(createRichBlock(RICH_HEADING, inlineRunsPlainText(splitInlineRuns(b.text)), b.level))
+        } else if (b.type == RICH_LIST) {
+            for (let k = 0; k < b.items.length; k++) {
+                blocks.push(createRichBlock(RICH_LIST, inlineRunsPlainText(splitInlineRuns(b.items[k])), b.level))
+            }
+        } else if (b.type == RICH_QUOTE) {
+            const quoted = b.text.split('\n')
+            const lines : string[] = []
+            for (let q = 0; q < quoted.length; q++) {
+                lines.push(inlineRunsPlainText(splitInlineRuns(quoted[q])))
+            }
+            blocks.push(createRichBlock(RICH_QUOTE, lines.join('\n'), 0))
+        } else if (b.type == RICH_CODE) {
+            blocks.push(createRichBlock(RICH_CODE, b.text, 0))
+        } else if (b.type == RICH_DIVIDER) {
+            blocks.push(createRichBlock(RICH_DIVIDER, '', 0))
+        } else {
+            blocks.push(createRichBlock(RICH_PARAGRAPH, inlineRunsPlainText(splitInlineRuns(b.text)), 0))
+        }
+    }
+    if (blocks.length == 0) return [createRichBlock(RICH_PARAGRAPH, '', 0)]
+    return blocks
+}
+
+/** 历史 `content_format=text` 帖：整段原样编辑，不做 Markdown 解析或转义。 */
+export function createRichPlainDraft(content : string) : RichBlock[] {
+    return [createRichBlock(RICH_PARAGRAPH, content, 0)]
+}
+
+/** 纯文本档的保存值就是用户原文；不 trim、不补转义、不增删空行。 */
+export function serializeRichPlainBlocks(blocks : RichBlock[]) : string {
+    return blocks.length > 0 ? blocks[0].text : ''
+}
+
+export function findRichBlockIndex(blocks : RichBlock[], id : string) : number {
+    for (let i = 0; i < blocks.length; i++) {
+        if (blocks[i].id == id) return i
+    }
+    return -1
+}
+
+export function firstEditableRichId(blocks : RichBlock[]) : string {
+    for (let i = 0; i < blocks.length; i++) {
+        if (blocks[i].kind != RICH_DIVIDER) return blocks[i].id
+    }
+    return blocks.length > 0 ? blocks[blocks.length - 1].id : ''
+}
+
+/**
+ * 当前块的实时输入：列表回车续项（空项再回车退出列表）；标题回车接正文；
+ * 普通正文回车另起一段；引用/代码保留换行。
+ */
+export function updateRichText(blocks : RichBlock[], id : string, rawValue : string) : RichChangeResult {
+    const idx = findRichBlockIndex(blocks, id)
+    if (idx < 0) return { blocks: blocks, activeId: id } as RichChangeResult
+    const current = blocks[idx]
+    const value = rawValue.replace(/\r\n/g, '\n')
+    if (value.indexOf('\n') < 0) {
+        const next = cloneRichBlocks(blocks)
+        next[idx].text = value
+        return { blocks: next, activeId: id } as RichChangeResult
+    }
+    if (current.kind == RICH_QUOTE || current.kind == RICH_CODE) {
+        const next = cloneRichBlocks(blocks)
+        next[idx].text = value
+        return { blocks: next, activeId: id } as RichChangeResult
+    }
+    const lines = value.split('\n')
+    // 列表块：有字的项按回车 → 拆成两项（尾空项继续留在列表里）；空项再回车 → 退出为正文段。
+    const exitsEmptyList : boolean = current.kind == RICH_LIST && current.text.length == 0
+        && lines.length == 2 && lines[0].length == 0 && lines[1].length == 0
+    const next : RichBlock[] = []
+    let activeId : string = id
+    const head = cloneRichBlocks([current])[0]
+    for (let i = 0; i < blocks.length; i++) {
+        if (i != idx) {
+            next.push(cloneRichBlocks([blocks[i]])[0])
+            continue
+        }
+        if (exitsEmptyList) {
+            const paragraph = createRichBlock(RICH_PARAGRAPH, '', 0)
+            next.push(paragraph)
+            activeId = paragraph.id
+            continue
+        }
+        for (let li = 0; li < lines.length; li++) {
+            let kind : string = current.kind
+            let level : number = current.level
+            if (current.kind == RICH_HEADING && li > 0) {
+                kind = RICH_PARAGRAPH
+                level = 0
+            }
+            const part = li == 0 ? head : createRichBlock(kind, '', level)
+            part.text = lines[li]
+            part.kind = kind
+            part.level = level
+            next.push(part)
+            activeId = part.id
+        }
+    }
+    return { blocks: next, activeId: activeId } as RichChangeResult
+}
+
+/**
+ * 工具直接改当前块的语义，保留块 id / 文字；再次点同一格式回到正文。
+ * 多行引用 / 代码转成标题、列表或正文时按行拆块，保证每个块的展示与最终排版一致。
+ */
+export function formatRichBlocks(blocks : RichBlock[], activeId : string, targetKind : string) : RichChangeResult {
+    const next = cloneRichBlocks(blocks)
+    const idx = findRichBlockIndex(next, activeId)
+    if (idx < 0) {
+        const fallback = createRichBlock(targetKind, '', targetKind == RICH_HEADING ? 2 : 0)
+        next.push(fallback)
+        return { blocks: next, activeId: fallback.id } as RichChangeResult
+    }
+    if (next[idx].kind == RICH_DIVIDER) {
+        const inserted = createRichBlock(targetKind, '', targetKind == RICH_HEADING ? 2 : 0)
+        next.splice(idx + 1, 0, inserted)
+        return { blocks: next, activeId: inserted.id } as RichChangeResult
+    }
+    const current = next[idx]
+    let resultKind : string = targetKind
+    let resultLevel : number = targetKind == RICH_HEADING ? 2 : 0
+    if (current.kind == targetKind) {
+        resultKind = RICH_PARAGRAPH
+        resultLevel = 0
+    }
+    const splitLines : boolean = current.text.indexOf('\n') >= 0
+        && resultKind != RICH_QUOTE && resultKind != RICH_CODE
+    if (!splitLines) {
+        current.kind = resultKind
+        current.level = resultLevel
+        return { blocks: next, activeId: activeId } as RichChangeResult
+    }
+    const lines = current.text.replace(/\r\n/g, '\n').split('\n')
+    const rebuilt : RichBlock[] = []
+    for (let i = 0; i < blocks.length; i++) {
+        if (i != idx) {
+            rebuilt.push(cloneRichBlocks([blocks[i]])[0])
+            continue
+        }
+        for (let li = 0; li < lines.length; li++) {
+            const part : RichBlock = li == 0 ? cloneRichBlocks([current])[0]
+                : createRichBlock(resultKind, '', resultLevel)
+            part.kind = resultKind
+            part.level = resultLevel
+            part.text = lines[li]
+            rebuilt.push(part)
+        }
+    }
+    return { blocks: rebuilt, activeId: activeId } as RichChangeResult
+}
+
+/** 分割线是一个独立块；空正文块直接成为分割线，其后总有一个可继续输入的正文块。 */
+export function insertRichDivider(blocks : RichBlock[], activeId : string) : RichChangeResult {
+    const next = cloneRichBlocks(blocks)
+    const idx = findRichBlockIndex(next, activeId)
+    let dividerIndex : number = next.length
+    if (idx < 0) {
+        next.push(createRichBlock(RICH_DIVIDER, '', 0))
+        dividerIndex = next.length - 1
+    } else if (next[idx].kind == RICH_PARAGRAPH && next[idx].text.trim().length == 0) {
+        next[idx].kind = RICH_DIVIDER
+        next[idx].text = ''
+        next[idx].level = 0
+        dividerIndex = idx
+    } else {
+        next.splice(idx + 1, 0, createRichBlock(RICH_DIVIDER, '', 0))
+        dividerIndex = idx + 1
+    }
+    const para = createRichBlock(RICH_PARAGRAPH, '', 0)
+    next.splice(dividerIndex + 1, 0, para)
+    return { blocks: next, activeId: para.id } as RichChangeResult
+}
+
+export function richPlainLength(blocks : RichBlock[]) : number {
+    let total : number = 0
+    for (let i = 0; i < blocks.length; i++) {
+        if (blocks[i].kind != RICH_DIVIDER) total = total + blocks[i].text.length
+    }
+    return total
+}
+
+/** 原子操作/输入提交前调用；同块连续键入合并为一次撤销（停顿以最后一次键入为起点）。 */
+export function recordRichHistory(history : RichHistory, before : RichSnapshot, key : string, now : number) : RichHistory {
+    if (history.lastKey == key && now - history.lastAt < RICH_TYPING_PAUSE_MS) {
+        return { past: history.past, future: history.future, lastKey: key, lastAt: now } as RichHistory
+    }
+    const past : RichSnapshot[] = []
+    const offset : number = history.past.length >= RICH_HISTORY_LIMIT ? 1 : 0
+    for (let i = offset; i < history.past.length; i++) past.push(history.past[i])
+    past.push({ blocks: cloneRichBlocks(before.blocks), activeId: before.activeId } as RichSnapshot)
+    return { past: past, future: [] as RichSnapshot[], lastKey: key, lastAt: now } as RichHistory
+}
+
+export function createRichHistory() : RichHistory {
+    return { past: [] as RichSnapshot[], future: [] as RichSnapshot[], lastKey: '', lastAt: 0 } as RichHistory
+}
+
+/** 撤销/重做只恢复文档与焦点，不产生新的可撤销步骤。 */
+export function stepRichHistory(history : RichHistory, current : RichSnapshot, redo : boolean) : RichHistoryStep {
+    const from : RichSnapshot[] = redo ? history.future : history.past
+    if (from.length == 0) {
+        return { changed: false, history: history, blocks: current.blocks, activeId: current.activeId } as RichHistoryStep
+    }
+    const target : RichSnapshot = from[from.length - 1]
+    const remaining : RichSnapshot[] = []
+    for (let i = 0; i < from.length - 1; i++) remaining.push(from[i])
+    const saved : RichSnapshot[] = []
+    for (let i = 0; i < history.past.length; i++) saved.push(history.past[i])
+    const future : RichSnapshot[] = []
+    for (let i = 0; i < history.future.length; i++) future.push(history.future[i])
+    const snapshot : RichSnapshot = { blocks: cloneRichBlocks(current.blocks), activeId: current.activeId } as RichSnapshot
+    if (redo) {
+        saved.push(snapshot)
+        future.splice(0, future.length)
+        for (let i = 0; i < remaining.length; i++) future.push(remaining[i])
+    } else {
+        saved.splice(0, saved.length)
+        for (let i = 0; i < remaining.length; i++) saved.push(remaining[i])
+        future.push(snapshot)
+    }
+    const blocks : RichBlock[] = cloneRichBlocks(target.blocks)
+    const active : string = findRichBlockIndex(blocks, target.activeId) >= 0 ? target.activeId : firstEditableRichId(blocks)
+    return {
+        changed: true,
+        history: { past: saved, future: future, lastKey: '', lastAt: 0 } as RichHistory,
+        blocks: blocks,
+        activeId: active,
+    } as RichHistoryStep
+}
