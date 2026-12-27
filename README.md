@@ -310,7 +310,7 @@ python3 deploy/deploy.py down                  # 停栈，命名卷保留
 - `deploy/deploy.py` 按「容器状态 + 镜像 ID + compose config-hash」算计划，只重建真正变化的服务；`postgres` 默认永不因应用变更而重建（配置漂移会中止，需显式 `--force-data-services`）
 - `deploy/docker-compose.prod.yml` 编排 `postgres` / `backend`（仅内网）/ `frontend`（静态文件，宿主机 127.0.0.1:18081）；转换服务由 `infra-gateway` 的共享 sidecar 提供
 - 生产发布在本机执行 `pwsh scripts/publish.ps1` 预览，确认后加 `-Apply`。首次部署见 [服务器配置](deploy/README.md#生产手动发布)。
-- 服务器初始化、备份 / 快照、巡检脚本与 systemd 单元都在 `deploy/` 下
+- 服务器初始化、备份和拓扑快照在 `deploy/` 下。生产巡检与 systemd 单元由独立仓库 `infra-gateway/watchdog/` 维护
 
 ### CI/CD（GitHub Actions）
 

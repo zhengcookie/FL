@@ -15,7 +15,6 @@
 | `setup-server.sh` | 服务器首次初始化（Docker / 部署用户 / 目录 / 防火墙 / cron） |
 | `lxc-install-docker.sh` / `lxc-setup-ssh.sh` | LXC 容器内 Docker / SSH 初始化 |
 | `backup-daily.sh` / `rbd-snap-hourly.sh` | 每日逻辑备份 / 每小时 RBD 快照 |
-| `forklift-watchdog.sh` + `systemd/` | 生产链路存活巡检与告警投递（发布时随包上传，**安装仍要人工**，见下文「巡检脚本与 systemd 单元」） |
 | `tests/` | 增量计划 / 回滚 / 迁移门的常驻判据物（Python `unittest` + Node `--test`） |
 
 ## 生产手动发布
@@ -119,10 +118,10 @@ python3 deploy/deploy.py local           # 本地 / 手动一键：构建前端 
   `--plan --json` 还包含容器变更计划，两者都不是已发布快照。
 
 部署成功（包括成功回滚）后发布 `backups/deployment-topology.json` 与 `backups/current-release-id`。
-`backup-daily.sh` 和 `forklift-watchdog.sh` 只通过
+`backup-daily.sh` 和 infra-gateway 的 FL 巡检实例 只通过
 `python3 deploy/deploy.py --check-topology-snapshot --json` 消费并校验这份快照，按其中的
 `backup.strategy`、`watchdog.strategy` 与 `expected_containers` 执行；它们不读取 `DB_MODE`。
-快照缺失、损坏或与当前发布标识不一致时 fail closed，拒绝备份或巡检。修改拓扑配置后，以成功部署发布的快照为准。
+快照缺失、损坏或与当前发布标识不一致时 fail closed，拒绝备份和依赖快照的探测。修改拓扑配置后，以成功部署发布的快照为准。
 
 ## compose 项目名与数据卷
 
@@ -269,58 +268,11 @@ $COMPOSE up -d postgres
 - `SKIP_MIGRATION=true`：整段迁移不跑（不存在失败与否）。
 - dry-run 入口：`python3 deploy/deploy.py --migration-gate`（唯一判据点 `migration_failure_action`）。
 
-## 巡检脚本与 systemd 单元（forklift-watchdog）
+## 生产巡检
 
-巡检只消费成功部署发布的拓扑快照，不再从部署 `.env` 读取 `DB_MODE`。快照为
-`external_postgres_tls` 时，使用 `/etc/forklift/postgres-backup.service.conf` 的 TLS 服务配置执行只读探针；
-为 `docker_postgres` 时使用仓库内 PostgreSQL 容器。容器清单同样取自快照的 `expected_containers`。
-在生产巡检配置中设置 `WATCH_REMOTE_HOST=root@pve-01` 和 `WATCH_REMOTE_LXC=103`，
-同时检查数据库 LXC 的磁盘、WAL 归档计时器和最近一次归档巡检结果。
+独立仓库 `infra-gateway/watchdog/` 维护巡检程序和 systemd 模板。FL 发布仍负责生成拓扑快照。增减服务时更新 `topology.py` 并重新发布。容器和数据库探针拒绝使用无效快照，其他探针仍继续运行。
 
-`forklift-watchdog.sh` 与 `systemd/` 下的三个单元随发布包 **上传**到 `$DEPLOY_PATH/deploy/`，
-但**不会**自动装进系统 —— 写入 `/usr/local/bin` 与 `/etc/systemd/system/` 是系统级动作，
-仍由人工执行（脚本头注释里有完整命令）。
-
-**忘了重装现在会自己出声**（#2270）：巡检多了一面 `install_drift`，把「跑着的副本」与
-`$DEPLOY_PATH/deploy/forklift-watchdog.sh`（每次部署都会刷新）按 sha256 逐字节比对，
-不一致就发一封「巡检脚本与仓库不一致」并继续巡检。它解决的是 #2127 之后剩下的半边：
-上传解决了「拿不到新文件」，没解决「新文件不生效」。历史上这个缺口发作过两次——
-2026-10-29 的 `forklift-redis-prod` 假告警（#2109 已从 compose 删除，旧副本继续盯它），
-2026-11-04 的诊断只读端点假告警（PR #2265 删端点，旧副本继续盯 `/diagnosis/brands`）。
-**第三次是 2026-11-04 下午**：改脚本措辞（PR #2278「非 health 为 0」订正）后没重装，
-`/opt` 是新版、`/usr/local/bin` 是旧版，连续 69 轮报不一致，冷却期一过就发信。
-每次改完 `deploy/forklift-watchdog.sh` 都要走下面这段 —— 只改注释也算。
-
-```bash
-cd "$DEPLOY_PATH"
-install -m 755 deploy/forklift-watchdog.sh /usr/local/bin/forklift-watchdog.sh
-install -m 644 deploy/systemd/forklift-watchdog.service \
-               deploy/systemd/forklift-watchdog.timer \
-               deploy/systemd/forklift-alert@.service /etc/systemd/system/
-systemctl daemon-reload && systemctl restart forklift-watchdog.timer
-/usr/local/bin/forklift-watchdog.sh --dry-run   # 自检：应打「达告警级别 0/N（不适用 …）」
-# 注意用**安装后的路径**自检：仓库里的脚本是 100644（靠 install -m 755 赋执行位），
-# 直接跑 deploy/forklift-watchdog.sh 会 Permission denied。
-
-# 装完核对 sha（不必等下一轮定时器）：
-sha256sum /usr/local/bin/forklift-watchdog.sh "$DEPLOY_PATH/deploy/forklift-watchdog.sh"
-```
-
-**三个面默认「不适用」而不是「故障」**（三态：0 正常 / 1 故障 / 2 不适用）。
-不适用会逐面打「跳过」并从分母里扣掉，不会混进告警数：
-
-| 面 | 启用条件 | 为什么这样 |
-| --- | --- | --- |
-| `assistant_health` | env 文件里给 `WATCH_ASSISTANT_HEALTH_URL` | v2 未配置是**合法状态**（#2237：`DIAGNOSIS_ASSISTANT_URL` 默认留空即功能未启用），不该每 6 分钟发信。硬编码旧 lxc101 地址就是造第二个已退役面 |
-| `disk_lxc` | 同时给 `WATCH_REMOTE_HOST` 与 `WATCH_REMOTE_LXC` | lxc101（pve-01，VMID 101）是旧 v1 诊断助手的承载机，**已于 2026-11-04 14:44 停机**（`pct status 101` ⇒ `stopped`）。停机前 7 天实测：真正的业务请求只有 13 条（11 条 chat + 2 条 fault-codes），其余是 watchdog 的 health 探测与网关的 brands 目录查询；最后一次真实对话 `2026-11-03T13:54:43Z`，停它不影响在用功能。该机 `onboot` 已置 0（pve-01 重启不会自动拉起），若 `pct start 101` 复活后要观察其磁盘水位，在 env 里给两个值即可，不必改脚本 |
-| `install_drift` | `$DEPLOY_PATH/deploy/forklift-watchdog.sh` 存在 | 非部署宿主（开发机）上没有参考副本，该面不适用 |
-
-`public_api` 面盯的是 `/api/ai-assistant/models`。**不要**改回去盯诊断端点
-（`/diagnosis/intents` 之类）：那类面要 v2 上游，上游没配就回 502，「后端活没活」会被
-外部依赖绑架，把一次外部抖动报成本站故障。配图链路（`/diagnosis/ossimg/*`）同理不单列。
-
-运行中的容器清单由拓扑快照提供：**部署面增减容器时必须修改 `topology.py` 的拓扑定义并重新部署**，
-不再手工同步脚本里的 `EXPECT_CONTAINERS`。删掉某个服务（例如 #2109 的 redis）时，也要从拓扑定义中移除。
+在 pve-02 用 `/usr/local/lib/infra-watchdog/run.sh fl --dry-run` 检查服务，用 `journalctl -u infra-watchdog@fl.service -n 30` 查自动执行结果。诊断助手地址改变时同步更新 `production.env.sh` 的 `DIAGNOSIS_ASSISTANT_URL` 与 `/etc/infra-watchdog.env` 的 `WATCH_ASSISTANT_HEALTH_URL`（含 `/api/health`）。磁盘与 WAL 归档由 infra 组监控。
 
 ## 判据物与本地校验
 

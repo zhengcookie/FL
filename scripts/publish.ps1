@@ -47,7 +47,7 @@ try {
     }
     Assert-ReleaseHead
     $files = @('deploy/*.py','deploy/docker-compose.*.yml','deploy/env.defaults',
-               'deploy/systemd','deploy/forklift-watchdog.sh','deploy/production.sh')
+               'deploy/production.sh')
     $remote = "cd $root && flock -n .publish.lock bash -ec 'tar -xf - && bash deploy/production.sh $sha $tags'"
     git archive $sha -- @files ':(exclude)deploy/tests' | ssh @sshOptions $target $remote
 } finally {
