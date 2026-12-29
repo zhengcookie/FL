@@ -1,141 +1,158 @@
 <template>
-  <div class="mx-auto max-w-[900px]">
-    <h2>错题本</h2>
-    <div class="mb-3 flex flex-wrap items-center gap-2.5">
+  <UiPageShell title="错题本">
+    <template #toolbar>
       <UiSelect v-model="categoryId" aria-label="错题历史分类" class="w-[170px]" :options="categoryOptions" />
-      <UiSelect v-model="filterType" placeholder="题型筛选" clearable style="width: 150px" :options="[{ label: '单选题', value: 'single_choice' }, { label: '多选题', value: 'multi_choice' }, { label: '判断题', value: 'true_false' }, { label: '故障识图', value: 'fault_image' }, { label: '简答题', value: 'short_answer' }]" />
+      <UiSelect
+        v-model="filterType"
+        placeholder="题型筛选"
+        clearable
+        class="w-[150px]"
+        aria-label="题型筛选"
+        :options="[{ label: '单选题', value: 'single_choice' }, { label: '多选题', value: 'multi_choice' }, { label: '判断题', value: 'true_false' }, { label: '故障识图', value: 'fault_image' }, { label: '简答题', value: 'short_answer' }]"
+      />
       <UiButton @click="toggleSort">
         <UiIcon :name="sortOrder === 'desc' ? 'arrow-down' : 'arrow-up'" class="mr-1" />
         {{ sortOrder === 'desc' ? '最新错误在前' : '最早错误在前' }}
       </UiButton>
       <UiCheckbox v-model="filterFavorited">收藏</UiCheckbox>
       <UiCheckbox v-model="filterMultiWrong">错多次</UiCheckbox>
-      <UiButton @click="resetFilters">重置筛选</UiButton>
-    </div>
-    <div class="mb-5 flex flex-wrap items-center gap-2.5">
-      <UiCheckbox :model-value="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll" :disabled="wrongList.length===0">全选</UiCheckbox>
-      <UiButton variant="danger" :disabled="selectedIds.size===0" @click="handleBatchRemove">批量移出</UiButton>
-      <UiButton variant="success" :disabled="wrongList.length===0" @click="handleExport">导出错题</UiButton>
+      <UiButton variant="text" @click="resetFilters">重置筛选</UiButton>
+    </template>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <UiCheckbox :model-value="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll" :disabled="wrongList.length === 0">全选</UiCheckbox>
+      <UiButton :disabled="selectedIds.size === 0" @click="handleBatchRemove">批量移出</UiButton>
+      <UiButton variant="secondary" :disabled="wrongList.length === 0" @click="handleExport">导出错题</UiButton>
     </div>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="错题加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="4" />
+        <UiList>
+          <li v-for="i in 4" :key="i" class="border-b border-line px-4 py-3 last:border-b-0">
+            <UiSkeleton variant="text" :rows="4" />
+          </li>
+        </UiList>
       </template>
 
-      <div>
-      <UiCard
-        v-for="(item, i) in wrongList"
-        :key="item.id"
-        padding="base"
-        class="stagger-in mb-3"
-        :style="staggerStyle(i)"
-      >
-        <div class="mb-2 flex items-center justify-between">
-          <div class="flex items-center gap-2">
+      <UiList>
+        <li
+          v-for="item in wrongList"
+          :key="item.id"
+          class="flex flex-col gap-2.5 border-b border-line px-4 py-4 last:border-b-0"
+        >
+          <div class="flex flex-wrap items-center gap-2">
             <UiCheckbox :model-value="selectedIds.has(item.question_id)" @change="(val:boolean)=>toggleSelect(item.question_id, val)" />
             <UiTag size="small">{{ item.question?.type ? (typeMap as Record<string, string>)[item.question.type] : '' }}</UiTag>
             <UiTag v-if="item.is_redone" tone="success" size="small">已重做</UiTag>
-            <UiIcon :name="item.favorited ? 'star-filled' : 'star'" class="fav-star cursor-pointer text-lg text-ink-3 hover:text-warn" :class="item.favorited ? 'text-warn' : ''" @click="toggleFavorite(item)" />
-          </div>
-          <span class="text-sm text-bad">错误 {{ item.wrong_count }} 次 · 最近 {{ formatDateTime(item.last_wrong_at) }}</span>
-        </div>
-        <p class="mb-2.5 text-base leading-[1.6]">{{ item.question?.content }}</p>
-        <!-- 题干配图（#1077）：故障识图题的图此前在列表里完全不可见 -->
-        <img
-          v-if="item.question?.image_url"
-          :src="item.question.image_url"
-          alt="题目配图"
-          class="mb-2.5 max-h-[280px] rounded-card border border-line object-contain"
-        />
-        <div v-if="redoItem?.id === item.id" class="mt-2.5">
-          <template v-if="submitted && lastResult">
-            <AnswerResultCard
-              :correct-answer="lastResult.correct_answer || ''"
-              :user-answer="lastResult.user_answer"
-              :is-correct="!!lastResult.is_correct"
-              :duration-seconds="lastDuration"
-              :accuracy-rate="lastResult.accuracy_rate"
-              :common-wrong="lastResult.common_wrong"
-              :question-type="redoItem.question?.type"
+            <UiIconButton
+              :icon="item.favorited ? 'star-filled' : 'star'"
+              :label="item.favorited ? '取消收藏' : '收藏'"
+              :pressed="!!item.favorited"
+              size="sm"
+              variant="text"
+              :class="item.favorited ? 'text-warn' : ''"
+              @click="toggleFavorite(item)"
             />
-            <AIExplanationCard :ai-explanation="lastResult.ai_explanation" :fallback-explanation="lastResult.explanation" />
-            <KnowledgeCard :tags="knowledgeTags" />
-            <CommentCard :question-id="redoItem.question_id" />
-            <NoteCard :question-id="redoItem.question_id" />
-            <div class="mt-2 flex gap-2">
-              <UiButton size="small" @click="closeRedo">关闭</UiButton>
-              <UiButton variant="primary" size="small" @click="closeRedo">完成</UiButton>
-            </div>
-          </template>
+            <span class="ml-auto text-right text-xs text-ink-3">
+              错误 {{ item.wrong_count }} 次 · 最近 {{ formatDateTime(item.last_wrong_at) }}
+            </span>
+          </div>
+          <p class="m-0 text-sm leading-relaxed text-ink">{{ item.question?.content }}</p>
+          <img
+            v-if="item.question?.image_url"
+            :src="item.question.image_url"
+            alt="题目配图"
+            class="max-h-[280px] w-fit max-w-full rounded-ctl border border-line object-contain"
+          />
+
+          <div v-if="redoItem?.id === item.id" class="border-t border-line pt-3">
+            <template v-if="submitted && lastResult">
+              <AnswerResultCard
+                :correct-answer="lastResult.correct_answer || ''"
+                :user-answer="lastResult.user_answer"
+                :is-correct="!!lastResult.is_correct"
+                :duration-seconds="lastDuration"
+                :accuracy-rate="lastResult.accuracy_rate"
+                :common-wrong="lastResult.common_wrong"
+                :question-type="redoItem.question?.type"
+              />
+              <AIExplanationCard :ai-explanation="lastResult.ai_explanation" :fallback-explanation="lastResult.explanation" />
+              <KnowledgeCard :tags="knowledgeTags" />
+              <CommentCard :question-id="redoItem.question_id" />
+              <NoteCard :question-id="redoItem.question_id" />
+              <div class="mt-2 flex gap-2">
+                <UiButton size="small" @click="closeRedo">关闭</UiButton>
+                <UiButton variant="primary" size="small" @click="closeRedo">完成</UiButton>
+              </div>
+            </template>
+            <template v-else>
+              <div class="mb-2 flex items-center gap-2">
+                <UiTag size="small">{{ redoItem.question?.type ? (typeMap as Record<string, string>)[redoItem.question.type] : '' }}</UiTag>
+                <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleRedoFavorite" />
+              </div>
+              <QuestionOptionPicker
+                v-if="redoItem.question?.type !== 'short_answer'"
+                compact
+                :options="currentOptions"
+                :selected-keys="selectedOptionKeys"
+                :multi-choice="redoItem.question?.type === 'multi_choice'"
+                :disabled="submitted"
+                @select="selectRedoOption"
+              />
+              <UiInput v-else v-model="textAnswer" type="textarea" :rows="3" placeholder="请输入答案" :disabled="submitted" />
+              <div class="mt-2 flex gap-2">
+                <UiButton variant="primary" size="small" :disabled="!canSubmit" @click="submitRedo">提交</UiButton>
+                <UiButton size="small" @click="closeRedo">取消</UiButton>
+              </div>
+            </template>
+          </div>
+
           <template v-else>
-            <div class="mb-2 flex items-center gap-2">
-              <UiTag size="small">{{ redoItem.question?.type ? (typeMap as Record<string, string>)[redoItem.question.type] : '' }}</UiTag>
-              <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleRedoFavorite" />
+            <div v-if="answerOpenId === item.question_id" class="border-t border-line pt-3 text-sm leading-relaxed">
+              <div class="text-ink-3">
+                我上次选的答案：<span class="font-medium text-ink">{{ item.last_user_answer || '（无作答记录）' }}</span>
+              </div>
+              <div class="mt-1 text-ink-3">
+                正确答案：<span class="font-medium text-ok-strong">{{ item.question?.answer || '—' }}</span>
+              </div>
+              <div class="mt-1 text-ink-2">解析：{{ item.question?.explanation || '暂无解析' }}</div>
             </div>
-            <QuestionOptionPicker
-              v-if="redoItem.question?.type !== 'short_answer'"
-              compact
-              :options="currentOptions"
-              :selected-keys="selectedOptionKeys"
-              :multi-choice="redoItem.question?.type === 'multi_choice'"
-              :disabled="submitted"
-              @select="selectRedoOption"
-            />
-            <UiInput v-else v-model="textAnswer" type="textarea" :rows="3" placeholder="请输入答案" :disabled="submitted" />
-            <div class="mt-2 flex gap-2">
-              <UiButton variant="primary" size="small" :disabled="!canSubmit" @click="submitRedo">提交</UiButton>
-              <UiButton size="small" @click="closeRedo">取消</UiButton>
+            <div class="flex flex-wrap gap-2">
+              <UiButton size="small" @click="toggleAnswer(item.question_id)">
+                {{ answerOpenId === item.question_id ? '收起答案' : '查看答案与解析' }}
+              </UiButton>
+              <UiButton variant="primary" size="small" @click="startRedo(item)">重做</UiButton>
+              <UiButton variant="text" size="small" @click="removeWrong(item.question_id)">移出</UiButton>
             </div>
           </template>
-        </div>
-        <template v-else>
-          <!-- 折叠态「答案与解析」（#1077）：不重做也能复习。默认收起，同一时间只开一道 -->
-          <div v-if="answerOpenId === item.question_id" class="mb-2.5 rounded-card border border-line bg-canvas px-3 py-2.5">
-            <div class="mb-1 text-sm text-ink-3">
-              我上次选的答案：<span class="font-semibold text-bad">{{ item.last_user_answer || '（无作答记录）' }}</span>
-            </div>
-            <div class="mb-1 text-sm text-ink-3">
-              正确答案：<span class="font-semibold text-ok-strong">{{ item.question?.answer || '—' }}</span>
-            </div>
-            <div class="text-sm leading-[1.6] text-ink-2">
-              解析：{{ item.question?.explanation || '暂无解析' }}
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <UiButton size="small" @click="toggleAnswer(item.question_id)">
-              {{ answerOpenId === item.question_id ? '收起答案' : '查看答案与解析' }}
-            </UiButton>
-            <UiButton variant="primary" size="small" @click="startRedo(item)">重做</UiButton>
-            <UiButton variant="danger" size="small" @click="removeWrong(item.question_id)">移出</UiButton>
-          </div>
-        </template>
-      </UiCard>
-      <UiPagination
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      :show-total="false"
-      @current-change="handlePageChange"
-    />
-    </div>
+        </li>
+      </UiList>
+
       <template #empty>
-        <UiEmptyState description="暂无错题" />
+        <UiList empty empty-text="暂无错题" />
       </template>
     </UiAsyncSection>
-  </div>
+
+    <div v-if="total > pageSize" class="flex justify-center">
+      <UiPagination
+        v-model:current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :show-total="false"
+        @current-change="handlePageChange"
+      />
+    </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { wrongQuestionApi, type WrongQuestionItem, type WrongQuestionCategory } from '@/api/wrongQuestion'
@@ -154,17 +171,18 @@ import KnowledgeCard from '@/components/practice/KnowledgeCard.vue'
 import CommentCard from '@/components/practice/CommentCard.vue'
 import NoteCard from '@/components/practice/NoteCard.vue'
 import { useAsyncPage } from '@/composables/useAsyncPage'
-import { useStagger } from '@/composables/useStagger'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
-import UiCard from '@/components/ui/UiCard.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 
@@ -181,7 +199,7 @@ const categoryOptions = computed(() => [
 
 // 三态 + 分页三件套收编（#388）
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,
@@ -217,7 +235,6 @@ const {
   }
 })
 
-const staggerStyle = useStagger()
 const filterType = ref('')
 const sortOrder = ref<'desc' | 'asc'>('desc')
 const filterFavorited = ref(false)
@@ -462,4 +479,3 @@ async function handleExport(){
   }
 }
 </script>
-

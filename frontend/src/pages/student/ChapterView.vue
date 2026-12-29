@@ -5,11 +5,10 @@
     @back="goBackToCourse" @navigate="navigateToChapter">
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="章节加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoadChapter"
     >
       <template #skeleton>
@@ -191,7 +190,7 @@ const activeTab = ref('')
 
 // 三态收编（#388 / #1101，详情页无分页）：loader 只管拉数据与写响应；
 // 「404 = 空态、其余 = 错误态」由 useAsyncPage 的 isEmpty / loadError 判定，页面不自建三态。
-const { loading, loadError, retrying, isEmpty, retry: retryLoadChapter, run: loadChapterDetail } = useAsyncPage(
+const { firstLoading, loadError, retrying, isEmpty, retry: retryLoadChapter, run: loadChapterDetail } = useAsyncPage(
   async () => {
     // 切换章节前先上报当前章节的增量时长，再停表（先报增量再停表）
     await studyTracker.reportIncremental(false)
@@ -286,7 +285,7 @@ const chapterFiles = computed(() => {
 
 const TYPE_ORDER = ['video', 'document', 'ppt', 'image']
 const TYPE_CONFIG: Record<string, { label: string; icon: IconName; color: string }> = {
-  video: { label: '视频', icon: 'video', color: 'var(--color-danger)' },
+  video: { label: '视频', icon: 'video', color: 'var(--color-primary-soft-ink)' },
   document: { label: '文档', icon: 'file-text', color: 'var(--color-primary-500)' },
   ppt: { label: 'PPT', icon: 'file-text', color: 'var(--color-warning)' },
   image: { label: '图片', icon: 'image', color: 'var(--color-success)' }

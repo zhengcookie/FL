@@ -1,10 +1,6 @@
 <template>
-  <div class="mx-auto max-w-[560px] p-4">
-    <UiCard padding="lg" class="resume-card">
-      <div class="mb-4 flex items-center justify-between">
-        <UiButton variant="text" @click="goBack">返回预览</UiButton>
-        <div class="text-sm font-semibold text-ink">编辑简历</div>
-      </div>
+  <UiPageShell title="编辑简历" back @back="goBack">
+    <div class="mx-auto w-full max-w-[720px]">
       <UiErrorState
         v-if="loadError"
         title="简历加载失败"
@@ -75,7 +71,7 @@
               <UiInput v-model="exp.start_month" placeholder="开始年月" class="min-w-[120px] flex-1" />
               <UiInput v-model="exp.end_month" placeholder="结束年月" class="min-w-[120px] flex-1" />
               <UiInput v-model="exp.desc" placeholder="描述" class="min-w-[120px] flex-1" />
-              <UiButton variant="text" @click="removeExp(Number(idx))" class="text-bad">删除</UiButton>
+              <UiButton variant="text" @click="removeExp(Number(idx))" class="text-ink-3">删除</UiButton>
             </div>
             <UiButton variant="primary" text @click="addExp">新增经历</UiButton>
           </div>
@@ -86,7 +82,7 @@
               <UiSelect v-model="cert.credential_id" clearable placeholder="证件" class="min-w-[120px] flex-1" :options="(credentials).map((c) => ({ label: c.name, value: c.id }))" />
               <UiInput v-model="cert.cert_no" placeholder="证书编号" class="min-w-[120px] flex-1" />
               <UiInput v-model="cert.expire_date" placeholder="有效期" class="min-w-[120px] flex-1" />
-              <UiButton variant="text" @click="removeCert(Number(idx))" class="text-bad">删除</UiButton>
+              <UiButton variant="text" @click="removeCert(Number(idx))" class="text-ink-3">删除</UiButton>
             </div>
             <UiButton variant="primary" text @click="addCert">新增持证</UiButton>
           </div>
@@ -108,7 +104,7 @@
             <div class="mt-2 flex w-full flex-col gap-1">
               <span v-for="(p, i) in form.photos" :key="i" class="flex items-center gap-2 text-xs">
                 <span class="max-w-[200px] truncate text-ink-2">{{ p }}</span>
-                <UiButton variant="text" @click="removePhoto(Number(i))" class="text-bad">删除</UiButton>
+                <UiButton variant="text" @click="removePhoto(Number(i))" class="text-ink-3">删除</UiButton>
               </span>
             </div>
           </div>
@@ -118,8 +114,8 @@
           <UiButton @click="goBack">取消</UiButton>
         </el-form-item>
       </el-form>
-    </UiCard>
-  </div>
+    </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -131,7 +127,7 @@ import { positionApi } from '@/api/position'
 import { credentialApi } from '@/api/credential'
 import { buildCityLevelRegionOptions, splitRegionPath, regionElementsToPaths, cascaderToRegionStrings } from '@/utils/region'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiErrorState from '@/components/ui/UiErrorState.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiInput from '@/components/ui/UiInput.vue'

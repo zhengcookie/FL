@@ -18,7 +18,7 @@ import { epLite } from '@/test/element-lite'
 import SidebarLayout from '../SidebarLayout.vue'
 import AdminTabBar from '@/components/layout/AdminTabBar.vue'
 
-const mounts = { fragment: 0, plain: 0 }
+const mounts = { fragment: 0, plain: 0, query: 0 }
 
 /** 多根（Fragment）页面：与 <UiAsyncSection> 那类多分支模板同形。 */
 const FragmentPage = defineComponent({
@@ -39,6 +39,15 @@ const PlainPage = defineComponent({
       mounts.plain += 1
     })
     return () => h('div', { class: 'plain' }, 'PLAIN')
+  }
+})
+
+/** 非缓存页：同路径仅 query 变化时必须复用实例（学员课程目录翻页不整页重挂）。 */
+const QueryPage = defineComponent({
+  name: 'PageQuery',
+  setup() {
+    onMounted(() => { mounts.query += 1 })
+    return () => h('div', { class: 'query-page' }, 'QUERY')
   }
 })
 
@@ -64,7 +73,8 @@ function makeRouter(): Router {
         component: LayoutHost,
         children: [
           { path: 'frag', name: 'PageFragment', component: FragmentPage },
-          { path: 'plain', name: 'PagePlain', component: PlainPage }
+          { path: 'plain', name: 'PagePlain', component: PlainPage },
+          { path: 'query', name: 'PageQuery', component: QueryPage }
         ]
       }
     ]
@@ -105,6 +115,7 @@ async function setup(path: string): Promise<{ w: VueWrapper; router: Router }> {
 beforeEach(() => {
   mounts.fragment = 0
   mounts.plain = 0
+  mounts.query = 0
 })
 
 describe('SidebarLayout 内容列：页面切换与缓存', () => {
@@ -133,6 +144,19 @@ describe('SidebarLayout 内容列：页面切换与缓存', () => {
     // 同一个 DOM 节点 = 走的是 keep-alive 的缓存实例，而不是重新挂载出来的新节点
     expect(w.find('.plain').element).toBe(firstNode)
     expect(mounts.plain).toBe(1)
+    w.unmount()
+  })
+
+  it('非缓存页只改 query 不重新挂载（routeKey 用 path 而不是 fullPath）', async () => {
+    const { w, router } = await setup('/admin/query?page=1')
+    const node = w.find('.query-page').element
+    expect(mounts.query).toBe(1)
+
+    await router.push('/admin/query?page=2')
+    await settle()
+    expect(w.find('.query-page').exists()).toBe(true)
+    expect(w.find('.query-page').element).toBe(node)
+    expect(mounts.query).toBe(1)
     w.unmount()
   })
 })

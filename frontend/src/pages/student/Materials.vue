@@ -1,80 +1,79 @@
 <template>
-  <div class="mx-auto max-w-[960px] p-5">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-2xl text-ink">学习资料</h2>
-    </div>
+  <UiPageShell title="学习资料">
+    <template v-if="activeTab === 'material'" #toolbar>
+      <UiSelect
+        v-model="courseFilter"
+        placeholder="全部课程"
+        clearable
+        filterable
+        class="w-full sm:w-[280px]"
+        aria-label="课程筛选"
+        @change="handleFilterChange"
+        :options="courses.map((course) => ({ label: course.name, value: course.course_id }))"
+      />
+    </template>
 
-    <!-- 面板切换（课程资料 / 学员投稿是两份不同的列表）→ 原生 el-tabs，登记表「面板切换」行 -->
-    <el-tabs v-model="activeTab" class="mb-3">
+    <el-tabs v-model="activeTab" class="materials-tabs">
       <el-tab-pane label="课程资料" name="material" />
       <el-tab-pane label="学员投稿" name="contribution" />
     </el-tabs>
 
     <template v-if="activeTab === 'material'">
-    <div class="mb-4">
-      <UiSelect v-model="courseFilter" placeholder="全部课程" clearable filterable class="w-[280px]" @change="handleFilterChange" :options="(courses).map((course) => ({ label: course.name, value: course.course_id }))" />
-    </div>
-
-    <div class="min-h-[200px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
-        :loading="loading"
+        :loading="firstLoading"
         :empty="isEmpty"
         :retrying="retrying"
         error-title="资料加载失败"
-        error-description="网络或服务端异常，可重试"
         @retry="retryLoad"
       >
         <template #skeleton>
-          <UiSkeleton variant="list" :count="5" />
+          <UiList>
+            <li v-for="i in 5" :key="i" class="border-b border-line px-4 py-3 last:border-b-0">
+              <UiSkeleton variant="text" :rows="2" />
+            </li>
+          </UiList>
         </template>
 
-        <div
-          v-for="(item, i) in materials"
-          :key="item.file_id"
-          class="stagger-in flex items-center gap-3.5 border-b border-line px-5 py-3.5 last:border-b-0"
-          :style="staggerStyle(i)"
-        >
-          <div
-            class="flex size-11 shrink-0 items-center justify-center rounded-ctl"
-            :style="{ background: typeConfig(item.content_type).bg, color: typeConfig(item.content_type).color }"
+        <UiList>
+          <li
+            v-for="item in materials"
+            :key="item.file_id"
+            class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
           >
-            <UiIcon :name="typeConfig(item.content_type).icon" :size="20" />
-          </div>
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <span class="truncate text-base font-medium text-ink">{{ item.file_name }}</span>
-            <span class="truncate text-xs text-ink-3">
-              {{ item.course_name }}<template v-if="item.chapter_title"> · {{ item.chapter_title }}</template>
+            <span class="grid size-9 shrink-0 place-items-center rounded-ctl bg-ui-soft text-ui-soft-ink" aria-hidden="true">
+              <UiIcon :name="typeConfig(item.content_type).icon" :size="18" />
             </span>
-          </div>
-          <div class="flex shrink-0 items-center gap-3">
-            <span class="whitespace-nowrap text-xs text-ink-3">{{ formatSize(item.file_size) }} · {{ formatLocaleDateTime(item.created_at || '') }}</span>
-            <UiButton variant="primary" link size="small" @click="download(item)">
-              <UiIcon name="download" />
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="truncate text-sm font-medium text-ink">{{ item.file_name }}</span>
+              <span class="truncate text-xs text-ink-3">
+                {{ item.course_name }}<template v-if="item.chapter_title"> · {{ item.chapter_title }}</template>
+                · {{ formatSize(item.file_size) }} · {{ formatLocaleDateTime(item.created_at || '') }}
+              </span>
+            </div>
+            <UiButton variant="secondary" size="small" icon="download" class="shrink-0" @click="download(item)">
               下载
             </UiButton>
-          </div>
-        </div>
-              <template #empty>
-          <UiEmptyState description="暂无学习资料" />
-                </template>
-        </UiAsyncSection>
-    </div>
+          </li>
+        </UiList>
 
-    <div class="mt-4 flex justify-center" v-if="total > pageSize">
-      <UiPagination
-      v-model:current-page="currentPage"
-      :page-size="pageSize"
-      :total="total"
-      @current-change="handlePageChange"
-    />
-    </div>
+        <template #empty>
+          <UiList empty empty-text="暂无学习资料" />
+        </template>
+      </UiAsyncSection>
+
+      <div v-if="total > pageSize" class="flex justify-center">
+        <UiPagination
+          v-model:current-page="currentPage"
+          :page-size="pageSize"
+          :total="total"
+          @current-change="handlePageChange"
+        />
+      </div>
     </template>
 
-    <template v-else>
-      <ContributionTab />
-    </template>
-  </div>
+    <ContributionTab v-else />
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -86,9 +85,9 @@ import { courseApi, type CourseSummary } from '@/api/course'
 import { resolveFileUrl } from '@/utils/fileUrl'
 import { formatFileSize as formatSize, formatLocaleDateTime } from '@/utils/format'
 import { useAsyncPage } from '@/composables/useAsyncPage'
-import { useStagger } from '@/composables/useStagger'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
@@ -103,7 +102,7 @@ const courses = ref<CourseSummary[]>([])
 
 // 三态 + 分页三件套收编（#388）。
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,
@@ -130,13 +129,11 @@ const {
   facets: [{ load: () => loadCourses() }]
 })
 
-const staggerStyle = useStagger()
-
 const TYPE_CONFIG: Record<string, { label: string; icon: IconName; color: string; bg: string }> = {
   document: { label: '文档', icon: 'file-text', color: 'var(--color-primary-soft-ink)', bg: 'var(--color-primary-soft)' },
-  video: { label: '视频', icon: 'video', color: 'var(--color-danger)', bg: 'var(--color-danger-light)' },
-  ppt: { label: 'PPT', icon: 'file-text', color: 'var(--color-warning)', bg: 'var(--color-warning-light)' },
-  image: { label: '图片', icon: 'image', color: 'var(--color-success)', bg: 'var(--color-success-light)' }
+  video: { label: '视频', icon: 'video', color: 'var(--color-primary-soft-ink)', bg: 'var(--color-primary-soft)' },
+  ppt: { label: 'PPT', icon: 'file-text', color: 'var(--color-primary-soft-ink)', bg: 'var(--color-primary-soft)' },
+  image: { label: '图片', icon: 'image', color: 'var(--color-primary-soft-ink)', bg: 'var(--color-primary-soft)' }
 }
 
 function typeConfig(contentType?: string) {

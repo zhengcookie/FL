@@ -1,145 +1,120 @@
 <template>
-  <div class="mx-auto max-w-[960px] px-4 pb-10">
-    <div class="mb-4 flex items-center gap-1 text-sm">
-      <RouterLink :to="href('TaskCenter')" class="text-ink-3 transition-colors hover:underline">任务中心</RouterLink>
-      <span class="text-ink-3">/</span>
-      <h1 class="m-0 text-xl font-semibold text-ink">积分明细</h1>
-    </div>
+  <UiPageShell title="积分明细">
+    <template #actions>
+      <RouterLink :to="href('TaskCenter')" custom v-slot="{ navigate }">
+        <UiButton variant="secondary" size="small" @click="navigate">任务中心</UiButton>
+      </RouterLink>
+    </template>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :retrying="retrying"
       error-title="明细加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="3"  />
+        <UiSkeleton variant="card" :count="3" />
       </template>
 
-      <!-- 账户概览：同一表面内按主次排数值，不再用四张等权卡片 -->
-      <div class="grid gap-4 rounded-card border border-line bg-panel p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <div class="text-xs text-ink-3">当前积分</div>
-          <div class="mt-1 font-heading text-3xl font-extrabold tabular-nums text-ink">{{ balance.balance }}</div>
-        </div>
-        <div class="sm:border-l sm:border-line sm:pl-4">
-          <div class="text-xs text-ink-3">累计收入</div>
-          <div class="mt-1 font-heading text-2xl font-extrabold tabular-nums text-ok-strong">+{{ balance.total_earned }}</div>
-        </div>
-        <div class="lg:border-l lg:border-line lg:pl-4">
-          <div class="text-xs text-ink-3">累计支出</div>
-          <div class="mt-1 font-heading text-2xl font-extrabold tabular-nums text-bad-strong">−{{ balance.total_spent }}</div>
-        </div>
-        <div class="sm:border-l sm:border-line sm:pl-4">
-          <div class="text-xs text-ink-3">积分有效期</div>
-          <div class="mt-1 inline-flex items-center gap-1.5 rounded-pill bg-ok-soft px-2.5 py-1 text-xs font-semibold text-ok-strong">
-            <UiIcon name="circle-check-filled" />当前永久有效
-          </div>
-        </div>
-      </div>
-
-      <!-- 筛选 + 规则抽屉开关 -->
-      <div class="mt-5 flex flex-wrap items-center gap-3">
-        <UiSegmentTabs
-          :model-value="filter"
-          :options="filterOptions"
-          @update:model-value="(v: string) => { filter = v as 'all' | 'in' | 'out' }"
+      <div class="rounded-card border border-line bg-panel p-4">
+        <UiStatStrip
+          :columns="4"
+          aria-label="积分账户"
+          :items="[
+            { key: 'balance', label: '当前积分', value: balance.balance, tone: 'primary' },
+            { key: 'earned', label: '累计收入', value: '+' + balance.total_earned, tone: 'ok' },
+            { key: 'spent', label: '累计支出', value: '−' + balance.total_spent },
+            { key: 'expiry', label: '积分有效期', value: '永久有效' }
+          ]"
         />
-        <UiButton variant="ghost" size="small" class="ml-auto" :icon="'circle-question-filled'" @click="rulesVisible = true">积分规则</UiButton>
       </div>
 
-      <!-- 流水列表 -->
-      <div class="mt-3 overflow-hidden rounded-card border border-line bg-panel">
-        <UiEmptyState v-if="!ledger.items.length" description="暂无积分流水" size="sm" />
-        <template v-else>
+      <UiList :empty="isEmptyLedger" empty-text="暂无积分流水">
+        <li
+          v-for="item in ledger.items"
+          :key="item.id"
+          class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
+        >
+          <span class="w-5 shrink-0 text-center text-sm font-medium text-ink-3" aria-hidden="true">
+            {{ deltaKind(item.delta) === 'in' ? '＋' : '－' }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-ink">{{ ledgerReasonLabel(item.reason, item.delta) }}</div>
+            <div class="mt-0.5 text-xs text-ink-3">{{ formatDateTime(item.created_at) }}</div>
+          </div>
+          <div class="hidden text-xs text-ink-3 sm:block">
+            过期<span class="ml-1 tabular-nums">{{ item.expires_at ? formatDateTime(item.expires_at) : '—' }}</span>
+          </div>
           <div
-            v-for="item in ledger.items"
-            :key="item.id"
-            class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
+            class="min-w-[70px] text-right text-sm font-semibold tabular-nums"
+            :class="deltaKind(item.delta) === 'in' ? 'text-ok-strong' : 'text-ink'"
           >
-            <div
-              class="flex size-8 shrink-0 items-center justify-center rounded-card text-sm font-bold"
-              :class="deltaKind(item.delta) === 'in' ? 'bg-ok-soft text-ok-strong' : 'bg-bad-soft text-bad-strong'"
-            >
-              {{ deltaKind(item.delta) === 'in' ? '＋' : '－' }}
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="text-sm font-medium text-ink">{{ ledgerReasonLabel(item.reason, item.delta) }}</div>
-              <div class="mt-0.5 text-xs text-ink-3">{{ formatDateTime(item.created_at) }}</div>
-            </div>
-            <div class="hidden text-xs text-ink-3 sm:block">
-              过期<span class="ml-1 tabular-nums">{{ item.expires_at ? formatDateTime(item.expires_at) : '—' }}</span>
-            </div>
-            <div
-              class="min-w-[70px] text-right text-sm font-bold tabular-nums"
-              :class="deltaKind(item.delta) === 'in' ? 'text-ok-strong' : 'text-bad-strong'"
-            >
-              {{ item.delta > 0 ? '+' : '' }}{{ item.delta }}
-            </div>
+            {{ item.delta > 0 ? '+' : '' }}{{ item.delta }}
           </div>
-          <div class="flex items-center justify-between px-4 py-3">
-            <span class="text-xs text-ink-3">共 {{ ledger.total }} 条</span>
-            <UiPagination
-              v-model:current-page="page"
-              :page-size="pageSize"
-              :total="total"
-              :show-total="false"
-              small
-              @current-change="handlePageChange"
-            />
-          </div>
-        </template>
-      </div>
-   >
+        </li>
+      </UiList>
 
-    <!-- 积分规则抽屉 -->
+      <div v-if="ledger.items.length && total > pageSize" class="flex items-center justify-between gap-3">
+        <span class="text-xs text-ink-3">共 {{ total }} 条</span>
+        <UiPagination
+          v-model:current-page="page"
+          :page-size="pageSize"
+          :total="total"
+          :show-total="false"
+          small
+          @current-change="handlePageChange"
+        />
+      </div>
+    </UiAsyncSection>
+
+    <template #toolbar>
+      <UiSegmentTabs
+        :model-value="filter"
+        :options="filterOptions"
+        @update:model-value="(v: string) => { filter = v as 'all' | 'in' | 'out' }"
+      />
+      <UiButton variant="ghost" size="small" class="ml-auto" icon="circle-question-filled" @click="rulesVisible = true">积分规则</UiButton>
+    </template>
+
     <el-drawer v-model="rulesVisible" title="积分规则" size="360px" append-to-body>
       <div class="flex flex-col gap-5 px-1">
         <section>
-          <h4 class="mb-1.5 text-sm font-semibold text-ink">如何获得</h4>
-          <p class="text-xs leading-relaxed text-ink-3">每日任务（签到、刷题、学习时长）当日 0 点重置、当日达成当日领；新手任务一次性领取；成长任务每日达成每日领。</p>
+          <h3 class="m-0 mb-1.5 text-sm font-semibold text-ink">如何获得</h3>
+          <p class="m-0 text-xs leading-relaxed text-ink-2">每日任务（签到、刷题、学习时长）当日 0 点重置、当日达成当日领；新手任务一次性领取；成长任务每日达成每日领。</p>
         </section>
         <section>
-          <h4 class="mb-1.5 text-sm font-semibold text-ink">如何消耗</h4>
-          <p class="text-xs leading-relaxed text-ink-3">积分商城兑换课程与真题卷、AI 学习助手按 token 计费扣减；兑换失败自动退回。</p>
+          <h3 class="m-0 mb-1.5 text-sm font-semibold text-ink">如何消耗</h3>
+          <p class="m-0 text-xs leading-relaxed text-ink-2">积分商城兑换课程与真题卷、AI 学习助手按 token 计费扣减；兑换失败自动退回。</p>
         </section>
         <section>
-          <h4 class="mb-1.5 text-sm font-semibold text-ink">上传资料赚分</h4>
-          <p class="text-xs leading-relaxed text-ink-3">学员投稿通过审核 +50；下载量达 10/50/200 次分别追加 +30/+80/+200。匿名投稿不影响积分。投稿违规下架将按平台规则回收该稿已发奖励（明细中「系统退回」可追溯）。</p>
-        </section>
-        <section>
-          <h4 class="mb-1.5 text-sm font-semibold text-ink">违规扣减</h4>
-          <p class="text-xs leading-relaxed text-ink-3">论坛违规内容与违规投稿经管理员核实后扣减，可在明细中追溯。</p>
-        </section>
-        <section>
-          <h4 class="mb-1.5 text-sm font-semibold text-ink">有效期</h4>
-          <p class="text-xs leading-relaxed text-ink-3">本期积分永久有效，不设过期。若后续启用过期策略：按先进先出（FIFO）扣减，到期前 30 天站内信提醒。</p>
+          <h3 class="m-0 mb-1.5 text-sm font-semibold text-ink">上传资料赚分</h3>
+          <p class="m-0 text-xs leading-relaxed text-ink-2">学员投稿通过审核 +50；下载量达 10/50/200 次分别追加 +30/+80/+200。匿名投稿不影响积分。投稿违规下架将按平台规则回收该稿已发奖励（明细中「系统退回」可追溯）。</p>
         </section>
       </div>
     </el-drawer>
-    </UiAsyncSection>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { href } from '@/config/pages'
 import { pointsApi, type PointsBalance, type PointsLedgerData } from '@/api/points'
 import { ledgerReasonMeta, deltaKind } from '@/utils/pointsReason'
 import { formatDateTime } from '@/utils/format'
 import { useAsyncPage } from '@/composables/useAsyncPage'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
+import UiStatStrip from '@/components/ui/UiStatStrip.vue'
+import UiList from '@/components/ui/UiList.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 
 const balance = ref<PointsBalance>({ balance: 0, total_earned: 0, total_spent: 0 })
 const ledger = ref<PointsLedgerData>({ items: [], total: 0, page: 1, pages: 0 })
+const isEmptyLedger = computed(() => ledger.value.items.length === 0)
 const filter = ref<'all' | 'in' | 'out'>('all')
 const rulesVisible = ref(false)
 
@@ -154,7 +129,7 @@ const filterOptions = [
 // handlePageChange() 处理筛选切换的页面（ADR-0062 票 10 实测）：翻到第 4 页点「支出」
 // 仍请求第 4 页那个子集，屏上「暂无积分流水」而记录确实存在（假空态）。
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,

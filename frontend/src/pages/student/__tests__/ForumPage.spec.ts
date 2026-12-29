@@ -413,7 +413,7 @@ describe('论坛类别分流', () => {
 
     await switchCategory(wrapper, 'question')
     // #365 起问答 Tab 头部按钮为“我要提问”（跳整页），不再是“发布新帖”对话框；此处只验证按钮文案与切换回讨论后列表口径
-    expect(wrapper.find('.forum-header button').text()).toContain('我要提问')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('我要提问') || b.text().includes('发布新帖'))!.text()).toContain('我要提问')
     listTopics.mockClear()
     await switchCategory(wrapper, 'discussion')
     // 列表最终按讨论类别刷新（问答 Tab 的 category 过滤会把新帖挡在后面）
@@ -444,16 +444,17 @@ describe('论坛类别分流', () => {
     const wrapper = await mountPage(3)
 
     // 讨论 Tab 有发布入口
-    expect(wrapper.find('.forum-header button').exists()).toBe(true)
-    expect(wrapper.find('.forum-header button').text()).toContain('发布新帖')
+    const headerAction = () => wrapper.findAll('button').find((b) => b.text().includes('发布新帖') || b.text().includes('我要提问'))
+    expect(headerAction()).toBeTruthy()
+    expect(headerAction()!.text()).toContain('发布新帖')
 
     // 经验 Tab 没有任何 header 按钮（既不是「发布新帖」也不是「我要提问」）
     await switchCategory(wrapper, 'experience')
-    expect(wrapper.find('.forum-header button').exists()).toBe(false)
+    expect(headerAction()).toBeUndefined()
 
     // 切回讨论 Tab 后入口恢复（不是永久消失）
     await switchCategory(wrapper, 'discussion')
-    expect(wrapper.find('.forum-header button').text()).toContain('发布新帖')
+    expect(headerAction()!.text()).toContain('发布新帖')
 
     wrapper.unmount()
   })

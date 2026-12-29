@@ -269,7 +269,6 @@ watch(() => props.chapterId, () => {
       :empty="isEmpty"
       :retrying="retrying"
       error-title="讨论加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
@@ -280,8 +279,10 @@ watch(() => props.chapterId, () => {
         :key="topic.id"
         class="mb-3 overflow-hidden rounded-ctl border border-line last:mb-0"
       >
-        <div
-          class="cursor-pointer px-3.5 py-3 transition-colors duration-[var(--duration-tap)] ease-[var(--ease-default)] hover:bg-canvas"
+        <button
+          type="button"
+          class="w-full border-0 bg-transparent px-3.5 py-3 text-left transition-colors duration-[var(--duration-fast)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ui-500"
+          :aria-expanded="expandedTopicId === topic.id"
           @click="toggleTopic(topic.id)"
         >
           <div class="flex items-center justify-between gap-2.5">
@@ -300,7 +301,7 @@ watch(() => props.chapterId, () => {
             </span>
             <UiIcon :name="expandedTopicId === topic.id ? 'chevron-up' : 'chevron-down'" class="ml-auto" />
           </div>
-        </div>
+        </button>
 
         <!-- 展开详情：两级加载，按需拉取 -->
         <div v-if="expandedTopicId === topic.id" class="border-t border-line bg-canvas p-3.5 max-md:p-2.5">
@@ -363,7 +364,7 @@ watch(() => props.chapterId, () => {
             </div>
 
             <div v-if="expandedTopic?.can_delete" class="mt-2 text-right">
-              <UiButton variant="danger" text size="small" @click="removeTopic(topic.id)">
+              <UiButton variant="text" size="small" @click="removeTopic(topic.id)">
                 删除本帖
               </UiButton>
             </div>

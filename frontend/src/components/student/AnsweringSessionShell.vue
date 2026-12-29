@@ -36,9 +36,9 @@
         <UiCard class="answer-card">
           <h4>答题卡</h4>
           <div class="card-grid">
-            <div v-for="(q, idx) in questions" :key="q.id"
-                 class="card-item" :class="{ current: idx === currentIndex, answered: isAnswered(q.id) }"
-                 @click="currentIndex = idx">{{ idx + 1 }}</div>
+            <button v-for="(q, idx) in questions" :key="q.id"
+                 type="button" class="card-item" :class="{ current: idx === currentIndex, answered: isAnswered(q.id) }"
+                 :aria-label="'第 ' + (idx + 1) + ' 题'" @click="currentIndex = idx">{{ idx + 1 }}</button>
           </div>
         </UiCard>
       </el-col>
@@ -147,7 +147,7 @@ defineExpose({ begin })
 .exam-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 10px 15px; background: var(--color-bg-card); border-radius: var(--radius-md); }
 .exam-title { font-size: var(--text-base); font-weight: bold; }
 .timer { font-size: var(--text-xl); font-weight: bold; display: flex; align-items: center; gap: 8px; }
-.timer.warning { color: var(--color-danger); }
+.timer.warning { color: var(--color-warning); }
 .question-card { margin-bottom: 15px; }
 .question-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
 .q-image { max-width: 100%; max-height: 250px; border-radius: var(--radius-md); margin-bottom: 10px; }

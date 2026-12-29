@@ -38,7 +38,7 @@ const mine = ref<ContributionItem[]>([])
 
 // 广场三态 + 分页
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,
@@ -291,7 +291,7 @@ const STATUS_LABEL: Record<ContributionStatus, string> = {
 const STATUS_CLASS: Record<ContributionStatus, string> = {
   pending: 'bg-warning-light text-warning',
   approved: 'bg-success-light text-success',
-  rejected: 'bg-danger-light text-danger',
+  rejected: 'bg-warn-soft text-warn-strong',
   withdrawn: 'bg-canvas text-ink-3',
   archived: 'bg-canvas text-ink-3'
 }
@@ -336,11 +336,10 @@ defineExpose({ loadMine })
       <div class="min-h-[200px] rounded-card border border-line bg-panel ">
         <UiAsyncSection
           :error="loadError"
-          :loading="loading"
+          :loading="firstLoading"
           :empty="isEmpty"
           :retrying="retrying"
           error-title="投稿加载失败"
-          error-description="网络或服务端异常，可重试"
           @retry="retryLoad"
         >
           <template #skeleton>
@@ -402,7 +401,7 @@ defineExpose({ loadMine })
                   <span class="truncate text-base font-medium text-ink">{{ item.title }}</span>
                   <span class="shrink-0 rounded-pill px-2 py-0.5 text-xs" :class="STATUS_CLASS[item.status as ContributionStatus]">{{ STATUS_LABEL[item.status as ContributionStatus] }}</span>
                 </div>
-                <div v-if="item.reject_reason" class="mt-1 text-xs text-danger">驳回/下架原因：{{ item.reject_reason }}</div>
+                <div v-if="item.reject_reason" class="mt-1 text-xs text-ink-2">驳回/下架原因：{{ item.reject_reason }}</div>
                 <div class="mt-1 text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }} · {{ item.downloads_count }} 次下载</div>
               </div>
               <div class="flex shrink-0 items-center gap-2">
@@ -420,15 +419,15 @@ defineExpose({ loadMine })
     <el-drawer v-model="uploadVisible" title="上传资料" size="min(420px, 100%)" append-to-body>
       <div class="flex flex-col gap-4">
         <div>
-          <label for="upload-category" class="mb-1 block text-sm text-ink-2">投稿分类 <span class="text-danger">*</span></label>
+          <label for="upload-category" class="mb-1 block text-sm text-ink-2">投稿分类</label>
           <UiSelect id="upload-category" v-model="uploadCategoryId" placeholder="选择资料所属分类" class="w-full" :options="categoryOptions" />
         </div>
         <div>
-          <label class="mb-1 block text-sm text-ink-2">标题 <span class="text-danger">*</span></label>
+          <label class="mb-1 block text-sm text-ink-2">标题</label>
           <UiInput v-model="uploadTitle" :maxlength="120" placeholder="如：叉车液压系统常见故障排查手册" show-word-limit />
         </div>
         <div>
-          <label class="mb-1 block text-sm text-ink-2">简介 <span class="text-danger">*</span></label>
+          <label class="mb-1 block text-sm text-ink-2">简介</label>
           <UiInput v-model="uploadIntro" type="textarea" :rows="3" :maxlength="2000" placeholder="这份资料讲了什么、适合谁、整理自哪里" show-word-limit />
         </div>
         <div>
@@ -441,7 +440,7 @@ defineExpose({ loadMine })
           <div v-if="uploadFiles.length > 0" class="mt-2 flex flex-col gap-1.5">
             <div v-for="(f, idx) in uploadFiles" :key="f.file_url + idx" class="flex items-center justify-between rounded-card bg-canvas px-3 py-2 text-xs">
               <span class="truncate text-ink">{{ f.file_name }} <span class="text-ink-3">({{ formatSize(f.file_size) }})</span></span>
-              <button type="button" class="text-ink-3 hover:text-danger" @click="removeUploadFile(idx)">移除</button>
+              <UiButton variant="text" size="small" @click="removeUploadFile(idx)">移除</UiButton>
             </div>
           </div>
         </div>

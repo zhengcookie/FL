@@ -1,106 +1,89 @@
 <template>
-  <div class="mx-auto max-w-[920px] px-4 py-6 sm:px-5 sm:py-8">
-    <h1 class="sr-only">全局搜索</h1>
+  <UiPageShell title="全局搜索" hide-title>
+    <template #toolbar>
+      <div class="flex w-full flex-col gap-3">
+        <UiSearchField
+          ref="inputRef"
+          v-model="keyword"
+          size="large"
+          :loading="loading"
+          aria-label="全局搜索"
+          placeholder="搜索课程、章节、题目、内容、帖子"
+          @submit="submitSearch"
+          @clear="resetSearch"
+        />
+        <UiFilterChips
+          v-if="categories.length > 0"
+          :model-value="String(categoryId)"
+          :options="categoryChipOptions"
+          label="搜索分类"
+          @update:model-value="onCategoryChipChange"
+        />
+        <UiSegmentTabs
+          v-if="searched"
+          :model-value="activeType"
+          :options="typeTabOptions"
+          aria-label="结果类型"
+          @update:model-value="onTypeChange"
+        />
+      </div>
+    </template>
 
-    <UiSearchField
-      ref="inputRef"
-      v-model="keyword"
-      size="large"
-      :loading="loading"
-      aria-label="全局搜索"
-      placeholder="搜索课程、章节、题目、内容、帖子"
-      @submit="submitSearch"
-      @clear="resetSearch"
-    />
-
-    <div v-if="categories.length > 0" class="mt-3">
-      <UiFilterChips
-        :model-value="String(categoryId)"
-        :options="categoryChipOptions"
-        label="搜索分类"
-        @update:model-value="onCategoryChipChange"
-      />
-    </div>
-
-    <div v-if="!searched" class="mt-8">
+    <div v-if="!searched">
       <template v-if="history.length > 0">
-        <div class="mb-2 flex items-center justify-between gap-3">
-          <h2 class="m-0 text-sm font-medium text-ink-2">最近搜索</h2>
-          <button
-            type="button"
-            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent text-ink-3 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-            aria-label="清空搜索历史"
-            title="清空搜索历史"
-            @click="onClearHistory"
-          >
-            <UiIcon name="trash-2" />
-          </button>
-        </div>
-        <ul class="m-0 flex list-none flex-col p-0">
-          <li v-for="kw in history" :key="kw" class="flex items-center gap-1 border-b border-line last:border-b-0">
+        <UiList aria-label="最近搜索">
+          <li class="flex items-center justify-between border-b border-line px-4 py-2">
+            <h2 class="m-0 font-heading text-sm font-semibold text-ink">最近搜索</h2>
+            <UiIconButton icon="trash-2" label="清空搜索历史" size="sm" variant="text" @click="onClearHistory" />
+          </li>
+          <li v-for="kw in history" :key="kw" class="flex items-center gap-2 border-b border-line px-4 py-1.5 last:border-b-0">
             <button
               type="button"
-              class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent py-2.5 text-left text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+              class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent px-0 py-1.5 text-left text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
               @click="searchWith(kw)"
             >
               <UiIcon name="clock" class="shrink-0 text-ink-3" aria-hidden="true" />
               <span class="truncate">{{ kw }}</span>
             </button>
-            <button
-              type="button"
-              class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent text-ink-3 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-              :aria-label="'移除搜索历史 ' + kw"
-              :title="'移除 ' + kw"
-              @click="onRemoveHistory(kw)"
-            >
-              <UiIcon name="x" />
-            </button>
+            <UiIconButton icon="x" :label="'移除搜索历史 ' + kw" size="sm" variant="text" @click="onRemoveHistory(kw)" />
           </li>
-        </ul>
+        </UiList>
       </template>
     </div>
 
     <template v-else>
-      <UiSegmentTabs
-        class="mt-6 mb-4"
-        :model-value="activeType"
-        :options="typeTabOptions"
-        aria-label="结果类型"
-        @update:model-value="onTypeChange"
-      />
+      <UiAsyncSection
+        :error="loadError"
+        :loading="firstLoading"
+        :retrying="retrying"
+        :skeleton="false"
+        error-title="搜索失败"
+        @retry="retry"
+      >
+        <UiSkeleton v-if="loading && !hasAnyResult" variant="list" :count="6" />
 
-      <div class="min-h-[200px]">
-        <UiAsyncSection
-          :error="loadError"
-          :loading="loading"
-          :retrying="retrying"
-          :skeleton="false"
-          error-title="搜索失败"
-          error-description="网络或服务端异常，可重试"
-          @retry="retry"
-        >
-          <UiSkeleton v-if="loading && !hasAnyResult" variant="list" :count="6" />
-
-          <template v-else>
-            <template v-if="activeType === 'all' && allResult">
-              <template v-if="!isAllEmpty">
+        <template v-else>
+          <template v-if="activeType === 'all' && allResult">
+            <template v-if="!isAllEmpty">
+              <div class="overflow-hidden rounded-card border border-line bg-panel">
                 <section
                   v-for="section in visibleSections"
                   :key="section.key"
-                  class="border-b border-line py-4 first:pt-1 last:border-b-0 last:pb-0"
+                  class="border-b border-line px-4 py-3 last:border-b-0"
                 >
                   <div class="mb-1 flex items-baseline gap-2.5">
-                    <h2 class="m-0 text-base font-semibold text-ink">{{ section.label }}</h2>
+                    <h2 class="m-0 font-heading text-base font-semibold text-ink">{{ section.label }}</h2>
                     <span class="text-xs text-ink-3">{{ section.data.total }} 条</span>
-                    <button
+                    <UiButton
                       v-if="section.data.total > section.data.items.length"
-                      type="button"
-                      class="ml-auto inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-sm text-ui-soft-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+                      variant="text"
+                      size="small"
+                      class="ml-auto"
                       @click="onTypeChange(section.key)"
                     >
                       查看全部
-                      <UiIcon name="arrow-right" />
-                    </button>
+                      <UiIcon name="arrow-right" class="ml-0.5" />
+                    </UiButton>
                   </div>
                   <div class="flex flex-col">
                     <div v-for="item in section.data.items" :key="item.type + '-' + item.id">
@@ -119,59 +102,64 @@
                     </div>
                   </div>
                 </section>
-              </template>
-              <UiEmptyState v-else icon="search" title="没有找到相关内容">
-                <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
-                  <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
-                  <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
-                </div>
-              </UiEmptyState>
+              </div>
             </template>
+            <UiEmptyState v-else icon="search" title="没有找到相关内容">
+              <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
+                <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
+                <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
+              </div>
+            </UiEmptyState>
+          </template>
 
-            <template v-else-if="pageResult">
-              <template v-if="pageResult.items.length > 0">
+          <template v-else-if="pageResult">
+            <template v-if="pageResult.items.length > 0">
+              <div class="overflow-hidden rounded-card border border-line bg-panel">
                 <div class="flex flex-col">
-                  <div v-for="item in pageResult.items" :key="item.type + '-' + item.id">
+                  <div v-for="item in pageResult.items" :key="item.type + '-' + item.id" class="border-b border-line last:border-b-0">
                     <button
                       v-if="itemTarget(item)"
                       type="button"
                       :aria-label="itemAriaLabel(item)"
-                      class="block w-full cursor-pointer rounded-ctl border-0 bg-transparent px-2 py-2.5 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+                      class="block w-full cursor-pointer border-0 bg-transparent px-4 py-2.5 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
                       @click="goItem(item)"
                     >
                       <SearchResultRow :item="item" :keyword="keyword" />
                     </button>
-                    <div v-else class="px-2 py-2.5">
+                    <div v-else class="px-4 py-2.5">
                       <SearchResultRow :item="item" :keyword="keyword" />
                     </div>
                   </div>
                 </div>
-              </template>
-              <UiEmptyState v-else icon="search" title="没有找到相关内容">
-                <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
-                  <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
-                  <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
-                </div>
-              </UiEmptyState>
-
-              <div v-if="total > pageSize" class="mt-4 flex justify-center">
-                <UiPagination
-                  :current-page="currentPage"
-                  :page-size="pageSize"
-                  :total="total"
-                  @current-change="onPageChange"
-                />
               </div>
             </template>
+            <UiEmptyState v-else icon="search" title="没有找到相关内容">
+              <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
+                <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
+                <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
+              </div>
+            </UiEmptyState>
+
+            <div v-if="total > pageSize" class="flex justify-center">
+              <UiPagination
+                :current-page="currentPage"
+                :page-size="pageSize"
+                :total="total"
+                @current-change="onPageChange"
+              />
+            </div>
           </template>
-        </UiAsyncSection>
-      </div>
+        </template>
+      </UiAsyncSection>
     </template>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/UiIcon.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
+import UiList from '@/components/ui/UiList.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchApi, type SearchAllResult, type SearchItem, type SearchPageResult, type SearchType } from '@/api/search'
@@ -221,7 +209,7 @@ type SearchLoadResult =
   | { mode: 'all'; res: SearchAllResult }
   | { mode: 'page'; res: SearchPageResult }
 
-const { loading, loadError, retrying, retry, page: currentPage, pageSize, total, run } = useAsyncPage(
+const { loading, firstLoading, loadError, retrying, retry, page: currentPage, pageSize, total, run } = useAsyncPage(
   async (): Promise<SearchLoadResult | null> => {
     const kw = keyword.value.trim()
     if (!kw) return null

@@ -6,7 +6,7 @@
       </UiButton>
       <ThemeToggle variant="ghost" />
     </nav>
-    <UiAsyncSection :loading="loading" :error="loadError" :empty="isEmpty" :retrying="retrying"
+    <UiAsyncSection :loading="firstLoading" :error="loadError" :empty="isEmpty" :retrying="retrying"
       error-title="课程加载失败" @retry="retry">
       <template #empty>
         <UiEmptyState title="课程不存在" description="该课程可能已下架。">
@@ -89,7 +89,7 @@ const entry = typeof route.query.school === 'string'
 const entering = ref(Boolean(intent))
 let pendingIntent = Boolean(intent)
 
-const { loading, loadError, isEmpty, retrying, retry, run } = useAsyncPage(
+const { firstLoading, loadError, isEmpty, retrying, retry, run } = useAsyncPage(
   async () => {
     const id = courseId.value
     const publicDetail = await courseApi.getPublicCourseDetail(id)

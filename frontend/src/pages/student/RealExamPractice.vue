@@ -11,9 +11,15 @@
     <UiCard v-if="currentQuestion" v-loading="loading" class="question-card">
       <div class="question-header mb-3 flex items-center justify-between">
         <UiTag size="small">{{ typeMap[currentQuestion.type] || '题目' }}</UiTag>
-        <UiIcon :name="favorited ? 'star-filled' : 'star'" class="fav-star cursor-pointer text-lg"
-          :class="favorited ? 'text-warn' : 'text-ink-3'"
-          @click="handleToggleFavorite" />
+        <UiActionChip
+          icon="fav"
+          :label="favorited ? '已收藏' : '收藏'"
+          tone="fav"
+          :active="favorited"
+          compact
+          class="fav-star"
+          @click="handleToggleFavorite"
+        />
       </div>
       <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" class="q-image mb-2.5 max-w-full rounded-ctl" loading="lazy" decoding="async" />
       <p class="q-content m-0 mb-4 whitespace-pre-wrap text-base leading-[1.7] text-ink">{{ currentQuestion.content }}</p>
@@ -43,7 +49,7 @@
         <AIExplanationCard :ai-explanation="(lastResult as any).ai_explanation" :fallback-explanation="lastResult.explanation" />
         <UiAlert
           :title="lastResult.is_correct ? '回答正确' : '回答错误'"
-          :type="lastResult.is_correct ? 'success' : 'error'"
+          :type="lastResult.is_correct ? 'success' : 'warning'"
           :closable="false"
           show-icon
         />
@@ -67,7 +73,6 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -86,6 +91,7 @@ import KnowledgeCard from '@/components/practice/KnowledgeCard.vue'
 import CommentCard from '@/components/practice/CommentCard.vue'
 import NoteCard from '@/components/practice/NoteCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiActionChip from '@/components/ui/UiActionChip.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiCard from '@/components/ui/UiCard.vue'

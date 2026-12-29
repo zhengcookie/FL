@@ -1,67 +1,70 @@
 <template>
-  <div class="mx-auto max-w-[900px]">
-    <div class="mb-3 flex items-center justify-between">
-      <h2>我的笔记</h2>
+  <UiPageShell title="我的笔记">
+    <template #actions>
       <UiButton variant="primary" size="small" @click="openCreate">新建笔记</UiButton>
-    </div>
-
-    <UiSegmentTabs v-model="scope" :options="scopeOptions" class="mb-4" @change="handleScopeChange" />
+    </template>
+    <template #toolbar>
+      <UiSegmentTabs v-model="scope" :options="scopeOptions" @change="handleScopeChange" />
+    </template>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="笔记加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="4" />
+        <UiList>
+          <li v-for="i in 4" :key="i" class="border-b border-line px-4 py-3 last:border-b-0">
+            <UiSkeleton variant="text" :rows="3" />
+          </li>
+        </UiList>
       </template>
 
-      <div>
-        <UiCard
-          v-for="(n, i) in notes"
+      <UiList>
+        <li
+          v-for="n in notes"
           :key="n.id"
-          padding="base"
-          class="stagger-in mb-3"
-          :style="staggerStyle(i)"
+          class="flex flex-col gap-2 border-b border-line px-4 py-3 last:border-b-0"
         >
-          <div class="mb-1.5 flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <RouterLink
               v-if="n.question_id"
               :to="href('StudentQuestionDetail', { id: String(n.question_id) })"
-              class="inline-flex items-center"
+              class="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
             >
               <UiTag size="small">{{ questionLabel(n) }}</UiTag>
             </RouterLink>
             <UiTag v-else size="small" tone="info">独立笔记</UiTag>
             <span class="ml-auto text-xs text-ink-3">{{ formatDateTime(n.updated_at) }}</span>
           </div>
-          <p class="mb-1 text-base font-semibold text-ink">{{ noteTitle(n.content) }}</p>
-          <p v-if="noteExcerpt(n.content)" class="mb-2.5 text-sm leading-[1.6] text-ink-2">
+          <p class="m-0 text-sm font-semibold text-ink">{{ noteTitle(n.content) }}</p>
+          <p v-if="noteExcerpt(n.content)" class="m-0 text-xs leading-relaxed text-ink-2">
             {{ noteExcerpt(n.content) }}
           </p>
           <div class="flex gap-2">
-            <UiButton size="small" @click="openEdit(n)">编辑</UiButton>
-            <UiButton variant="danger" size="small" @click="handleDelete(n)">删除</UiButton>
+            <UiButton variant="secondary" size="small" @click="openEdit(n)">编辑</UiButton>
+            <UiButton variant="text" size="small" @click="handleDelete(n)">删除</UiButton>
           </div>
-        </UiCard>
-        <UiPagination
-          v-if="total > pageSize"
-          v-model:current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          :show-total="false"
-          @current-change="handlePageChange"
-        />
-      </div>
+        </li>
+      </UiList>
 
       <template #empty>
-        <UiEmptyState :description="emptyText" />
+        <UiList empty :empty-text="emptyText" />
       </template>
     </UiAsyncSection>
+
+    <div v-if="total > pageSize" class="flex justify-center">
+      <UiPagination
+        v-model:current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :show-total="false"
+        @current-change="handlePageChange"
+      />
+    </div>
 
     <UiDialog
       v-model="dialogVisible"
@@ -73,7 +76,7 @@
     >
       <UiInput v-model="draft" type="textarea" :rows="6" placeholder="记点什么…" :maxlength="2000" show-word-limit />
     </UiDialog>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -83,13 +86,12 @@ import { href } from '@/config/pages'
 import { noteApi, type NoteItem, type NoteScope } from '@/api/note'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { useConfirm } from '@/composables/useConfirm'
-import { useStagger } from '@/composables/useStagger'
 import { formatDateTime } from '@/utils/format'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -105,10 +107,9 @@ const scopeOptions = [
 
 const scope = ref<NoteScope>('all')
 const notes = ref<NoteItem[]>([])
-const staggerStyle = useStagger()
 
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,

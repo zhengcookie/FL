@@ -1,33 +1,24 @@
 <template>
-  <div class="mx-auto max-w-[1200px]">
-    <div class="mb-[18px] flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h2 class="real-exam-title m-0 mb-1.5 text-2xl leading-[1.2] text-ink">真题练习</h2>
-        <p class="real-exam-sub m-0 text-sm text-ink-3">
-          共 {{ papers.length }} 套
-        </p>
-      </div>
+  <UiPageShell title="真题练习">
+    <template #toolbar>
       <UiSelect v-model="categoryId" aria-label="真题卷分类" class="w-[190px]" :options="categoryOptions" />
-    </div>
+    </template>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="真题卷加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="handleRetry"
     >
       <template #skeleton>
-        <div class="empty-wrap rounded-card border border-line bg-panel py-6">
+        <div class="rounded-card border border-line bg-panel py-6">
           <UiSkeleton variant="text" :rows="4" />
         </div>
       </template>
       <template #empty>
-        <div class="empty-wrap rounded-card border border-line bg-panel py-6">
-          <UiEmptyState description="暂无真题卷" />
-        </div>
+        <UiList empty empty-text="暂无真题卷" />
       </template>
     <div class="variant-c-timeline flex flex-col gap-5">
       <div v-for="[year, list] in grouped" :key="year" class="timeline-year">
@@ -38,10 +29,9 @@
         </div>
         <div class="timeline-cards ml-5 flex flex-col gap-2.5 border-l border-dashed border-line-strong pl-4">
           <UiCard
-            v-for="(p, i) in list"
+            v-for="p in list"
             :key="p.paper_id"
-            class="timeline-card stagger-in transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-line-strong"
-            :style="staggerStyle(i)"
+            class="timeline-card transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-line-strong"
             padding="sm"
           >
             <div class="timeline-card-title mb-2 text-sm font-semibold text-ink">{{ p.title }}</div>
@@ -50,12 +40,12 @@
             </div>
             <div class="timeline-card-actions mt-2.5 flex items-center gap-2.5 border-t border-dashed border-line pt-2.5">
               <template v-if="p.entitled">
-                <UiButton variant="primary" plain size="small" @click="startPractice(p)">开始练习</UiButton>
-                <UiButton variant="primary" size="small" @click="startExam(p)">模拟考试</UiButton>
+                <UiButton variant="primary" size="small" @click="startPractice(p)">开始练习</UiButton>
+                <UiButton variant="secondary" size="small" @click="startExam(p)">模拟考试</UiButton>
               </template>
               <template v-else>
                 <span class="meta-text text-xs text-ink-3">{{ p.price }} 积分/套</span>
-                <UiButton variant="warning" plain size="small" :loading="redeemingId === p.paper_id" @click="redeem(p)">
+                <UiButton variant="primary" size="small" :loading="redeemingId === p.paper_id" @click="redeem(p)">
                   积分解锁
                 </UiButton>
               </template>
@@ -65,7 +55,7 @@
       </div>
     </div>
     </UiAsyncSection>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -75,9 +65,9 @@ import { ElMessage } from 'element-plus'
 import { realExamApi, type RealExamPaper } from '@/api/realExam'
 import { trainingApi, type TrainingCategoryDTO } from '@/api/training'
 import { useAsyncPage } from '@/composables/useAsyncPage'
-import { useStagger } from '@/composables/useStagger'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import { useConfirm } from '@/composables/useConfirm'
@@ -86,7 +76,6 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 
 const router = useRouter()
 
-const staggerStyle = useStagger(12)
 
 const papers = ref<RealExamPaper[]>([])
 const redeemingId = ref<number | null>(null)
@@ -99,7 +88,7 @@ const categoryOptions = computed(() => [
 
 // 三态收编 useAsyncPage（#439）：loader 纯装配，错误收敛 loadError
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: handleRetry,

@@ -213,6 +213,17 @@
 
 仪表盘的数值、排名、状态只能来自现有真实 API 或真实字段的聚合；不得补占位 Tab、虚构环比/人数或空链接。加载/空/错误/重试继续使用 `UiAsyncSection` / `UiSkeleton` / `UiEmptyState` / `UiErrorState`；分页聚合被截断时用实际已载入数量说明，不冒充全量数据。快捷入口用真实 `RouterLink` 并按运行时能力过滤，不嵌套卡片边框或新增依赖。
 
+### 学员端轻量化（ADR-0119）
+
+学员端页面（`pages/student/` 与 `components/student/`）在既有视觉基调上再收敛一层：
+
+- **页壳统一**：通过 `UiPageShell` 输出唯一的 `h1`、返回（真实 `UiButton`）、`#actions` 与 `#toolbar`；正文默认无页面级 padding/max-width（阅读/考试沉浸页例外）。`#toolbar` 必须是 `UiPageShell` 的直接插槽，放进 `UiAsyncSection` 内不会渲染。删除副标题、导语、模板化错误说明；错误态使用 `UiErrorState` 默认文案或由页面给出具体原因。
+- **一张表面**：优先 `UiList` + `UiListRow`（单层 `rounded-card border-line bg-panel`）承载行列表，`UiListRow` 自带真实 `RouterLink` / `button` / 只读行语义；不再为每一行套 `UiCard`，也不在卡内再套卡。`UiStatStrip`（`dl/dt/dd`）替代裸数字块，按 `columns` 2/3/4 呈现。
+- **操作统一**：图标操作一律 `UiIconButton`（真实 `button` + `aria-label/title`，禁止给 `UiIcon`、`svg` 或 `div` 挂点击）；文字按钮一律 `UiButton`，同屏只有一个主 CTA，删除/驳回等低频动作用中性 `text` 小按钮。行内存在操作按钮时，行本身不再设 `clickable/to`，避免嵌套交互元素。
+- **减少红色**：仅阻断性错误、提交/校验失败与破坏性确认保留危险色。状态标签、驳回原因、类型/分类图标、计时临近、普通删除、未录用等改为中性或警告档；不要用红色 `bg-*` 小方块/圆底装饰。
+- **减少闪烁**：`useAsyncPage` 返回 `firstLoading` 与 `hasLoaded`，仅首屏显示骨架；筛选/刷新期间保留旧内容直到新数据落地。页面 `UiAsyncSection :loading` 一律传 `firstLoading`。`SidebarLayout` 未缓存页 `routeKey` 用 path（不含 query），翻页/筛选只更新数据不重挂；同页内依赖 query 的页面须监听 `route.query` 并同步加载。去掉 `stagger-in` 与缩放点击动效，内层进入过渡仅保留 120ms opacity。
+- **间距与位置**：同功能控件位置统一（页级入口放 `#actions`，筛选/搜索放 `#toolbar`，批量操作放内容首行）；区块间距收至 12–20，卡片 padding 以 16 为主，减少空白占位与重复标题。
+
 ### 状态词表（联络授权 / 投递）（第十一波 #1103 / ADR-0056 §8）
 
 | 域 | descriptor（唯一判定处） | 取值（union == 后端常量表） | label（状态事实） | tone |

@@ -9,6 +9,7 @@ vi.mock('@/api/job', () => ({
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '1' } }),
+  useRouter: () => ({ push: vi.fn() }),
 }))
 
 import { jobApi } from '@/api/job'
@@ -37,7 +38,7 @@ describe('JobDetail 投递确认弹窗（#452 决定 1 UI 落点）', () => {
   it('投递弹窗明确写出「投递即授权该企业查看你的联系方式，与简历是否公开无关」', async () => {
     const wrapper = mountPage()
     await flushPromises()
-    await wrapper.find('button').trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === '投递')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('投递即授权该企业查看你的联系方式')
     expect(wrapper.text()).toContain('与简历是否公开无关')
@@ -46,7 +47,7 @@ describe('JobDetail 投递确认弹窗（#452 决定 1 UI 落点）', () => {
   it('确认投递调用 applyJob 并提示成功', async () => {
     const wrapper = mountPage()
     await flushPromises()
-    await wrapper.find('button').trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === '投递')!.trigger('click')
     await flushPromises()
     const confirmBtn = wrapper.findAll('button').find((b) => b.text().includes('确认投递'))!
     await confirmBtn.trigger('click')

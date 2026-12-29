@@ -1,23 +1,22 @@
 <template>
-  <div class="flex flex-col gap-4">
-    <h1 class="text-xl font-bold text-ink">职位广场</h1>
-
-    <div class="rounded-card border border-line bg-panel p-4 flex flex-wrap gap-2">
-      <UiSelect v-model="filters.position_id" clearable placeholder="岗位" class="!w-40" @change="applyFilters" :options="(positions).map((p) => ({ label: p.name, value: p.position_id }))" />
+  <UiPageShell title="职位广场">
+    <template #toolbar>
+    <div class="flex w-full flex-wrap items-center gap-2">
+      <UiSelect v-model="filters.position_id" clearable placeholder="岗位" aria-label="岗位筛选" class="!w-40" @change="applyFilters" :options="(positions).map((p) => ({ label: p.name, value: p.position_id }))" />
       <UiInput v-model="filters.region" placeholder="地区" clearable class="!w-32" @change="applyFilters" />
       <UiInput v-model.number="filters.salary_min" placeholder="最低薪资" type="number" clearable class="!w-28" @change="applyFilters" />
       <UiInput v-model.number="filters.salary_max" placeholder="最高薪资" type="number" clearable class="!w-28" @change="applyFilters" />
       <UiInput v-model="filters.experience" placeholder="经验要求" clearable class="!w-28" @change="applyFilters" />
     </div>
+    </template>
 
     <!-- 空态 / 错误态（+retry）/ 首屏骨架：判据与互斥由 useAsyncPage + UiAsyncSection 负责（#1101） -->
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="职位加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="handleRetry"
     >
       <template #empty>
@@ -42,7 +41,7 @@
           <div class="min-w-0 flex-1 text-sm font-semibold text-ink line-clamp-1">{{ item.title }}</div>
           <!-- #488：状态角标 -->
           <UiTag v-if="item.apply_state === 'applied'" tone="success" size="small">已投递</UiTag>
-          <UiTag v-else-if="item.apply_state === 'not_hired'" tone="danger" size="small">未录用</UiTag>
+          <UiTag v-else-if="item.apply_state === 'not_hired'" tone="neutral" size="small">未录用</UiTag>
         </div>
         <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
           <span v-if="item.position_name">{{ item.position_name }}</span>
@@ -63,7 +62,7 @@
       <UiButton :loading="loadingMore" @click="loadMore">加载更多</UiButton>
     </div>
     <div v-else-if="items.length > 0" class="text-center text-xs text-ink-3 pb-2">没有更多了</div>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -75,6 +74,7 @@ import { useAsyncPage } from '@/composables/useAsyncPage'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -125,7 +125,7 @@ function buildParams(page: number) {
 // 追加式分页（#493）+「筛选变化 → 清空累积并回第 1 批」都收在 useAsyncPage（#1101）：
 // filterDeps 任一轴变化即清空 + 回第 1 批 + 重装，页面不再手写 resetAndLoad / loadMore / hasMore。
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: handleRetry,

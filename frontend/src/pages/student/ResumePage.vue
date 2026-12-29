@@ -1,89 +1,95 @@
 <template>
-  <div class="mx-auto max-w-[720px] p-4">
-    <UiCard padding="lg" class="resume-card">
-      <div class="mb-4 flex items-center justify-between">
-        <UiButton variant="text" @click="goBack">返回</UiButton>
-        <div class="flex items-center gap-2">
-          <span class="text-sm text-ink-2">公开给招聘方</span>
-          <UiSwitch :model-value="visibilityOpen" @change="toggleVisibility" />
-        </div>
+  <UiPageShell title="我的简历" back @back="goBack">
+    <template #actions>
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-ink-3">公开给招聘方</span>
+        <UiSwitch :model-value="visibilityOpen" aria-label="公开给招聘方" @change="toggleVisibility" />
       </div>
-      <div v-if="viewCount > 0" class="rounded-card border border-line bg-[color-mix(in_srgb,var(--color-ui-500)_12%,var(--color-panel))] px-4 py-3 mb-4 text-sm text-ink">
-        近 7 天 {{ viewCount }} 家企业查看过你的简历
-      </div>
+      <UiButton variant="primary" size="small" @click="goEdit">编辑简历</UiButton>
+    </template>
 
-      <UiAsyncSection
-        :error="loadError"
-        :empty="isEmpty"
-        :retrying="retrying"
-        :skeleton="false"
-        error-title="简历加载失败"
-        error-description="网络或服务端异常，可重试"
-        @retry="retry"
-      >
-        <template #empty>
-          <UiEmptyState
-            title="简历尚未创建"
-            description="完善后可被招聘企业看到"
-            action-text="去填写"
-            @action="goEdit"
-          />
-        </template>
-        <!-- 操作区（#491）：编辑简历 / PDF 附件上传·更换·删除 -->
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-          <UiButton variant="primary" size="small" @click="goEdit">编辑简历</UiButton>
-          <UiButton size="small" @click="triggerPdf">
-            {{ resumeFileUrl ? '更换 PDF 附件' : '上传 PDF 附件' }}
-          </UiButton>
-          <UiButton v-if="resumeFileUrl" size="small" variant="danger" plain :loading="deletingPdf" @click="deletePdf">删除 PDF 附件</UiButton>
-          <input ref="pdfInput" type="file" accept=".pdf" hidden @change="onPdfChange" />
-          <span v-if="resumeFileUrl" class="text-xs text-ink-3">附件：<a :href="resumeFileUrl" target="_blank" class="text-ui-soft-ink">查看上传简历</a></span>
-        </div>
+    <template #toolbar>
+      <UiButton size="small" @click="triggerPdf">
+        {{ resumeFileUrl ? '更换 PDF 附件' : '上传 PDF 附件' }}
+      </UiButton>
+      <UiButton v-if="resumeFileUrl" size="small" variant="text" :loading="deletingPdf" @click="deletePdf">删除 PDF 附件</UiButton>
+      <a v-if="resumeFileUrl" :href="resumeFileUrl" target="_blank" rel="noopener" class="text-sm text-ui-soft-ink hover:underline">查看上传简历</a>
+      <input ref="pdfInput" type="file" accept=".pdf" hidden @change="onPdfChange" />
+    </template>
 
-        <!-- 内嵌自己的打码在线简历 PDF（所见即招聘者所见，#485/#491） -->
+    <div v-if="viewCount > 0" class="text-sm text-ink-2">
+      近 7 天 {{ viewCount }} 家企业查看过你的简历
+    </div>
+
+    <UiAsyncSection
+      :error="loadError"
+      :empty="isEmpty"
+      :retrying="retrying"
+      :skeleton="false"
+      error-title="简历加载失败"
+      @retry="retry"
+    >
+      <template #empty>
+        <UiEmptyState
+          title="简历尚未创建"
+          description="完善后可被招聘企业看到"
+          action-text="去填写"
+          @action="goEdit"
+        />
+      </template>
+
+      <div class="flex flex-col gap-4">
         <OnlineResumePdf endpoint="/api/resume/pdf" error-text="简历 PDF 加载失败" />
 
-        <!-- 自己的明文联系区块（仅本人可见，#491） -->
-        <div class="mt-4 rounded-card border border-line bg-panel p-3 text-sm">
-          <div class="mb-1 text-xs font-semibold text-ink-3">我的联系方式（企业授权后可见）</div>
-          <div class="grid gap-1 text-ink">
-            <div><span class="text-ink-3 mr-2">姓名</span>{{ realName || '-' }}</div>
-            <div><span class="text-ink-3 mr-2">电话</span>{{ contactPhone || '-' }}</div>
-            <div><span class="text-ink-3 mr-2">微信</span>{{ wechat || '-' }}</div>
-          </div>
-        </div>
-
-        <!-- 收到的交换申请面板（#491 迁移至此） -->
-        <div v-if="contactRequests.length > 0" class="mt-4 rounded-card border border-line bg-panel p-4">
-          <div class="text-sm font-semibold text-ink mb-2">收到的简历查看申请</div>
-          <div v-for="req in contactRequests" :key="req.id" class="border-t border-line py-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-sm text-ink">
-                <div>{{ req.company_name }} · {{ req.contact_name }}</div>
-                <div class="text-xs text-ink-3">附言：{{ req.message }}</div>
-                <div class="text-xs text-ink-3">{{ describeContactRequest(req.status).label }} · {{ req.created_at }}</div>
-              </div>
-              <div class="flex gap-1">
-                <UiButton variant="primary" v-if="req.status === 'pending'" size="small" @click="approveReq(req.id)">同意</UiButton>
-                <UiButton v-if="req.status === 'pending'" size="small" @click="rejectReq(req.id)">拒绝</UiButton>
-                <UiButton variant="danger" v-if="req.status === 'approved'" size="small" @click="revokeReq(req.id)">撤回</UiButton>
-              </div>
+        <section class="border-t border-line pt-4">
+          <h2 class="m-0 mb-3 font-heading text-sm font-semibold text-ink">我的联系方式（企业授权后可见）</h2>
+          <dl class="m-0 grid gap-3 text-sm sm:grid-cols-3">
+            <div class="min-w-0">
+              <dt class="text-xs text-ink-3">姓名</dt>
+              <dd class="m-0 mt-0.5 break-words text-ink">{{ realName || '-' }}</dd>
             </div>
-            <!-- #487：已同意条目就地展开企业联系方式 -->
-            <CompanyContactInfo
-              v-if="req.status === 'approved'"
-              :approved="true"
-              :company-name="req.company_name"
-              :contact-name="req.contact_name"
-              :phone="req.contact_phone"
-              :email="req.contact_email"
-              :wechat="req.wechat"
-            />
-          </div>
-        </div>
-      </UiAsyncSection>
-    </UiCard>
-  </div>
+            <div class="min-w-0">
+              <dt class="text-xs text-ink-3">电话</dt>
+              <dd class="m-0 mt-0.5 break-words text-ink">{{ contactPhone || '-' }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-xs text-ink-3">微信</dt>
+              <dd class="m-0 mt-0.5 break-words text-ink">{{ wechat || '-' }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section v-if="contactRequests.length > 0" class="border-t border-line pt-4">
+          <h2 class="m-0 mb-1 font-heading text-sm font-semibold text-ink">收到的简历查看申请</h2>
+          <ul class="m-0 flex list-none flex-col p-0">
+            <li v-for="req in contactRequests" :key="req.id" class="border-b border-line py-3 last:border-b-0">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 text-sm">
+                  <div class="font-medium text-ink">{{ req.company_name }} · {{ req.contact_name }}</div>
+                  <div v-if="req.message" class="mt-0.5 text-xs text-ink-3">附言：{{ req.message }}</div>
+                  <div class="mt-0.5 text-xs text-ink-3">{{ describeContactRequest(req.status).label }} · {{ req.created_at }}</div>
+                </div>
+                <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <UiButton variant="primary" v-if="req.status === 'pending'" size="small" @click="approveReq(req.id)">同意</UiButton>
+                  <UiButton v-if="req.status === 'pending'" size="small" @click="rejectReq(req.id)">拒绝</UiButton>
+                  <UiButton variant="text" v-if="req.status === 'approved'" size="small" @click="revokeReq(req.id)">撤回</UiButton>
+                </div>
+              </div>
+              <CompanyContactInfo
+                v-if="req.status === 'approved'"
+                :approved="true"
+                :company-name="req.company_name"
+                :contact-name="req.contact_name"
+                :phone="req.contact_phone"
+                :email="req.contact_email"
+                :wechat="req.wechat"
+              />
+            </li>
+          </ul>
+        </section>
+      </div>
+    </UiAsyncSection>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -96,7 +102,7 @@ import { describeContactRequest } from '@/utils/contactRequestStatus'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import OnlineResumePdf from '@/components/recruit/OnlineResumePdf.vue'
 import CompanyContactInfo from '@/components/recruit/CompanyContactInfo.vue'
 import { useConfirm } from '@/composables/useConfirm'

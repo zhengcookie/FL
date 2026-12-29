@@ -1,21 +1,17 @@
 <template>
-  <div class="mx-auto max-w-[760px] p-5">
+  <div class="mx-auto w-full max-w-[760px]">
     <div class="mb-3">
-      <UiButton variant="text" size="small" @click="goBack">
-        <UiIcon name="arrow-left" />
-        <span class="ml-1">返回</span>
-      </UiButton>
+      <UiButton variant="text" size="small" icon="arrow-left" @click="goBack">返回</UiButton>
     </div>
 
     <!-- 三态收编（#1101）：404（已下架 / 不在当前证件题库内）= 空态，其余 = 错误态 + retry。
          判据在 useAsyncPage 内（loadErrorKind 复用 ApiErrorKind），页面不再自建三态。 -->
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="题目加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retry"
     >
       <template #skeleton>
@@ -87,7 +83,6 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
 // 题目承载页（ADR-0049 决策 4）：搜索结果的「题目」落点。
 //
 // 口径：**练习同源**——单题会话走 usePracticeSession 的 single 变体（与错题重做同一形态），
@@ -156,7 +151,7 @@ function toUIQuestion(dto: QuestionDTO): Question {
 
 // 三态 +「404 = 空态」判据收在 composable（#1101）：loader 只管拉数据 + 写响应，
 // 错误分类（ApiErrorKind）由拦截器挂载、composable 收敛。
-const { loading, loadError, retrying, isEmpty, retry, run: load } = useAsyncPage(
+const { firstLoading, loadError, retrying, isEmpty, retry, run: load } = useAsyncPage(
   async () => {
     const id = Number(route.params.id)
     if (!id) return null

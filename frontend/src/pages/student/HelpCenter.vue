@@ -1,63 +1,50 @@
 <template>
-  <div class="mx-auto max-w-[960px]">
-    <h2 class="mb-1 mt-0 text-2xl font-semibold text-ink">帮助中心</h2>
-
-    <UiInput v-model="keyword" class="mt-4 mb-4" placeholder="搜索问题关键词" aria-label="搜索问题关键词" clearable />
+  <UiPageShell title="帮助中心">
+    <template #toolbar>
+      <UiInput v-model="keyword" class="w-full" placeholder="搜索问题关键词" aria-label="搜索问题关键词" clearable />
+      <div class="flex w-full flex-wrap items-center gap-1.5">
+        <UiButton
+          v-for="c in categoryNav"
+          :key="c.code"
+          size="small"
+          :variant="c.active ? 'primary' : 'ghost'"
+          @click="selectCategory(c.code)"
+        >
+          {{ c.title }}
+          <span class="ml-1 tabular-nums opacity-70">{{ c.count }}</span>
+        </UiButton>
+      </div>
+    </template>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="帮助内容加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="3" />
+        <UiSkeleton variant="list" :count="4" />
       </template>
 
-      <div class="flex items-start gap-5">
-        <!-- 左侧分类导航：搜索时导航不参与筛选（命中项可能跨分类），但仍显示各处命中数 -->
-        <nav class="w-[168px] shrink-0 rounded-card border border-line bg-panel p-1.5">
-          <button
-            v-for="c in categoryNav"
-            :key="c.code"
-            type="button"
-            class="flex w-full items-center justify-between rounded-ctl border-0 bg-transparent px-2.5 py-2 text-left text-sm transition-colors duration-150"
-            :class="c.active ? 'bg-ui-soft font-semibold text-ui-soft-ink' : 'text-ink-2 hover:bg-canvas'"
-            @click="selectCategory(c.code)"
-          >
-            <span class="truncate">{{ c.title }}</span>
-            <span class="ml-2 shrink-0 text-ink-3">{{ c.count }}</span>
-          </button>
-        </nav>
-
-        <!-- 右侧问答 -->
-        <div class="min-w-0 flex-1">
-          <UiEmptyState v-if="visibleGroups.length === 0" description="没有匹配的问题" />
-          <section
-            v-for="g in visibleGroups"
-            :key="g.code"
-            class="mb-3 overflow-hidden rounded-card border border-line bg-panel"
-          >
-            <div v-if="g.title" class="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink-3">
-              {{ g.title }}
-            </div>
-            <el-collapse class="help-collapse">
-              <el-collapse-item v-for="e in g.entries" :key="e.id" :title="e.question" :name="String(e.id)">
-                <p class="m-0 whitespace-pre-wrap text-sm leading-[1.7] text-ink-2">{{ e.answer }}</p>
-              </el-collapse-item>
-            </el-collapse>
-          </section>
-        </div>
-      </div>
+      <UiList v-if="visibleGroups.length">
+        <li v-for="g in visibleGroups" :key="g.code" class="border-b border-line last:border-b-0">
+          <div v-if="g.title" class="px-4 py-2 text-xs font-semibold text-ink-3">{{ g.title }}</div>
+          <el-collapse class="help-collapse">
+            <el-collapse-item v-for="e in g.entries" :key="e.id" :title="e.question" :name="String(e.id)">
+              <p class="m-0 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{{ e.answer }}</p>
+            </el-collapse-item>
+          </el-collapse>
+        </li>
+      </UiList>
+      <UiList v-else empty empty-text="没有匹配的问题" />
 
       <template #empty>
-        <UiEmptyState description="帮助内容正在准备中" />
+        <UiList empty empty-text="帮助内容正在准备中" />
       </template>
     </UiAsyncSection>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -65,8 +52,10 @@ import { computed, onMounted, ref } from 'vue'
 import { faqApi, type HelpCenter } from '@/api/faq'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
 const center = ref<HelpCenter>({ categories: [] })
@@ -75,7 +64,7 @@ const keyword = ref('')
 const activeCode = ref('')
 
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,

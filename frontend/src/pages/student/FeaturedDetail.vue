@@ -1,19 +1,15 @@
 <template>
-  <div class="mx-auto max-w-[960px] p-5">
+  <div class="mx-auto w-full max-w-[960px]">
     <div class="mb-3">
-      <UiButton variant="text" size="small" @click="goBack">
-        <UiIcon name="arrow-left" />
-        <span class="ml-1">返回</span>
-      </UiButton>
+      <UiButton variant="text" size="small" icon="arrow-left" @click="goBack">返回</UiButton>
     </div>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="内容加载失败"
-      error-description="内容可能已下架，或网络异常"
       @retry="retry"
     >
       <template #skeleton>
@@ -46,12 +42,13 @@
 
       <section v-if="detail.related.length > 0" class="mt-4 rounded-card border border-line bg-panel p-5 ">
         <h2 class="mb-2 text-base font-semibold text-ink">相关阅读</h2>
-        <div
+        <button
           v-for="rel in detail.related"
           :key="rel.content_id"
-          class="cursor-pointer rounded-ctl px-2 py-2 text-sm text-ink hover:bg-canvas"
+          type="button"
+          class="block w-full cursor-pointer rounded-ctl border-0 bg-transparent px-2 py-2 text-left text-sm text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
           @click="open(rel.content_id)"
-        >{{ rel.title }}</div>
+        >{{ rel.title }}</button>
       </section>
 
       <div class="mt-4 flex justify-between gap-3">
@@ -68,7 +65,6 @@
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
 // 内容精选详情（ADR-0049 决策 4）：搜索结果与收藏页的「内容精选」落点，
 // 自包含在训练域内 —— 不把学员带去官网门户（独立仓，且会离开工作区）。
 import { computed, onMounted, ref, watch } from 'vue'
@@ -90,7 +86,7 @@ const router = useRouter()
 const detail = ref<FeaturedContentDetailDTO | null>(null)
 
 // 404（内容已下架）= 空态、其余 = 错误态 + retry；判据收在 useAsyncPage（#1101）
-const { loading, loadError, retrying, isEmpty, retry, run } = useAsyncPage(
+const { firstLoading, loadError, retrying, isEmpty, retry, run } = useAsyncPage(
   async () => {
     const id = Number(route.params.id)
     if (!id) return null

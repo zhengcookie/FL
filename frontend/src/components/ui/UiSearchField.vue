@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { searchFieldVariants } from '@/components/ui/searchField'
 import { cn } from '@/utils/cn'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 
 const model = defineModel<string>({ default: '' })
 
@@ -62,27 +64,25 @@ defineExpose({ focus })
       enterkeyhint="search"
       @keydown.enter.prevent="submit"
     />
-    <button
+    <UiIconButton
       v-if="model"
-      type="button"
-      class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent text-ink-3 transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-      aria-label="清空搜索"
-      title="清空搜索"
+      icon="x"
+      label="清空搜索"
+      size="sm"
+      variant="text"
       @click="clear"
-    >
-      <UiIcon name="x" />
-    </button>
-    <button
-      type="button"
-      class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-ctl border-0 bg-ui-600 text-white transition-colors hover:bg-ui-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500 disabled:cursor-not-allowed disabled:opacity-60"
+    />
+    <UiButton
+      variant="primary"
+      size="small"
+      class="shrink-0"
       :aria-label="props.loading ? '搜索中' : '搜索'"
-      :title="props.loading ? '搜索中' : '搜索'"
-      :disabled="props.loading || props.disabled"
+      :loading="props.loading"
+      :disabled="props.disabled"
       @click="submit"
     >
-      <UiIcon v-if="props.loading" name="loader-circle" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-      <UiIcon v-else name="arrow-right" aria-hidden="true" />
-    </button>
+      搜索
+    </UiButton>
   </form>
 </template>
 

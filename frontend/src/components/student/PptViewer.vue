@@ -57,16 +57,18 @@
 
       <div class="thumbnail-strip" ref="stripRef">
         <div class="thumbnail-scroll">
-          <div
+          <button
             v-for="(slide, index) in slides"
             :key="index"
-            class="thumbnail-item"
+            type="button"
+            class="thumbnail-item cursor-pointer border-0 bg-transparent p-0"
             :class="{ active: index === currentSlideIndex }"
+            :aria-label="'第 ' + (index + 1) + ' 页'"
             @click="goToSlide(index)"
           >
             <img :src="slide" class="thumbnail-image" />
             <span class="thumbnail-num">{{ index + 1 }}</span>
-          </div>
+          </button>
         </div>
       </div>
     </template>

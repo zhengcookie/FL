@@ -55,7 +55,7 @@ describe('PointsLedger 积分明细页（#512）', () => {
     expect(w.text()).toContain('100')
     expect(w.text()).toContain('+500')
     expect(w.text()).toContain('−400')
-    expect(w.text()).toContain('当前永久有效')
+    expect(w.text()).toContain('永久有效')
   })
 
   it('渲染流水行：事由 / ±金额', async () => {

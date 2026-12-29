@@ -1,131 +1,114 @@
 <template>
-  <div class="mx-auto max-w-[960px] px-4 pb-10">
-    <div class="mb-4 flex items-center justify-between">
-      <h1 class="m-0 text-2xl font-semibold text-ink">任务中心</h1>
-    </div>
+  <UiPageShell title="任务中心">
+    <template #actions>
+      <UiButton variant="secondary" size="small" @click="router.push(href('PointsLedger'))">积分明细</UiButton>
+    </template>
 
-    <div class="mb-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-panel px-4 py-3.5 ">
-      <div class="flex min-w-[90px] flex-col gap-0.5">
-        <span class="text-xs text-ink-3">当前积分</span>
-        <span class="font-heading text-xl font-extrabold text-ink">{{ points.balance }}</span>
-      </div>
-      <div class="h-8 w-px bg-line"></div>
-      <div class="flex min-w-[90px] flex-col gap-0.5">
-        <span class="text-xs text-ink-3">今日可得</span>
-        <span class="font-heading text-base font-extrabold text-ink">+{{ todayEarnable }}</span>
-      </div>
-      <div class="h-8 w-px bg-line"></div>
-      <div class="flex min-w-[90px] flex-col gap-0.5">
-        <span class="text-xs text-ink-3">累计获得</span>
-        <span class="font-heading text-base font-extrabold text-ink">{{ points.totalEarned }}</span>
-      </div>
-      <RouterLink
-        :to="href('PointsLedger')"
-        class="ml-auto inline-flex items-center gap-1 rounded-pill border border-line-strong bg-panel px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors duration-150 hover:border-ui-300 hover:underline"
-      >
-        积分明细
-        <UiIcon name="arrow-right" />
-      </RouterLink>
+    <div class="rounded-card border border-line bg-panel p-4">
+      <UiStatStrip
+        :columns="3"
+        aria-label="积分概览"
+        :items="[
+          { key: 'balance', label: '当前积分', value: points.balance, tone: 'primary' },
+          { key: 'today', label: '今日可得', value: '+' + todayEarnable },
+          { key: 'earned', label: '累计获得', value: points.totalEarned }
+        ]"
+      />
     </div>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :retrying="retrying"
       error-title="任务加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="6"  />
+        <UiList>
+          <li v-for="i in 5" :key="i" class="border-b border-line px-4 py-3 last:border-b-0">
+            <UiSkeleton variant="text" :rows="2" />
+          </li>
+        </UiList>
       </template>
 
-<div class="flex flex-col gap-5">
-      <div
-        v-for="(group, gi) in grouped"
-        :key="group.key"
-        class="stagger-in"
-        :style="staggerStyle(gi)"
-      >
-        <div class="mb-2.5 flex items-center gap-2">
-          <span class="text-base font-bold text-ink">{{ group.label }}</span>
-          <span class="text-xs text-ink-3">{{ group.desc }}</span>
-          <span class="ml-auto rounded-pill border border-line bg-canvas px-2 py-0.5 text-xs text-ink-3">{{ group.tasks.length }}项</span>
-        </div>
-        <div class="flex flex-col gap-2.5">
-          <UiCard
-            v-for="task in group.tasks"
-            :key="task.code"
-            padding="base"
-            class="flex items-center justify-between gap-3"
-            :class="[task.status, { 'opacity-70 !bg-canvas': task.status === 'claimed' }]"
-          >
-            <div class="flex min-w-0 flex-1 items-start gap-3">
-              <div
-                class="flex size-9 shrink-0 items-center justify-center rounded-pill text-lg"
-                :class="iconTone(task.status)"
-              >
-                <UiIcon name="circle-check-filled" v-if="task.status === 'claimed'" />
-                <UiIcon name="trophy" v-else-if="task.status === 'claimable'" />
-                <UiIcon name="list" v-else />
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="mb-0.5 text-sm font-semibold text-ink">{{ task.title }}</div>
-                <div class="text-xs leading-[1.4] text-ink-3">{{ task.desc }}</div>
-                <div v-if="task.total && task.total > 1" class="mt-1.5 flex items-center gap-2">
-                  <UiProgress
-                    :value="Math.round(((task.progress || 0) / task.total) * 100)"
-                    size="sm"
-                    tone="brand"
-                    class="w-[90px] shrink-0"
-                  />
-                  <span class="font-mono text-xs text-ink-3">{{ task.progress }}/{{ task.total }}</span>
+      <div class="overflow-hidden rounded-card border border-line bg-panel">
+        <section v-for="group in grouped" :key="group.key" class="border-b border-line last:border-b-0">
+          <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+            <h2 class="m-0 font-heading text-sm font-semibold text-ink">{{ group.label }}</h2>
+            <span class="text-xs text-ink-3">{{ group.desc }}</span>
+            <span class="ml-auto text-xs text-ink-3">{{ group.tasks.length }} 项</span>
+          </div>
+          <ul class="m-0 flex list-none flex-col p-0">
+            <li
+              v-for="task in group.tasks"
+              :key="task.code"
+              class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+              :class="{ 'opacity-70': task.status === 'claimed' }"
+            >
+              <div class="flex min-w-0 flex-1 items-start gap-3">
+                <UiIcon
+                  v-if="task.status === 'claimed'"
+                  name="circle-check-filled"
+                  :size="18"
+                  class="mt-0.5 shrink-0 text-ok-strong"
+                />
+                <UiIcon
+                  v-else-if="task.status === 'claimable'"
+                  name="trophy"
+                  :size="18"
+                  class="mt-0.5 shrink-0 text-warn-strong"
+                />
+                <UiIcon v-else name="list" :size="18" class="mt-0.5 shrink-0 text-ink-3" />
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-medium text-ink">{{ task.title }}</div>
+                  <div class="mt-0.5 text-xs leading-snug text-ink-3">{{ task.desc }}</div>
+                  <div v-if="task.total && task.total > 1" class="mt-2 flex items-center gap-2">
+                    <UiProgress
+                      :value="Math.round(((task.progress || 0) / task.total) * 100)"
+                      size="sm"
+                      tone="brand"
+                      class="w-[90px] shrink-0"
+                    />
+                    <span class="font-mono text-xs text-ink-3">{{ task.progress }}/{{ task.total }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-2.5">
-              <span class="min-w-9 text-right text-sm font-bold text-warn-strong">+{{ task.points }}</span>
-              <UiButton variant="primary" v-if="task.status === 'claimable'" size="small" :loading="claimingCode === task.code" @click="handleClaim(task.code)">
-                领取
-              </UiButton>
-              <UiButton variant="ghost" v-else-if="task.status === 'todo'" size="small" disabled>去完成</UiButton>
-              <UiTag v-else tone="success" size="small" effect="plain">已领取</UiTag>
-            </div>
-          </UiCard>
-        </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <span class="min-w-9 text-right text-sm font-medium tabular-nums text-ink-2">+{{ task.points }}</span>
+                <UiButton variant="primary" v-if="task.status === 'claimable'" size="small" :loading="claimingCode === task.code" @click="handleClaim(task.code)">
+                  领取
+                </UiButton>
+                <UiButton variant="ghost" v-else-if="task.status === 'todo'" size="small" disabled>去完成</UiButton>
+                <UiTag v-else tone="success" size="small" effect="plain">已领取</UiTag>
+              </div>
+            </li>
+          </ul>
+        </section>
       </div>
-    </div>
     </UiAsyncSection>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { computed, ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { href } from '@/config/pages'
 import { pointsApi, type PointsTaskItem } from '@/api/points'
 import { groupLabelMap, groupDescMap, claimDupMessage, isClaimExhausted, todayEarnable as calcTodayEarnable } from '@/utils/taskCenter'
 import type { TaskGroup } from '@/utils/taskCenter'
 import { useAsyncPage } from '@/composables/useAsyncPage'
-import { useStagger } from '@/composables/useStagger'
 import UiProgress from '@/components/ui/UiProgress.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
+import UiStatStrip from '@/components/ui/UiStatStrip.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 
-const staggerStyle = useStagger(6)
-
-/** 任务图标圆底的状态色调（todo 中性 / claimable 琥珀 / claimed 绿） */
-const iconTone = (status: string) =>
-  status === 'todo'
-    ? 'border border-line bg-canvas text-ink-3'
-    : status === 'claimable'
-      ? 'border border-warn-soft bg-warn-soft text-warn-strong'
-      : 'border border-ok-soft bg-ok-soft text-ok-strong'
-
+const router = useRouter()
 const tasks = ref<PointsTaskItem[]>([])
 const points = ref({ balance: 0, totalEarned: 0 })
 const claimingCode = ref<string | null>(null)
@@ -133,7 +116,7 @@ const claimingCode = ref<string | null>(null)
 // 三态收编（#388）：加载失败进错误态可重试（原「静默回退本地占位」退役，
 // 占位数据不再是后端异常的正确呈现）
 // 积分任务不按当前证件分区，不随切换重装（#604 opt-out）
-const { loading, loadError, retrying, retry: retryLoad, run: refresh } = useAsyncPage(
+const { firstLoading, loadError, retrying, retry: retryLoad, run: refresh } = useAsyncPage(
   async () => {
     const [bal, ts] = await Promise.all([pointsApi.getBalance(), pointsApi.getTasks()])
     return { bal, ts }

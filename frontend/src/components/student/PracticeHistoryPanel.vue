@@ -20,7 +20,7 @@ const categoryOptions = computed(() => [
   { label: '历史未分类', value: 'unclassified' }
 ])
 
-const { loading, loadError, retrying, retry, page, pageSize, total, run, handlePageChange } = useAsyncPage<[HistoryResultDTO, PracticeStatsDTO]>(
+const { firstLoading, loadError, retrying, retry, page, pageSize, total, run, handlePageChange } = useAsyncPage<[HistoryResultDTO, PracticeStatsDTO]>(
   (): Promise<[HistoryResultDTO, PracticeStatsDTO]> => Promise.all([
     practiceModeApi.getHistory({ category_id: categoryId.value, page: page.value, page_size: pageSize.value }),
     practiceModeApi.getStats(categoryId.value)
@@ -57,7 +57,7 @@ function categoryName(id?: number) {
       <h3 class="text-base font-semibold text-ink">练习记录与统计</h3>
       <UiSelect v-model="categoryId" aria-label="练习历史分类" class="w-[170px]" :options="categoryOptions" />
     </div>
-    <UiAsyncSection :error="loadError" :loading="loading" :retrying="retrying" error-title="练习记录加载失败" @retry="retry">
+    <UiAsyncSection :error="loadError" :loading="firstLoading" :retrying="retrying" error-title="练习记录加载失败" @retry="retry">
       <p v-if="stats" class="mb-3 text-sm text-ink-3">作答 {{ stats.total }} 次 · 答对 {{ stats.correct }} 次 · 正确率 {{ stats.accuracy }}%</p>
       <ul v-if="records.length" class="m-0 divide-y divide-line p-0">
         <li v-for="record in records" :key="record.id" class="list-none py-3">

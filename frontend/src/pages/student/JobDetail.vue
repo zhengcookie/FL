@@ -1,23 +1,21 @@
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="flex items-center gap-2">
-      <router-link :to="href('JobPlaza')" class="text-sm text-ui-soft-ink hover:underline">← 返回职位广场</router-link>
-    </div>
-
+  <UiPageShell title="职位详情">
+    <template #actions>
+      <UiButton variant="text" size="small" icon="arrow-left" @click="router.push(href('JobPlaza'))">返回职位广场</UiButton>
+    </template>
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="职位加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="handleRetry"
     >
       <template #skeleton>
         <UiSkeleton variant="list" :count="4"  />
       </template>
       <template #empty>
-        <div class="rounded-card border border-line bg-panel p-8 text-center text-ink-3">职位不存在或已下架</div>
+        <UiList empty empty-text="职位不存在或已下架" />
       </template>
 
     <div v-if="data" class="rounded-card border border-line bg-panel p-6">
@@ -30,12 +28,12 @@
         <span>发布于 {{ data.published_at.slice(0, 10) }}</span>
       </div>
 
-      <div class="mt-4 rounded-ctl border border-line bg-panel p-3 text-sm">
-        <div class="text-xs font-semibold text-ink-3">企业信息</div>
-        <div class="mt-1 text-ink">企业：{{ data.company_name || '-' }}</div>
-        <div class="text-ink">主营：{{ data.business_scope || '-' }}</div>
-        <div class="text-ink">联系人：{{ data.contact_name || '-' }}</div>
-      </div>
+      <section class="mt-4 border-t border-line pt-4 text-sm">
+        <h2 class="m-0 mb-2 font-heading text-xs font-semibold text-ink-3">企业信息</h2>
+        <div class="flex gap-3"><span class="w-12 shrink-0 text-ink-3">企业</span><span class="min-w-0 text-ink">{{ data.company_name || '-' }}</span></div>
+        <div class="mt-1 flex gap-3"><span class="w-12 shrink-0 text-ink-3">主营</span><span class="min-w-0 text-ink">{{ data.business_scope || '-' }}</span></div>
+        <div class="mt-1 flex gap-3"><span class="w-12 shrink-0 text-ink-3">联系人</span><span class="min-w-0 text-ink">{{ data.contact_name || '-' }}</span></div>
+      </section>
 
       <div class="mt-4 text-sm text-ink-2 whitespace-pre-wrap">{{ data.description || '-' }}</div>
 
@@ -49,8 +47,8 @@
         >投递</UiButton>
         <UiButton v-else-if="data.apply_state === 'applied'" disabled>你已投递过该职位</UiButton>
         <UiButton v-else-if="data.apply_state === 'not_hired'" disabled>企业标记为不合适，{{ data.cooldown_days }} 天后可再次投递</UiButton>
-        <UiButton variant="danger" plain :loading="reporting" @click="showReportDialog = true">举报</UiButton>
-        <p v-if="applyError" class="mt-2 text-xs text-red-500">{{ applyError }}</p>
+        <UiButton variant="text" :loading="reporting" @click="showReportDialog = true">举报</UiButton>
+        <p v-if="applyError" class="m-0 text-xs text-bad-strong">{{ applyError }}</p>
       </div>
     </div>
     </UiAsyncSection>
@@ -66,23 +64,26 @@
     <UiDialog v-model="showReportDialog" title="举报职位" width="440px" confirm-text="提交举报" :confirm-loading="reporting" @confirm="confirmReport">
       <UiInput v-model="reportReason" type="textarea" :rows="3" :maxlength="500" show-word-limit placeholder="请填写举报原因（如：交培训费包分配、冒用别家公司名义）" />
     </UiDialog>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { href } from '@/config/pages'
 import { jobApi, type JobPosting } from '@/api/job'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
 const route = useRoute()
+const router = useRouter()
 const data = ref<JobPosting | null>(null)
 const showApplyDialog = ref(false)
 const applying = ref(false)
@@ -92,7 +93,7 @@ const reporting = ref(false)
 const reportReason = ref('')
 
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   isEmpty,

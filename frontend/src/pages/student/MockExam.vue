@@ -1,30 +1,28 @@
 <template>
-  <div class="mx-auto max-w-[1200px]">
-    <div v-if="!inExam && !examFinished" class="exam-start">
-      <UiCard>
-        <h2>{{ paperMode ? `真题考试：${paperTitle}` : '模拟考试' }}</h2>
-        <el-form v-if="!paperMode" :model="examForm" label-width="100px">
+  <div class="w-full min-w-0">
+    <UiPageShell v-if="!inExam && !examFinished" :title="paperMode ? `真题考试：${paperTitle}` : '模拟考试'">
+      <div class="rounded-card border border-line bg-panel p-4 sm:p-5">
+        <el-form v-if="!paperMode" :model="examForm" label-width="100px" @submit.prevent>
           <el-form-item label="本次考试分类">
-            <UiSelect v-model="categoryId" placeholder="选择培训分类" :options="categories.map(category => ({ label: category.name, value: category.id }))" />
+            <UiSelect v-model="categoryId" placeholder="选择培训分类" aria-label="本次考试分类" :options="categories.map(category => ({ label: category.name, value: category.id }))" />
           </el-form-item>
           <el-form-item label="题目数量">
-            <UiSelect v-model="examForm.count" :options="[{ label: '20 题', value: 20 }, { label: '40 题（默认）', value: 40 }, { label: '60 题', value: 60 }]" />
+            <UiSelect v-model="examForm.count" aria-label="题目数量" :options="[{ label: '20 题', value: 20 }, { label: '40 题（默认）', value: 40 }, { label: '60 题', value: 60 }]" />
           </el-form-item>
           <el-form-item label="考试时长">
-            <UiSelect v-model="examForm.duration" :options="[{ label: '60分钟', value: 60 }, { label: '90分钟', value: 90 }, { label: '120分钟', value: 120 }]" />
+            <UiSelect v-model="examForm.duration" aria-label="考试时长" :options="[{ label: '60分钟', value: 60 }, { label: '90分钟', value: 90 }, { label: '120分钟', value: 120 }]" />
           </el-form-item>
           <el-form-item>
-            <UiButton variant="primary" size="large" @click="startExam()" :loading="loading" :disabled="!categoryId">开始考试</UiButton>
+            <UiButton variant="primary" @click="startExam()" :loading="loading" :disabled="!categoryId">开始考试</UiButton>
           </el-form-item>
         </el-form>
-        <div v-else class="text-center">
-          <p class="m-0 mb-4 text-sm text-ink-3">整卷限时作答，交卷后出成绩与逐题解析。</p>
-          <UiButton variant="primary" size="large" @click="startExam()" :loading="loading">开始考试</UiButton>
+        <div v-else class="flex justify-end">
+          <UiButton variant="primary" @click="startExam()" :loading="loading">开始考试</UiButton>
         </div>
-      </UiCard>
+      </div>
 
-      <UiCard v-if="ongoing.length > 0" class="mt-5">
-        <h3>在途考试</h3>
+      <section v-if="ongoing.length > 0" class="overflow-hidden rounded-card border border-line bg-panel">
+        <h2 class="m-0 border-b border-line px-4 py-3 font-heading text-base font-semibold text-ink">在途考试</h2>
         <el-table :data="ongoing" stripe>
           <el-table-column label="分类" min-width="100">
             <template #default="{ row }">{{ historyCategoryName(row.category_id) }}</template>
@@ -38,11 +36,13 @@
             </template>
           </el-table-column>
         </el-table>
-      </UiCard>
+      </section>
 
-      <UiCard class="mt-5">
-        <h3>历史记录</h3>
-        <UiSelect v-model="historyCategory" aria-label="历史记录分类" class="mb-3 w-[190px]" :options="historyOptions" />
+      <section class="overflow-hidden rounded-card border border-line bg-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <h2 class="m-0 font-heading text-base font-semibold text-ink">历史记录</h2>
+          <UiSelect v-model="historyCategory" aria-label="历史记录分类" class="w-[190px]" :options="historyOptions" />
+        </div>
         <el-table :data="history" stripe empty-text="暂无考试记录">
           <el-table-column prop="score" label="得分" width="80" />
           <el-table-column label="分类" min-width="100">
@@ -62,9 +62,11 @@
             </template>
           </el-table-column>
         </el-table>
-        <UiPagination v-if="historyTotal > HISTORY_PAGE_SIZE" v-model:current-page="historyPage" :total="historyTotal" :page-size="HISTORY_PAGE_SIZE" />
-      </UiCard>
-    </div>
+        <div v-if="historyTotal > HISTORY_PAGE_SIZE" class="border-t border-line p-3">
+          <UiPagination v-model:current-page="historyPage" :total="historyTotal" :page-size="HISTORY_PAGE_SIZE" />
+        </div>
+      </section>
+    </UiPageShell>
 
     <AnsweringSessionShell
       v-if="inExam && !examFinished"
@@ -78,39 +80,36 @@
       @submit="handleSubmit"
     />
 
-    <div v-if="examFinished" class="exam-result">
-      <UiCard>
-        <h2>考试结果</h2>
-        <div class="my-5 text-center">
-          <div class="score-circle mb-2.5 inline-flex size-[150px] flex-col items-center justify-center rounded-pill border-[6px] border-bad" :class="examResult.accuracy >= 60 ? 'border-ok' : ''">
-            <span class="text-4xl font-bold">{{ examResult.total_score }}</span>
+    <UiPageShell v-if="examFinished" title="考试结果">
+      <div class="rounded-card border border-line bg-panel p-4 sm:p-5">
+        <div class="my-2 text-center">
+          <div class="score-circle mb-3 inline-flex size-[132px] flex-col items-center justify-center rounded-pill border-[6px]" :class="examResult.accuracy >= 60 ? 'border-ok' : 'border-warn'">
+            <span class="font-heading text-3xl font-semibold tabular-nums text-ink">{{ examResult.total_score }}</span>
             <span class="text-sm text-ink-3">/{{ examResult.max_score }}</span>
           </div>
-          <p>正确率：{{ examResult.accuracy }}%</p>
-          <p>正确：{{ examResult.correct_count }}/{{ examResult.total_questions }}题</p>
+          <p class="m-0 text-sm text-ink">正确率：{{ examResult.accuracy }}%</p>
+          <p class="m-0 mt-1 text-sm text-ink-3">正确：{{ examResult.correct_count }}/{{ examResult.total_questions }} 题</p>
         </div>
-        <UiButton variant="primary" @click="resetExam">返回</UiButton>
-      </UiCard>
+        <div class="mt-4 flex justify-center">
+          <UiButton variant="primary" @click="resetExam">返回</UiButton>
+        </div>
+      </div>
 
-      <UiCard v-if="examResult.details" class="mt-[15px]">
-        <h3>答题详情</h3>
-        <!-- 判色三态（ADR-0068）：is_correct 为 null = 未判对错（简答），既不是对也不是错 —— 
-             它现在也拿得到得分，标红会变成「8/10 分却画成错题」。 -->
+      <section v-if="examResult.details" class="rounded-card border border-line bg-panel px-4">
+        <h2 class="m-0 border-b border-line py-3 font-heading text-base font-semibold text-ink">答题详情</h2>
         <div
           v-for="(d, idx) in examResult.details"
           :key="idx"
-          class="detail-item mb-2 rounded-ctl p-2.5"
-          :class="d.is_correct === true ? 'bg-ok-soft' : d.is_correct === false ? 'bg-bad-soft' : ''"
+          class="border-b border-line py-3 text-sm last:border-b-0"
         >
-          <p><strong>第{{ Number(idx) + 1 }}题：</strong>{{ d.content }}</p>
-          <p>你的答案：{{ d.user_answer || '未作答' }} | 正确答案：{{ d.correct_answer }}</p>
-          <!-- 本题得分与总分同源（ADR-0068 决策 3）：短答不再并排展示「0 分」与「AI 评分」两个数 -->
-          <p>本题得分：{{ d.score }} / {{ d.max_score }}</p>
-          <p v-if="d.ai_comment" class="text-sm text-ink-3">AI 评语：{{ d.ai_comment }}</p>
-          <p v-if="d.explanation" class="text-sm text-ink-3">解析：{{ d.explanation }}</p>
+          <p class="m-0"><strong>第{{ Number(idx) + 1 }}题：</strong>{{ d.content }}</p>
+          <p class="m-0 mt-1 text-ink-2">你的答案：{{ d.user_answer || '未作答' }} | 正确答案：{{ d.correct_answer }}</p>
+          <p class="m-0 mt-1 text-ink-2">本题得分：{{ d.score }} / {{ d.max_score }}</p>
+          <p v-if="d.ai_comment" class="m-0 mt-1 text-xs text-ink-3">AI 评语：{{ d.ai_comment }}</p>
+          <p v-if="d.explanation" class="m-0 mt-1 text-xs text-ink-3">解析：{{ d.explanation }}</p>
         </div>
-      </UiCard>
-    </div>
+      </section>
+    </UiPageShell>
   </div>
 </template>
 
@@ -126,7 +125,7 @@ import { useAsyncPage } from '@/composables/useAsyncPage'
 import AnsweringSessionShell from '@/components/student/AnsweringSessionShell.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiTag from '@/components/ui/UiTag.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 

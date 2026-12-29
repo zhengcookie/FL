@@ -1,14 +1,11 @@
 <template>
-  <div class="flex flex-col gap-4">
-    <h1 class="text-xl font-bold text-ink">我的投递</h1>
-
+  <UiPageShell title="我的投递">
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="投递记录加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="handleRetry"
     >
       <template #skeleton>
@@ -62,7 +59,7 @@
       <div class="text-sm text-ink">确定撤回这条投递吗？撤回后可以重新投递同一职位。</div>
       <UiCheckbox v-model="revokeContact" class="mt-3">一并撤回对该企业的联系方式授权</UiCheckbox>
     </UiDialog>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -76,6 +73,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import CompanyContactInfo from '@/components/recruit/CompanyContactInfo.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -91,7 +89,7 @@ const revokeContact = ref(false) // 默认不勾选（决定 10）
 const current = ref<JobApplication | null>(null)
 
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   isEmpty,

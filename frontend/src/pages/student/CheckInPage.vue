@@ -1,107 +1,90 @@
 <template>
-  <div class="mx-auto max-w-[960px] px-4 pb-10">
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h1 class="m-0 text-2xl font-semibold text-ink">每日打卡</h1>
-      <RouterLink
-        :to="href('PointsLedger')"
-        class="inline-flex items-center gap-1 rounded-pill border border-line-strong bg-panel px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors duration-150 hover:border-ui-300 hover:underline"
-      >
-        积分明细
-        <UiIcon name="arrow-right" />
+  <UiPageShell title="每日打卡">
+    <template #actions>
+      <RouterLink :to="href('PointsLedger')" custom v-slot="{ navigate }">
+        <UiButton variant="secondary" size="small" @click="navigate">积分明细</UiButton>
       </RouterLink>
-    </div>
-
-    <!-- 概览：同一表面内用竖线分组，主指标（连续）字号更大 -->
-    <div class="mb-4 grid grid-cols-3 rounded-card border border-line bg-panel px-2 py-3 text-center sm:px-4">
-      <div class="px-2">
-        <div class="text-xs text-ink-3">连续打卡</div>
-        <div class="font-heading text-3xl font-extrabold text-ui-soft-ink">{{ calendar.streak }}<span class="ml-1 text-xs font-semibold text-ink-3">天</span></div>
-      </div>
-      <div class="border-l border-line px-2">
-        <div class="text-xs text-ink-3">累计打卡</div>
-        <div class="font-heading text-2xl font-extrabold text-ink">{{ calendar.total }}<span class="ml-1 text-xs font-semibold text-ink-3">天</span></div>
-      </div>
-      <div class="border-l border-line px-2">
-        <div class="text-xs text-ink-3">今日得分</div>
-        <div class="font-heading text-2xl font-extrabold text-warn-strong">{{ todayPointsText }}</div>
-      </div>
-    </div>
+    </template>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :retrying="retrying"
       error-title="打卡数据加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="3"  />
+        <UiSkeleton variant="card" :count="2" />
       </template>
 
-      <div class="rounded-card border border-line bg-panel p-4 ">
-        <!-- 月份切换 + 打卡按钮 -->
-        <div class="mb-3 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-1">
-            <UiButton variant="text" size="small" aria-label="上个月" @click="prevMonth">‹</UiButton>
-            <span class="min-w-24 text-center text-sm font-semibold text-ink-2">{{ viewYear }}年{{ viewMonth }}月</span>
-            <UiButton variant="text" size="small" aria-label="下个月" @click="nextMonth">›</UiButton>
-          </div>
-          <div class="flex items-center gap-2">
-            <!-- 连续段图例：主色实心=当前连续；浅底=已断开的打卡；灰底=未打卡 -->
-            <span class="hidden items-center gap-1 text-xs text-ink-3 sm:flex">
-              <i class="inline-block size-2.5 rounded-pill bg-ui-600"></i>连续中
-              <i class="ml-2 inline-block size-2.5 rounded-pill bg-ui-100"></i>已断开
-              <i class="ml-2 inline-block size-2.5 rounded-pill bg-canvas border border-line"></i>未打卡
-            </span>
+      <div class="flex flex-col gap-4">
+        <div class="rounded-card border border-line bg-panel p-4 sm:p-5">
+          <UiStatStrip
+            :columns="3"
+            aria-label="打卡概览"
+            :items="[
+              { key: 'streak', label: '连续打卡', value: calendar.streak, suffix: '天', tone: 'primary' },
+              { key: 'total', label: '累计打卡', value: calendar.total, suffix: '天' },
+              { key: 'today', label: '今日得分', value: todayPointsText }
+            ]"
+          />
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <div class="flex items-center gap-1">
+              <UiIconButton icon="arrow-left" label="上个月" size="sm" variant="text" @click="prevMonth" />
+              <span class="min-w-24 text-center text-sm font-medium text-ink">{{ viewYear }}年{{ viewMonth }}月</span>
+              <UiIconButton icon="arrow-right" label="下个月" size="sm" variant="text" @click="nextMonth" />
+            </div>
             <UiButton variant="primary" size="small" :loading="checking" :disabled="calendar.today_checked" @click="doCheckIn">
               {{ calendar.today_checked ? '今日已打卡' : '立即打卡' }}
             </UiButton>
           </div>
-        </div>
 
-        <div class="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-ink">
-          <span>每日 <span class="font-semibold text-ui-soft-ink">+5</span></span>
-          <span>连续 3 天 <span class="font-semibold">+5</span></span>
-          <span>7 天 <span class="font-semibold">+10</span></span>
-          <span>30 天 <span class="font-semibold">+50</span></span>
-        </div>
-
-        <div class="overflow-hidden rounded-ctl border border-line">
-          <div class="grid grid-cols-7 bg-canvas">
-            <span v-for="w in weekdays" :key="w" class="py-1.5 text-center text-xs text-ink-3">{{ w }}</span>
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
+            <span>每日 <span class="font-medium text-ink">+5</span></span>
+            <span>连续 3 天 <span class="font-medium text-ink">+5</span></span>
+            <span>7 天 <span class="font-medium text-ink">+10</span></span>
+            <span>30 天 <span class="font-medium text-ink">+50</span></span>
+            <span class="hidden items-center gap-1 sm:inline-flex">
+              <i class="inline-block size-2 rounded-pill bg-ui-600"></i>连续中
+              <i class="ml-2 inline-block size-2 rounded-pill bg-ui-100"></i>已断开
+              <i class="ml-2 inline-block size-2 rounded-pill border border-line bg-canvas"></i>未打卡
+            </span>
           </div>
-          <div class="grid grid-cols-7">
-            <div
-              v-for="cell in calendarCells"
-              :key="cell.key"
-              class="relative border-b border-r border-canvas py-2.5 text-center text-sm text-ink [&:nth-child(7n)]:border-r-0"
-              :class="cellClass(cell)"
-            >
-              <span class="font-medium">{{ cell.day }}</span>
-              <span v-if="cell.checked && cell.points > 0" class="absolute right-0.5 top-0.5 text-xs leading-none text-ink-3">
-                +{{ cell.points }}
-              </span>
+
+          <div class="mt-3 border-t border-line pt-2">
+            <div class="grid grid-cols-7">
+              <span v-for="w in weekdays" :key="w" class="py-1.5 text-center text-xs text-ink-3">{{ w }}</span>
+            </div>
+            <div class="grid grid-cols-7">
+              <div
+                v-for="cell in calendarCells"
+                :key="cell.key"
+                class="relative border-b border-line py-2.5 text-center text-sm text-ink"
+                :class="cellClass(cell)"
+              >
+                <span class="font-medium">{{ cell.day }}</span>
+                <span v-if="cell.checked && cell.points > 0" class="absolute right-0.5 top-0.5 text-xs leading-none text-ink-3">
+                  +{{ cell.points }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- 排行榜 -->
-      <div class="mt-5">
-        <div class="mb-2.5 flex items-center gap-2">
-          <span class="text-base font-bold text-ink">打卡排行</span>
-        </div>
-        <div v-if="rankMe" class="mb-3 rounded-ctl border border-ui-100 bg-[color-mix(in_srgb,var(--color-ui-500)_12%,var(--color-panel))] px-3 py-2.5 text-center text-sm text-ink">
-          我的排名：<span class="font-bold text-ui-soft-ink">NO.{{ rankMe.rank }}</span>
-          <span class="mx-1.5 text-line-strong">|</span>
-          累计 <span class="font-semibold">{{ rankMe.total }}</span> 天
-          <span class="mx-1.5 text-line-strong">|</span>
-          连续 <span class="font-semibold">{{ rankMe.streak }}</span> 天
-        </div>
-        <div class="overflow-hidden rounded-card border border-line bg-panel ">
+        <div class="overflow-hidden rounded-card border border-line bg-panel">
+          <div class="flex items-center justify-between border-b border-line px-4 py-3">
+            <h2 class="m-0 font-heading text-base font-semibold text-ink">打卡排行</h2>
+          </div>
+          <div v-if="rankMe" class="border-b border-line px-4 py-2.5 text-sm text-ink-2">
+            我的排名：<span class="font-semibold text-ui-soft-ink">NO.{{ rankMe.rank }}</span>
+            <span class="mx-1.5 text-line-strong">|</span>
+            累计 <span class="font-medium text-ink">{{ rankMe.total }}</span> 天
+            <span class="mx-1.5 text-line-strong">|</span>
+            连续 <span class="font-medium text-ink">{{ rankMe.streak }}</span> 天
+          </div>
           <div v-if="rankLoading" class="p-6 text-center text-sm text-ink-3">加载中…</div>
-          <el-table v-else :data="rankItems" stripe size="small" max-height="360">
+          <el-table v-else :data="rankItems" size="small" max-height="360">
             <el-table-column label="排名" width="80">
               <template #default="{ row }"> {{ row.rank }} </template>
             </el-table-column>
@@ -117,25 +100,23 @@
             <el-table-column label="累计" width="90" prop="total" />
             <el-table-column label="连续" width="90" prop="streak" />
           </el-table>
-          <div v-if="rankTotal > rankPageSize" class="flex justify-center py-3">
+          <div v-if="rankTotal > rankPageSize" class="flex justify-center border-t border-line py-3">
             <UiPagination
-      v-model:current-page="rankPage"
-      :page-size="rankPageSize"
-      :total="rankTotal"
-      :show-total="false"
-      small
-      @current-change="loadRank"
-    />
+              v-model:current-page="rankPage"
+              :page-size="rankPageSize"
+              :total="rankTotal"
+              :show-total="false"
+              small
+              @current-change="loadRank"
+            />
           </div>
         </div>
       </div>
-   >
     </UiAsyncSection>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { href } from '@/config/pages'
@@ -143,6 +124,9 @@ import { checkInApi, type CheckInDay, type CheckInRankItem } from '@/api/checkin
 import { shanghaiDateStr } from '@/utils/format'
 import { computeDayStates, type CheckInDayState } from '@/utils/checkinCalendar'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
+import UiStatStrip from '@/components/ui/UiStatStrip.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -183,7 +167,7 @@ const rankPageSize = ref(20)
 const rankLoading = ref(false)
 
 // 打卡不按当前证件分区（checkin 服务无 credential 口径），不随切换重装（#604 opt-out）
-const { loading, loadError, retrying, retry: retryLoad, run: refresh } = useAsyncPage(
+const { firstLoading, loadError, retrying, retry: retryLoad, run: refresh } = useAsyncPage(
   async () => {
     return await checkInApi.getCalendar({ year: viewYear.value, month: viewMonth.value })
   },

@@ -1,73 +1,49 @@
 <template>
-  <div class="mx-auto max-w-[560px] p-4">
-    <div class="flex flex-col gap-3">
-      <div class="overflow-hidden rounded-card border border-line bg-panel">
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openAvatar">
-          <span class="text-sm text-ink">修改头像</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <el-avatar :size="32" :src="avatarUrl || undefined" class="shrink-0 bg-ui-600 text-white">{{ letter }}</el-avatar>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openNickname">
-          <span class="text-sm text-ink">修改昵称</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <span class="max-w-[180px] truncate">{{ userInfo.username || '未设置' }}</span>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openCompany">
-          <span class="text-sm text-ink">单位</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <span class="max-w-[180px] truncate">{{ userInfo.company || '未填写' }}</span>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openAccount">
-          <span class="text-sm text-ink">我的帐号</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <span class="max-w-[180px] truncate">{{ userInfo.account || '未生成' }}</span>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openPassword">
-          <span class="text-sm text-ink">修改密码</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3"><UiIcon name="arrow-right" class="text-sm text-ink-3" /></span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openPhone">
-          <span class="text-sm text-ink">更换手机号</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <span class="max-w-[180px] truncate">{{ maskedPhone }}</span>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openEmail">
-          <span class="text-sm text-ink">更换邮箱</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <span class="max-w-[180px] truncate">{{ userInfo.email || '未绑定' }}</span>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-        <div class="flex cursor-pointer items-center justify-between border-b border-line px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas last:border-b-0" @click="openResume">
-          <span class="text-sm text-ink">我的简历</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3">
-            <span class="max-w-[180px] truncate">{{ resumeVisibilityText }}</span>
-            <UiIcon name="arrow-right" class="text-sm text-ink-3" />
-          </span>
-        </div>
-      </div>
+  <UiPageShell title="个人资料">
+    <UiList aria-label="账号设置">
+      <UiListRow title="修改头像" clickable @click="openAvatar">
+        <template #trailing>
+          <el-avatar :size="32" :src="avatarUrl || undefined" class="shrink-0 bg-ui-600 text-white">{{ letter }}</el-avatar>
+        </template>
+      </UiListRow>
+      <UiListRow title="修改昵称" clickable @click="openNickname">
+        <template #trailing>
+          <span class="max-w-[180px] truncate text-sm text-ink-3">{{ userInfo.username || '未设置' }}</span>
+        </template>
+      </UiListRow>
+      <UiListRow title="单位" clickable @click="openCompany">
+        <template #trailing>
+          <span class="max-w-[180px] truncate text-sm text-ink-3">{{ userInfo.company || '未填写' }}</span>
+        </template>
+      </UiListRow>
+      <UiListRow title="我的帐号" clickable @click="openAccount">
+        <template #trailing>
+          <span class="max-w-[180px] truncate text-sm text-ink-3">{{ userInfo.account || '未生成' }}</span>
+        </template>
+      </UiListRow>
+      <UiListRow title="修改密码" clickable @click="openPassword" />
+      <UiListRow title="更换手机号" clickable @click="openPhone">
+        <template #trailing>
+          <span class="max-w-[180px] truncate text-sm text-ink-3">{{ maskedPhone }}</span>
+        </template>
+      </UiListRow>
+      <UiListRow title="更换邮箱" clickable @click="openEmail">
+        <template #trailing>
+          <span class="max-w-[180px] truncate text-sm text-ink-3">{{ userInfo.email || '未绑定' }}</span>
+        </template>
+      </UiListRow>
+      <UiListRow title="我的简历" clickable @click="openResume">
+        <template #trailing>
+          <span class="max-w-[180px] truncate text-sm text-ink-3">{{ resumeVisibilityText }}</span>
+        </template>
+      </UiListRow>
+    </UiList>
 
-      <div class="overflow-hidden rounded-card border border-line bg-panel ">
-        <div class="flex cursor-pointer items-center justify-between px-4 py-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas active:bg-canvas" @click="openDelete">
-          <span class="text-sm text-danger">注销帐号</span>
-          <span class="flex items-center gap-2 text-sm text-ink-3"><UiIcon name="arrow-right" class="text-sm text-ink-3" /></span>
-        </div>
-      </div>
+    <UiList aria-label="账号安全">
+      <UiListRow title="注销帐号" clickable @click="openDelete" />
+    </UiList>
 
-      <div class="logout-row flex justify-center">
-        <UiButton variant="primary" class="w-full p-3.5 text-base" @click="handleLogout">退出当前账号</UiButton>
-      </div>
-    </div>
+    <UiButton variant="secondary" block @click="handleLogout">退出当前账号</UiButton>
 
     <AvatarEditDialog ref="avatarRef" />
     <NicknameEditDialog ref="nicknameRef" />
@@ -77,11 +53,10 @@
     <PasswordEditDialog ref="passwordRef" />
     <AccountEditDialog ref="accountRef" />
     <DeleteAccountDialog ref="deleteRef" />
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { href } from '@/config/pages'
@@ -96,6 +71,9 @@ import PasswordEditDialog from '@/components/profile/PasswordEditDialog.vue'
 import AccountEditDialog from '@/components/profile/AccountEditDialog.vue'
 import DeleteAccountDialog from '@/components/profile/DeleteAccountDialog.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiListRow from '@/components/ui/UiListRow.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import { useConfirm } from '@/composables/useConfirm'
 
 const authStore = useAuthStore()

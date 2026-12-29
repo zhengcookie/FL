@@ -3,18 +3,17 @@
        而不是「跟着内容一起上浮、下面留一大块空白」。撑满靠 `flex-1`（SidebarLayout 的
        .main-content 是 flex 列，页面根是它的 flex 项），不靠百分比高度 —— 后者要算
        「100vh 减顶栏减页脚」，是外壳知识的第二份拷贝。 -->
-  <div class="mx-auto flex max-w-[900px] flex-1 flex-col px-4">
+  <div class="mx-auto flex w-full max-w-[900px] flex-1 flex-col">
     <div class="back-bar mb-3">
       <UiButton variant="text" :icon="'arrow-left'" @click="goBack">返回列表</UiButton>
     </div>
 
     <UiAsyncSection
       :error="loadError"
-      :loading="loading"
+      :loading="firstLoading"
       :empty="isEmpty"
       :retrying="retrying"
       error-title="帖子加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="retryLoad"
     >
       <template #skeleton>
@@ -123,12 +122,11 @@
           <!-- 行内回复（2026-10-28）：点某条回复的「回复」键就在**这条下方**展开输入框，
                再点一次收回。原来只有页面底部那一个大回复框 —— 长帖要答某一条就得先滚到底。
                两个输入框是同**一个组件**的两档（`inline`），提交口径与字数/图片上限同源。 -->
-          <template v-for="(reply, i) in replies" :key="reply.id">
+          <template v-for="reply in replies" :key="reply.id">
             <ForumReplyCard
               :id="`reply-${reply.id}`"
-              class="stagger-in border-b border-line last:border-b-0"
-              :style="staggerStyle(i)"
-              :reply="reply"
+              class=" border-b border-line last:border-b-0"
+                :reply="reply"
               :topic-author-id="topic.author.user_id"
               :is-own="isOwnReply(reply)"
               :can-accept="canAcceptReply(reply)"
@@ -224,7 +222,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { useForumSort } from '@/composables/useForumSort'
 import { useLike } from '@/composables/useLike'
-import { useStagger } from '@/composables/useStagger'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -244,7 +241,6 @@ const authStore = useAuthStore()
 
 const submitting = ref(false)
 
-const staggerStyle = useStagger()
 const topic = ref<ForumTopicItem | null>(null)
 const replies = ref<ForumReplyItem[]>([])
 const replyContent = ref('')
@@ -277,7 +273,7 @@ const REPLY_BATCH = 20
 // 与 QuestionDetail 的 #1101 形态同源（复用 utils/listState 的 isEmptyList + ApiErrorKind）。
 // 论坛不受证件过滤，不随切换重装（#604 opt-out）
 const {
-  loading,
+  firstLoading,
   loadError,
   loadErrorKind,
   retrying,

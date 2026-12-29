@@ -1,21 +1,17 @@
 <template>
-  <div class="mx-auto max-w-[960px] px-4 pb-10">
-    <div class="forum-header mb-4 flex items-start justify-between gap-4 max-md:flex-col">
-      <h1 class="m-0 mb-1.5 text-2xl font-semibold text-ink">学员论坛</h1>
-      <UiButton variant="primary" v-if="mainTab === 'question'" size="large" :icon="'square-pen'" @click="goAsk">
+  <UiPageShell title="学员论坛">
+    <template #actions>
+      <UiButton variant="primary" v-if="mainTab === 'question'" size="small" :icon="'square-pen'" @click="goAsk">
         我要提问
       </UiButton>
       <!-- 经验 Tab 是只读策展流（ADR-0040）：学员不能自称考经，故不提供发布入口；
            发布者只能在讨论/提问之间选，想被认定经验要先发成讨论帖再由管理端认定。 -->
-      <UiButton v-else-if="mainTab !== 'experience'" variant="primary" size="large" :icon="'square-pen'" @click="openCreateDialog">
+      <UiButton v-else-if="mainTab !== 'experience'" variant="primary" size="small" :icon="'square-pen'" @click="openCreateDialog">
         发布新帖
       </UiButton>
-    </div>
+    </template>
 
-    <!-- 每日打卡入口（ADR-0028）：独立页入口保留为一行链接，不占一张卡片 -->
-    <router-link :to="{ name: 'CheckIn' }" class="mb-3 inline-flex items-center gap-1.5 text-sm text-ui-soft-ink hover:underline">
-      <UiIcon name="calendar" />每日打卡
-    </router-link>
+    <UiButton variant="text" size="small" icon="calendar" class="self-start" @click="router.push({ name: 'CheckIn' })">每日打卡</UiButton>
 
     <!-- 一级 Tab（解耦后的版本）：
          讨论 / 问答 看的是"内容类别"（含排序/求助筛选），点击我的帖子/我的回复/浏览记录只是
@@ -29,11 +25,10 @@
         { label: '备考经验', value: 'experience' },
         { label: '我的', value: 'mine' }
       ]"
-      class="mb-3"
     />
 
     <!-- 排序 / 求助筛选（讨论、问答、经验）：精选筛选三 Tab 通用（#742），问答额外叠求助/已解决 -->
-    <div v-if="mainTab !== 'mine'" class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <div v-if="mainTab !== 'mine'" class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <div v-if="mainTab === 'question'" class="solved-filter">
           <UiSegmentTabs
@@ -90,21 +85,20 @@
     <div v-if="showReplies" class="min-h-[300px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
-        :loading="loading"
+        :loading="firstLoading"
         :empty="isEmpty"
         :retrying="retrying"
         error-title="回复加载失败"
-        error-description="网络或服务端异常，可重试"
         @retry="retryLoad"
       >
         <template #skeleton>
           <UiSkeleton variant="list" :count="5" />
         </template>
-        <div
-          v-for="(reply, i) in myReplies"
+        <button
+          v-for="reply in myReplies"
           :key="reply.id"
-          class="stagger-in flex cursor-pointer gap-3.5 border-b border-line px-5 py-[18px] transition-[background,transform] duration-[var(--duration-tap)] ease-[var(--ease-default)] hover:bg-canvas active:scale-[0.995] active:bg-line last:border-b-0 max-md:px-3.5 max-md:py-3.5"
-          :style="staggerStyle(i)"
+          type="button"
+          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-4 py-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
           @click="goDetail(reply.topic_id)"
         >
           <div class="min-w-0 flex-1">
@@ -117,7 +111,7 @@
               <span>{{ formatRelativeTime(reply.created_at) }}</span>
             </div>
           </div>
-        </div>
+        </button>
         <template #empty>
           <UiEmptyState description="暂无回复" />
         </template>
@@ -127,21 +121,20 @@
     <div v-else class="min-h-[300px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
-        :loading="loading"
+        :loading="firstLoading"
         :empty="isEmpty"
         :retrying="retrying"
         error-title="帖子加载失败"
-        error-description="网络或服务端异常，可重试"
         @retry="retryLoad"
       >
         <template #skeleton>
           <UiSkeleton variant="list" :count="5" />
         </template>
-        <div
-          v-for="(topic, i) in topics"
+        <button
+          v-for="topic in topics"
           :key="topic.id"
-          class="stagger-in flex cursor-pointer gap-3.5 border-b border-line px-5 py-[18px] transition-[background,transform] duration-[var(--duration-tap)] ease-[var(--ease-default)] hover:bg-canvas active:scale-[0.995] active:bg-line last:border-b-0 max-md:px-3.5 max-md:py-3.5"
-          :style="staggerStyle(i)"
+          type="button"
+          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-4 py-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
           @click="goDetail(topic.id)"
         >
           <div>
@@ -176,7 +169,7 @@
                 </span>
                 <UiIcon name="eye" />
                 {{ topic.view_count }}
-                <span class="ml-2.5 inline-flex items-center gap-0.5 text-bad">
+                <span class="ml-2.5 inline-flex items-center gap-0.5 text-ink-3">
                   <UiIcon :name="topic.liked_by_me ? 'chip-like-filled' : 'chip-like'" :size="14" aria-hidden="true" />
                   {{ topic.likes_count || 0 }}
                 </span>
@@ -185,7 +178,7 @@
               </span>
             </div>
           </div>
-        </div>
+        </button>
         <template #empty>
           <UiEmptyState :description="emptyDescription" :action-text="mainTab === 'question' ? '我要提问' : undefined" @action="goAsk" />
         </template>
@@ -219,7 +212,7 @@
         @success="onTopicCreated"
       />
     </UiDialog>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -234,8 +227,8 @@ import ForumPostForm from '@/components/student/ForumPostForm.vue'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { isEmptyList } from '@/utils/listState'
 import { useForumSort } from '@/composables/useForumSort'
-import { useStagger } from '@/composables/useStagger'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -247,7 +240,6 @@ import UiTag from '@/components/ui/UiTag.vue'
 const router = useRouter()
 const route = useRoute()
 
-const staggerStyle = useStagger()
 const topics = ref<ForumTopicItem[]>([])
 const myReplies = ref<MyReplyItem[]>([])
 
@@ -358,6 +350,7 @@ const postForm = ref<InstanceType<typeof ForumPostForm> | null>(null)
 // 三态 + 分页收编（#388）：页码由按一级 Tab 分片的 currentPage（可写 computed）持有，经 pageRef 注入
 const {
   loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,
@@ -445,6 +438,10 @@ async function loadTopicsOnce(): Promise<TopicsLoadResult> {
   }
 }
 
+function goDetail(id: number) {
+  router.push({ name: 'ForumDetail', params: { topicId: String(id) } })
+}
+
 function openCreateDialog() {
   postForm.value?.reset()
   createDialogVisible.value = true
@@ -477,9 +474,6 @@ function summaryOfReply(reply: MyReplyItem) {
   return reply.content_format === 'markdown' ? markdownToPlainText(reply.content) : reply.content
 }
 
-function goDetail(id: number) {
-  router.push({ name: 'ForumDetail', params: { topicId: String(id) } })
-}
 
 function goAsk() {
   router.push({ name: 'ForumAsk' })

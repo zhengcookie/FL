@@ -7,10 +7,10 @@ defineProps<{
 </script>
 
 <template>
-  <div class="mb-4 flex items-end justify-between gap-3">
+  <div class="mb-3 flex items-end justify-between gap-3">
     <div class="min-w-0">
-      <h2 class="font-heading text-lg font-semibold text-ink">{{ title }}</h2>
-      <p v-if="subtitle" class="mt-0.5 text-sm text-ink-3">{{ subtitle }}</p>
+      <h2 class="font-heading text-base font-semibold text-ink">{{ title }}</h2>
+      <p v-if="subtitle" class="mt-0.5 text-xs text-ink-3">{{ subtitle }}</p>
     </div>
 
     <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2">

@@ -104,7 +104,7 @@ async function mountExpanded(replies: ForumReplyItem[], topicOver: Record<string
   })
   await flushPromises()
   // 展开第一个帖子（列表项是可点击容器）
-  await wrapper.findAll('.cursor-pointer')[0].trigger('click')
+  await wrapper.findAll('button[aria-expanded]')[0].trigger('click')
   await flushPromises()
   await new Promise((r) => setTimeout(r, 0))
   await flushPromises()
@@ -150,7 +150,7 @@ describe('章节讨论正文按声明格式渲染（#878 / ADR-0044）', () => {
       }
     });
     await flushPromises();
-    await wrapper.findAll('.cursor-pointer')[0].trigger('click')
+    await wrapper.findAll('button[aria-expanded]')[0].trigger('click')
     await flushPromises();
     await new Promise((r) => setTimeout(r, 0));
     await flushPromises();
@@ -253,7 +253,7 @@ describe('章节讨论回复区对齐（#858）', () => {
       }
     })
     await flushPromises()
-    await wrapper.findAll('.cursor-pointer')[0].trigger('click')
+    await wrapper.findAll('button[aria-expanded]')[0].trigger('click')
     await flushPromises()
     await new Promise((r) => setTimeout(r, 0))
     await flushPromises()
@@ -331,8 +331,8 @@ describe('章节讨论：加载更多在飞时切帖（票 10 批次代数）', 
     })
     await flushPromises()
 
-    // 帖头才是可点的那一行（展开后回复卡也带 .cursor-pointer，故按 h4 认帖头）
-    const topicHeaders = () => wrapper.findAll('.cursor-pointer').filter(el => el.find('h4').exists())
+    // 帖头才是可点的那一行（展开后回复卡也带 button[aria-expanded]，故按 h4 认帖头）
+    const topicHeaders = () => wrapper.findAll('button[aria-expanded]').filter(el => el.find('h4').exists())
     expect(topicHeaders()).toHaveLength(2)
 
     // 展开甲帖 → 点「加载更多」（第 2 批起飞后挂住）：甲帖的信封是 total 150

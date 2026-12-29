@@ -36,12 +36,13 @@
       <main class="main-content" :class="{ 'content-narrow': props.contentWidth === 'narrow' }">
         <!-- 内层 router-view + transition：
              App.vue 已用 matched[0]?.path 做 key 锁住外层布局不重挂，
-             这里用 fullPath 做 key 让同布局下的子页面也能走 180ms 淡入淡出。
+             这里未缓存页用 path 做 key：同页翻页/筛选只改 query 时复用组件实例，
+             只做 120ms opacity 进入过渡，避免整页重新挂载与首屏闪烁。
 
              keep-alive（#1620）：**只缓存 include 名单里的组件**（名单来自描述符的
              keepAlive: true，当前只有管理端）。名单为空时 keep-alive 等价于直通 ——
              学员/讲师/招聘三端因此保持「一切换即销毁」的既有语义（考试页那类带副作用的状态
-             不会被缓存）。缓存页的 key 取**路由名**而不是 fullPath：同一页的不同查询参数
+             不会被缓存）。缓存页的 key 取**路由名**，未缓存页取 **path**（不含 query）：同一页的不同查询参数
              （翻页、筛选）不该各缓存一份实例。
 
              **刻意不用 mode="out-in"（#1631）**：out-in 的放行条件是「离场动画完成」的回调
@@ -108,12 +109,13 @@ const props = withDefaults(
 const route = useRoute()
 
 /**
- * 缓存页的 key 取路由名（同名页共用一份缓存实例），未缓存页仍用 fullPath
- * （保持 180ms 淡入淡出对同页不同参数的既有行为）。
+ * 缓存页的 key 取路由名（同名页共用一份缓存实例）；
+ * 未缓存页取 path（不含 query），同页翻页/筛选不重挂，后续刷新由页面保留旧内容。
  */
-function routeKey(r: { name?: unknown; fullPath: string }): string {
+function routeKey(r: { name?: unknown; fullPath: string; path?: string }): string {
   const name = typeof r.name === 'string' ? r.name : ''
-  return name && props.keepAliveNames.includes(name) ? name : r.fullPath
+  if (name && props.keepAliveNames.includes(name)) return name
+  return r.path ?? r.fullPath
 }
 
 // 折叠状态持久化：同步读取初始值，避免组件重新挂载时 false→true 跳变引发拉伸动画
@@ -217,14 +219,11 @@ watch(() => route.path, () => {
    没有可播的动画；留一条 180ms 的 leave 规则反而会让旧页面与新页面在文档流里并存若干帧
    （内容列高度抖一下）。display:none 让旧页立刻让位，新页的淡入照旧。 */
 .inner-fade-enter-active {
-  transition:
-    opacity 180ms var(--ease-default),
-    transform 180ms var(--ease-default);
+  transition: opacity 120ms var(--ease-default);
 }
 
 .inner-fade-enter-from {
   opacity: 0;
-  transform: translateY(6px);
 }
 
 .inner-fade-leave-active {

@@ -1,15 +1,25 @@
 <template>
-  <section class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6">
-    <h1 class="m-0 text-2xl font-semibold text-ink">课程中心</h1>
-    <section v-if="personal?.courses.length || recent" class="flex flex-col gap-4" aria-label="个人学习">
-      <h2 class="m-0 text-lg font-semibold text-ink">我的课程</h2>
+  <UiPageShell title="课程中心">
+    <template #toolbar>
+      <div class="flex w-full flex-col gap-3">
+        <UiSearchField v-model="keyword" aria-label="搜索课程" placeholder="搜索课程" @submit="search" @clear="search('')" />
+        <div class="flex flex-wrap items-center gap-2">
+          <UiSegmentTabs :model-value="filter ?? 'all'" :options="filterOptions" @update:model-value="selectFilter" />
+          <UiSelect class="w-full sm:ml-auto sm:w-60" aria-label="课程分类" :model-value="categoryId ?? 0"
+            :options="categoryOptions" @update:model-value="selectCategory" />
+        </div>
+      </div>
+    </template>
+
+    <section v-if="personal?.courses.length || recent" class="flex flex-col gap-3" aria-label="个人学习">
+      <h2 class="m-0 font-heading text-base font-semibold text-ink">我的课程</h2>
       <div class="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <RouterLink v-if="recent" :to="detail(recent.course_id, true)" @click.capture="remember"
-          class="flex min-h-52 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-3.5 text-ink no-underline hover:border-ui-accent-500">
-          <span class="font-semibold text-ui-accent-600">继续学习</span>
-          <strong class="m-0 line-clamp-2 break-all text-base font-semibold" :title="recent.course_name">{{ recent.course_name }}</strong>
-          <span class="mt-auto truncate text-sm text-ink-2">{{ recent.last_chapter_title }}</span>
-          <div class="flex items-center gap-2 text-sm text-ink-2">
+          class="flex min-h-40 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-line-strong">
+          <span class="text-xs font-medium text-ui-soft-ink">继续学习</span>
+          <strong class="m-0 line-clamp-2 break-all text-sm font-semibold" :title="recent.course_name">{{ recent.course_name }}</strong>
+          <span class="mt-auto truncate text-xs text-ink-2">{{ recent.last_chapter_title }}</span>
+          <div class="flex items-center gap-2 text-xs text-ink-2">
             <div class="h-1.5 flex-1 overflow-hidden rounded-ctl bg-canvas">
               <div class="h-full rounded-ctl bg-ui-accent-600" :style="{ width: recent.progress + '%' }" />
             </div>
@@ -17,46 +27,43 @@
           </div>
         </RouterLink>
         <RouterLink v-for="item in otherCourses" :key="item.course_id" :to="detail(item.course_id, true)" @click.capture="remember"
-          class="flex min-h-52 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-3.5 text-ink no-underline hover:border-ui-accent-500">
-          <UiIcon name="book-open" :size="32" class="my-4 text-ui-accent-600" />
-          <strong class="m-0 line-clamp-2 break-all text-base font-semibold" :title="item.course_name">{{ item.course_name }}</strong>
-          <span class="mt-auto text-sm text-ink-2">已学 {{ item.completed_chapters }} / {{ item.total_chapters }} 章</span>
+          class="flex min-h-40 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-line-strong">
+          <UiIcon name="book-open" :size="24" class="my-2 text-ui-soft-ink" />
+          <strong class="m-0 line-clamp-2 break-all text-sm font-semibold" :title="item.course_name">{{ item.course_name }}</strong>
+          <span class="mt-auto text-xs text-ink-2">已学 {{ item.completed_chapters }} / {{ item.total_chapters }} 章</span>
         </RouterLink>
       </div>
     </section>
     <section v-else-if="picks.length" class="grid gap-4 sm:grid-cols-2" aria-label="课程推荐">
       <div v-for="group in picks" :key="group.title" class="rounded-card border border-line bg-panel p-4">
-        <h2 class="mb-2 mt-0 text-lg font-semibold text-ink">{{ group.title }}</h2>
+        <h2 class="m-0 mb-2 font-heading text-sm font-semibold text-ink">{{ group.title }}</h2>
         <RouterLink v-for="item in group.items" :key="item.course_id" :to="detail(item.course_id)" @click.capture="remember"
-          class="flex items-center gap-3 py-2 text-ink no-underline hover:underline">
+          class="flex items-center gap-3 py-2 text-sm text-ink-2 no-underline hover:text-ink">
           <span class="truncate">{{ item.name }}</span>
         </RouterLink>
       </div>
     </section>
-    <UiSearchField v-model="keyword" aria-label="搜索课程" placeholder="搜索课程" @submit="search" @clear="search('')" />
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <UiSegmentTabs :model-value="filter ?? 'all'" :options="filterOptions" @update:model-value="selectFilter" />
-      <UiSelect class="w-full sm:w-60" aria-label="课程分类" :model-value="categoryId ?? 0"
-        :options="categoryOptions" @update:model-value="selectCategory" />
-    </div>
-    <UiAsyncSection :loading="loading" :error="loadError" :empty="isEmpty" :retrying="retrying"
+
+    <UiAsyncSection :loading="firstLoading" :error="loadError" :empty="isEmpty" :retrying="retrying"
       error-title="课程加载失败" @retry="retry">
       <template #empty>
-        <UiEmptyState title="暂无课程" description="请选择其他分类或稍后再试。" />
+        <UiList empty empty-text="暂无课程，可切换分类或稍后再试" />
       </template>
       <div class="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <RouterLink v-for="item in courses" :key="item.course_id" :to="detail(item.course_id)" @click.capture="remember"
-          class="flex min-h-52 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-3.5 text-ink no-underline hover:border-ui-accent-500">
+          class="flex min-h-48 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-line-strong">
           <img v-if="item.cover_image && !failedImages.has(item.cover_image)" :src="item.cover_image" loading="lazy" alt=""
-            class="-mx-3.5 -mt-3.5 h-22 w-[calc(100%+1.75rem)] max-w-none object-cover" @error="failedImages.add(item.cover_image)" />
-          <UiIcon v-else name="book-open" :size="32" class="my-4 text-ui-accent-600" />
-          <h2 class="m-0 line-clamp-2 break-all text-base font-semibold" :title="item.name">{{ item.name }}</h2>
-          <span v-if="item.points_price" class="mt-auto text-sm text-ink-2">{{ item.points_price }} 积分解锁</span>
+            class="-mx-4 -mt-4 h-22 w-[calc(100%+2rem)] max-w-none object-cover" @error="failedImages.add(item.cover_image)" />
+          <UiIcon v-else name="book-open" :size="24" class="my-2 text-ui-soft-ink" />
+          <h2 class="m-0 line-clamp-2 break-all text-sm font-semibold" :title="item.name">{{ item.name }}</h2>
+          <span v-if="item.points_price" class="mt-auto text-xs text-ink-2">{{ item.points_price }} 积分解锁</span>
         </RouterLink>
       </div>
-      <UiPagination v-if="pages > 1" :current-page="page" :page-size="12" :total="total" @current-change="changePage" />
+      <div v-if="pages > 1" class="flex justify-center">
+        <UiPagination :current-page="page" :page-size="12" :total="total" @current-change="changePage" />
+      </div>
     </UiAsyncSection>
-  </section>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
@@ -69,7 +76,8 @@ import { courseApi, type PublicCoursePageDTO } from '@/api/course'
 import { trainingApi } from '@/api/training'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
+import UiList from '@/components/ui/UiList.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -97,7 +105,10 @@ function search(value = keyword.value) {
   void router.push({ ...href('CourseList'), query: { ...route.query, page: undefined, q: value.trim() || undefined } })
 }
 function changePage(value: number) {
-  void router.push({ ...href('CourseList'), query: { ...route.query, page: value } })
+  if (value === page.value) return
+  page.value = value
+  void router.replace({ ...href('CourseList'), query: { ...route.query, page: value } })
+  void run()
 }
 const filterOptions = [
   { label: '全部课程', value: 'all' },
@@ -119,11 +130,12 @@ const categoryOptions = computed(() => [
 const courses = ref<PublicCoursePageDTO['courses']>([])
 const pages = ref(0)
 const total = ref(0)
-const { page, run, loading, loadError, isEmpty, retrying, retry } = useAsyncPage(
+const pageRef = ref(Math.max(1, Number(route.query.page) || 1))
+const { page, run, firstLoading, loadError, isEmpty, retrying, retry } = useAsyncPage(
   (currentPage) => courseApi.getPublicCourses({ q: term.value || undefined, category_id: categoryId.value, page: currentPage, filter: filter.value }),
   {
     credentialScoped: false,
-    pageRef: ref(Math.max(1, Number(route.query.page) || 1)),
+    pageRef,
     filterDeps: [categoryId, filter, term],
     itemsRef: courses,
     apply: (result) => {
@@ -133,6 +145,14 @@ const { page, run, loading, loadError, isEmpty, retrying, retry } = useAsyncPage
     }
   }
 )
+
+// 同一路径下 query 变化不再重挂页面：历史前进/后退里的 page 变化手动同步到 pageRef。
+watch(() => route.query.page, (raw) => {
+  const next = Math.max(1, Number(raw) || 1)
+  if (next === page.value) return
+  page.value = next
+  void run()
+})
 
 function selectCategory(value: unknown) {
   const category_id = typeof value === 'number' && value > 0 ? String(value) : undefined

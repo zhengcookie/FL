@@ -5,7 +5,6 @@
       :loading="pageLoading"
       :retrying="retrying"
       error-title="页面加载失败"
-      error-description="网络或服务端异常，可重试"
       @retry="handleRetry"
     >
       <!-- 首屏骨架：指标行 + 主分栏 + 最近学习 -->

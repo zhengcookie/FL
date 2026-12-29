@@ -14,6 +14,8 @@ vi.mock('@/api/points', () => ({
   },
 }))
 
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+
 import { pointsApi } from '@/api/points'
 import type { PointsTaskItem } from '@/api/points'
 import TaskCenter from '../TaskCenter.vue'
@@ -61,11 +63,12 @@ describe('TaskCenter 领取三态与单次提示（#409）', () => {
     })
     const wrapper = mountPage()
     await flushPromises()
-    expect(wrapper.text()).toContain('领取')
-    await wrapper.find('button').trigger('click')
+    const claimBtn = () => wrapper.findAll('button').find(b => b.text().includes('领取'))
+    expect(claimBtn()).toBeTruthy()
+    await claimBtn()!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('已领取')
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(claimBtn()).toBeUndefined()
     expect(ElMessage.success).toHaveBeenCalledTimes(1)
     expect(ElMessage.error).not.toHaveBeenCalled()
   })
@@ -75,10 +78,10 @@ describe('TaskCenter 领取三态与单次提示（#409）', () => {
     vi.mocked(pointsApi.claim).mockRejectedValue(err)
     const wrapper = mountPage()
     await flushPromises()
-    await wrapper.find('button').trigger('click')
+    await wrapper.findAll('button').find(b => b.text().includes('领取'))!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('已领取')
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.findAll('button').find(b => b.text().includes('领取'))).toBeUndefined()
     expect(ElMessage.warning).toHaveBeenCalledTimes(1)
     expect(ElMessage.warning).toHaveBeenCalledWith('今日已领取')
     expect(ElMessage.error).not.toHaveBeenCalled()
@@ -89,11 +92,11 @@ describe('TaskCenter 领取三态与单次提示（#409）', () => {
     vi.mocked(pointsApi.claim).mockRejectedValue(err)
     const wrapper = mountPage()
     await flushPromises()
-    const btn = wrapper.find('button')
+    const btn = wrapper.findAll('button').find(b => b.text().includes('领取'))!
     expect(btn.exists()).toBe(true)
     await btn.trigger('click')
     await flushPromises()
-    expect(wrapper.find('button').exists()).toBe(true)
+    expect(wrapper.findAll('button').find(b => b.text().includes('领取'))).toBeTruthy()
     expect(ElMessage.error).toHaveBeenCalledTimes(1)
     expect(ElMessage.error).toHaveBeenCalledWith('网络异常')
   })

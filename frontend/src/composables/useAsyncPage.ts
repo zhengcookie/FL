@@ -172,6 +172,8 @@ export interface AsyncPageFacet {
  */
 export function useAsyncPage<T = unknown>(load: (page?: number) => Promise<T>, options: UseAsyncPageOptions<T> = {}) {
   const loading = ref(false)
+  /** 首次成功落地前为 false；用于区分首屏骨架与筛选/翻页时的静默刷新。 */
+  const hasLoaded = ref(false)
   const loadError = ref(false)
   /** 最近一次装载失败的错误分类（`ApiErrorKind`，成功时清空）。404 归空态见 `isEmpty`。 */
   const loadErrorKind = ref<ApiErrorKind | null>(null)
@@ -337,6 +339,7 @@ export function useAsyncPage<T = unknown>(load: (page?: number) => Promise<T>, o
       // 写回槽在代数校验**之后**（ADR-0069 决策 1）：旧轮连页面 ref 都不碰
       options.apply?.(res)
       if (append) appendBatch(res, page.value)
+      hasLoaded.value = true
     } catch (error) {
       if (gen !== generation) return
       loadError.value = true
@@ -386,7 +389,8 @@ export function useAsyncPage<T = unknown>(load: (page?: number) => Promise<T>, o
    */
   function reload(scope: 'all' | 'scoped'): Promise<void> {
     page.value = 1
-    clearItems()
+    // replace 档保留上一批内容，加载期间不闪空列表；append 档必须清空累积再装第 1 批。
+    if (append) clearItems()
     hasMore.value = append
     // 首装判据一并结清：`reload` 作为页面挂载入口时不该让 facet 装两趟
     facetsBooted = true
@@ -451,6 +455,9 @@ export function useAsyncPage<T = unknown>(load: (page?: number) => Promise<T>, o
    */
   const initialLoading = computed(() => loading.value && !loadingMore.value)
 
+  /** 首屏才显示骨架；筛选/翻页/刷新时保留现有内容，避免闪烁。 */
+  const firstLoading = computed(() => loading.value && !hasLoaded.value && !loadingMore.value)
+
   // #1054 / #1101 空态判据：没有条目即为空——「加载成功但无数据」与
   // 「后端 404（资源不存在，如题目已下架、章节已删除、简历不存在）」同属空态；
   // 其余错误（网络/服务端/权限）是错误态，装载中恒为 false。
@@ -476,6 +483,8 @@ export function useAsyncPage<T = unknown>(load: (page?: number) => Promise<T>, o
         () => credentialStore.current?.id,
         () => {
           page.value = 1
+          // 切换证件后不得把上一证件的数据继续显示为新证件的内容：回到首屏骨架。
+          hasLoaded.value = false
           // append 形态：累积窗口整体作废（不清就是把已看过的第 1 批再叠一遍）；
           // replace 形态不动累积——loader 自己覆盖那个 ref，清了反而会让表格页闪一下空表。
           if (append) clearItems()
@@ -493,6 +502,8 @@ export function useAsyncPage<T = unknown>(load: (page?: number) => Promise<T>, o
   return {
     loading,
     initialLoading,
+    firstLoading,
+    hasLoaded,
     loadError,
     loadErrorKind,
     retrying,

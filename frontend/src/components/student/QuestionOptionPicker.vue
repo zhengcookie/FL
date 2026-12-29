@@ -1,15 +1,17 @@
 <template>
   <div class="q-options" :class="{ 'q-options--compact': compact }">
-    <div
+    <button
       v-for="(label, key) in options"
       :key="key"
+      type="button"
       class="q-option"
       :class="optionClass(key)"
+      :disabled="disabled"
       @click="!disabled && $emit('select', key)"
     >
       <span class="opt-label">{{ key }}</span>
       <span>{{ label }}</span>
-    </div>
+    </button>
   </div>
 </template>
 
@@ -46,11 +48,12 @@ function optionClass(key: string): Record<string, boolean> {
 
 <style scoped>
 .q-options { display: flex; flex-direction: column; gap: 8px; }
-.q-option { display: flex; align-items: center; padding: 10px 15px; border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; transition: all var(--duration-base) var(--ease-default); }
+.q-option { display: flex; width: 100%; align-items: center; padding: 10px 15px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color var(--duration-base) var(--ease-default), background var(--duration-base) var(--ease-default); }
+.q-option:disabled { cursor: not-allowed; }
 .q-option:hover { border-color: var(--color-primary-500); }
 .q-option.selected { border-color: var(--color-primary-500); background: color-mix(in srgb, var(--color-primary-500) 12%, var(--color-bg-card)); }
 .q-option.opt-correct { border-color: var(--color-success); background: var(--color-success-light); }
-.q-option.opt-wrong { border-color: var(--color-danger); background: var(--color-danger-light); }
+.q-option.opt-wrong { border-color: var(--color-warning); background: var(--color-warning-light); }
 .opt-label { width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: var(--color-bg-page); margin-right: 10px; font-weight: bold; flex-shrink: 0; }
 .q-options--compact { gap: 6px; margin-bottom: 10px; }
 .q-options--compact .q-option { padding: 8px 12px; border-radius: var(--radius-md); }

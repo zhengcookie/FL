@@ -1,224 +1,193 @@
 <template>
-  <div class="mx-auto max-w-[1200px]">
-    <!-- ===== 入口 ===== -->
-    <div v-if="!mode" class="flex flex-col gap-6">
-      <UiSectionHeader title="题库练习" subtitle="选择练习方式，开始刷题" />
-      <div class="self-start">
-        <UiButton variant="ghost" :aria-expanded="showHistory" @click="showHistory = !showHistory">
-          {{ showHistory ? '收起练习记录' : '练习记录与统计' }}
+  <UiPageShell v-if="!mode" title="题库练习">
+    <template #toolbar>
+      <UiButton variant="ghost" :aria-expanded="showHistory" @click="showHistory = !showHistory">
+        {{ showHistory ? '收起练习记录' : '练习记录与统计' }}
+      </UiButton>
+      <UiSelect
+        id="practice-category"
+        v-model="categoryId"
+        placeholder="选择培训分类"
+        aria-label="本次练习分类"
+        class="w-full sm:w-[220px]"
+        :disabled="launching"
+        :options="categories.map(category => ({ label: category.name, value: category.id }))"
+      />
+    </template>
+
+    <PracticeHistoryPanel v-if="showHistory" />
+
+    <div class="rounded-card border border-line bg-panel p-4">
+      <UiStatStrip
+        :columns="3"
+        aria-label="练习统计"
+        :items="[
+          { key: 'today', label: '今日做题', value: practiceStats.today_count, tone: 'primary' },
+          { key: 'total', label: '累计做题', value: practiceStats.total_count },
+          { key: 'days', label: '累计做题天数', value: practiceStats.total_days, suffix: '天' }
+        ]"
+      />
+    </div>
+
+    <div class="overflow-hidden rounded-card border border-line bg-panel">
+      <section class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+        <UiIcon name="arrow-up-down" :size="18" class="shrink-0 text-ui-soft-ink" aria-hidden="true" />
+        <h2 class="m-0 min-w-0 flex-1 font-heading text-base font-semibold text-ink">顺序练习</h2>
+        <UiButton
+          variant="primary"
+          :disabled="!categoryId"
+          :loading="launching"
+          @click="beginPractice('sequential', 'sequential')"
+        >
+          开始或继续练习
         </UiButton>
-      </div>
-      <PracticeHistoryPanel v-if="showHistory" />
+      </section>
 
-      <div class="flex items-center gap-3">
-        <label for="practice-category" class="text-sm text-ink">本次练习分类</label>
-        <UiSelect
-          id="practice-category"
-          v-model="categoryId"
-          placeholder="选择培训分类"
-          class="w-[200px]"
-          :disabled="launching"
-          :options="categories.map(category => ({ label: category.name, value: category.id }))"
-        />
-      </div>
-
-      <!-- 练习统计 -->
-      <div class="grid gap-4 sm:grid-cols-3">
-        <UiStatCard
-          label="今日做题"
-          :value="practiceStats.today_count"
-          :loading="practiceStatsLoading"
-          tone="brand"
-        />
-        <UiStatCard
-          label="累计做题"
-          :value="practiceStats.total_count"
-          :loading="practiceStatsLoading"
-          tone="ok"
-        />
-        <UiStatCard
-          label="累计做题天数"
-          :value="practiceStats.total_days"
-          unit="天"
-          :loading="practiceStatsLoading"
-          tone="warn"
-        />
-      </div>
-
-      <!-- 4 种练习方式：继续顺序练习是主任务用宽卡，其余三档收进次级网格 -->
-      <div class="flex flex-col gap-4">
-        <!-- 顺序练习 -->
-        <UiCard class="stagger-in" :style="stagger(0)">
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-center gap-2">
-            <span class="grid h-9 w-9 place-items-center rounded-ctl bg-ui-soft text-ui-soft-ink">
-              <UiIcon name="arrow-up-down" :size="20" />
-            </span>
-            <h3 class="font-heading text-base font-semibold text-ink">顺序练习</h3>
-            </div>
-            <UiButton
-              variant="primary"
-              class="w-full sm:w-auto"
-              :disabled="!categoryId"
-              :loading="launching"
-              @click="beginPractice('sequential', 'sequential')"
-            >
-              开始或继续练习
-            </UiButton>
+      <ul class="m-0 flex list-none flex-col p-0">
+        <li class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+          <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+            <UiIcon name="wand-sparkles" :size="18" class="shrink-0 text-ink-3" aria-hidden="true" />
+            <h3 class="m-0 min-w-0 font-heading text-sm font-semibold text-ink">随机练习</h3>
           </div>
-        </UiCard>
-
-        <div class="grid gap-4 sm:grid-cols-3">
-        <!-- 随机练习 -->
-        <UiCard class="stagger-in" :style="stagger(1)">
-          <div class="flex items-center gap-2">
-            <span class="grid h-9 w-9 place-items-center rounded-ctl bg-ok-soft text-ok">
-              <UiIcon name="wand-sparkles" :size="20" />
-            </span>
-            <h3 class="font-heading text-base font-semibold text-ink">随机练习</h3>
-          </div>
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <span class="text-sm text-ink-3">每次题量</span>
-            <UiSelect v-model="randomCount" size="small" class="w-[110px]" :options="(randomCountOptions).map((o) => ({ label: o.label, value: o.value }))" />
-          </div>
-          <UiButton variant="success" block class="mt-4" :loading="launching" :disabled="!categoryId" @click="beginPractice('free', 'random', randomCount)">
+          <UiSelect
+            v-model="randomCount"
+            size="small"
+            aria-label="随机练习每次题量"
+            class="w-[110px]"
+            :options="randomCountOptions.map((o) => ({ label: o.label, value: o.value }))"
+          />
+          <UiButton :loading="launching" :disabled="!categoryId" @click="beginPractice('free', 'random', randomCount)">
             开始练习
           </UiButton>
-        </UiCard>
+        </li>
 
-        <!-- 专项练习 -->
-        <UiCard class="stagger-in" :style="stagger(2)">
-          <div class="flex items-center gap-2">
-            <span class="grid h-9 w-9 place-items-center rounded-ctl bg-warn-soft text-warn">
-              <UiIcon name="funnel" :size="20" />
-            </span>
-            <h3 class="font-heading text-base font-semibold text-ink">专项练习</h3>
+        <li class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+          <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+            <UiIcon name="funnel" :size="18" class="shrink-0 text-ink-3" aria-hidden="true" />
+            <h3 class="m-0 min-w-0 font-heading text-sm font-semibold text-ink">专项练习</h3>
           </div>
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <span class="text-sm text-ink-3">题型</span>
-            <UiSelect v-model="specialType" size="small" placeholder="选择题型" class="w-[130px]" :options="(questionTypeOptions).map((o) => ({ label: o.label, value: o.value }))" />
-          </div>
+          <UiSelect
+            v-model="specialType"
+            size="small"
+            placeholder="选择题型"
+            aria-label="专项练习题型"
+            class="w-[130px]"
+            :options="questionTypeOptions.map((o) => ({ label: o.label, value: o.value }))"
+          />
           <UiButton
-            variant="warning"
-            block
-            class="mt-4"
             :loading="launching"
             :disabled="!categoryId || !specialType"
             @click="beginPractice('free', 'special:' + specialType)"
           >
             开始练习
           </UiButton>
-        </UiCard>
+        </li>
 
-        <!-- 标签练习 -->
-        <UiCard class="stagger-in" :style="stagger(3)">
-          <div class="flex items-center gap-2">
-            <span class="grid h-9 w-9 place-items-center rounded-ctl bg-ui-accent-400/10 text-ui-accent-600">
-              <UiIcon name="bookmark" :size="20" />
-            </span>
-            <h3 class="font-heading text-base font-semibold text-ink">标签练习</h3>
+        <li class="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+            <UiIcon name="bookmark" :size="18" class="shrink-0 text-ink-3" aria-hidden="true" />
+            <h3 class="m-0 min-w-0 font-heading text-sm font-semibold text-ink">标签练习</h3>
           </div>
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <span class="text-sm text-ink-3">考点标签</span>
-            <UiSelect v-model="tagPracticeId" size="small" filterable placeholder="选择标签" class="w-[130px]" :loading="tagsLoading" :options="tags.map(tag => ({ label: tag.name, value: tag.id }))" />
-          </div>
+          <UiSelect
+            v-model="tagPracticeId"
+            size="small"
+            filterable
+            placeholder="选择标签"
+            aria-label="标签练习考点标签"
+            class="w-[130px]"
+            :loading="tagsLoading"
+            :options="tags.map(tag => ({ label: tag.name, value: tag.id }))"
+          />
           <UiButton
             variant="primary"
-            block
-            class="mt-4"
             :loading="launching"
             :disabled="!categoryId || !tagPracticeId"
             @click="beginPractice('tag', 'tag:' + tagPracticeId)"
           >
             开始或继续练习
           </UiButton>
-        </UiCard>
-        </div>
+        </li>
+      </ul>
+    </div>
+  </UiPageShell>
+
+  <div v-else class="mx-auto w-full max-w-[1200px]">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="text-base text-ink">
+        第 {{ currentIdx + 1 }}/{{ questions.length }} 题
+        <span class="ml-3 text-sm text-ink-3">已答对 {{ correctCount }} · 已答错 {{ wrongCount }}</span>
+        <UiTag size="small" class="ml-2">{{ activeCategoryName }}</UiTag>
+        <UiTag v-if="mode === 'sequential'" size="small" tone="primary" class="ml-2">顺序练习</UiTag>
+        <UiTag v-else-if="mode === 'tag'" size="small" class="ml-2">标签：{{ currentTagName }}</UiTag>
+        <UiTag v-else-if="specialType && selectedMode?.startsWith('special:')" size="small" tone="warning" class="ml-2">
+          {{ typeMap[specialType] }}
+        </UiTag>
       </div>
+      <UiButton size="small" @click="confirmQuit">退出练习</UiButton>
     </div>
 
-    <!-- ===== 刷题中 ===== -->
-    <div v-if="mode" class="mt-2.5">
-      <div class="mb-[15px] flex items-center justify-between rounded-ctl bg-panel px-[15px] py-2.5 ">
-        <div class="text-base text-ink">
-          第 {{ currentIdx + 1 }}/{{ questions.length }} 题
-          <span class="ml-3 text-sm text-ink-3">已答对 {{ correctCount }} · 已答错 {{ wrongCount }}</span>
-          <UiTag size="small" class="ml-2">{{ activeCategoryName }}</UiTag>
-          <UiTag v-if="mode === 'sequential'" size="small" tone="primary" style="margin-left: 10px">顺序练习</UiTag>
-          <UiTag v-else-if="mode === 'tag'" size="small" style="margin-left: 10px">
-            标签：{{ currentTagName }}
-          </UiTag>
-          <UiTag v-else-if="specialType && selectedMode?.startsWith('special:')" size="small" tone="warning" style="margin-left: 10px">
-            {{ typeMap[specialType] }}
-          </UiTag>
-        </div>
-        <UiButton size="small" @click="confirmQuit">退出练习</UiButton>
+    <UiCard v-if="currentQuestion" class="mb-4">
+      <div class="mb-4 flex items-center gap-2">
+        <UiTag size="small">{{ typeMap[currentQuestion.type] || '题目' }}</UiTag>
+        <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleFavorite" />
       </div>
+      <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" class="mb-3 max-h-[250px] max-w-full rounded-ctl" loading="lazy" decoding="async" />
+      <p class="mb-4 whitespace-pre-wrap text-base leading-[1.8]">{{ currentQuestion.content }}</p>
 
-      <UiCard v-if="currentQuestion" class="mb-[15px]">
-        <div class="mb-[15px] flex items-center gap-2">
-          <UiTag size="small">{{ typeMap[currentQuestion.type] || '题目' }}</UiTag>
-          <!-- #511：收藏统一药丸（激活琥珀填充） -->
-          <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleFavorite" />
-        </div>
-        <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" class="mb-2.5 max-h-[250px] max-w-full rounded-ctl" loading="lazy" decoding="async" />
-        <p class="mb-[15px] whitespace-pre-wrap text-base leading-[1.8]">{{ currentQuestion.content }}</p>
+      <QuestionOptionPicker
+        v-if="currentQuestion.type !== 'short_answer'"
+        :options="currentOptions"
+        :selected-keys="selectedOptionKeys"
+        :multi-choice="currentQuestion.type === 'multi_choice'"
+        :disabled="submitted"
+        :correct-answer="submitted && lastResult ? lastResult.correct_answer : undefined"
+        :user-answer="submitted ? answers[currentQuestion.id] : undefined"
+        @select="key => { if (!currentQuestion) return; toggleOption(currentQuestion.id, key, currentQuestion.type === 'multi_choice') }"
+      />
+      <UiInput v-else v-model="textAnswer" type="textarea" :rows="4" placeholder="请输入答案" :disabled="submitted" />
 
-        <QuestionOptionPicker
-          v-if="currentQuestion.type !== 'short_answer'"
-          :options="currentOptions"
-          :selected-keys="selectedOptionKeys"
-          :multi-choice="currentQuestion.type === 'multi_choice'"
-          :disabled="submitted"
-          :correct-answer="submitted && lastResult ? lastResult.correct_answer : undefined"
-          :user-answer="submitted ? answers[currentQuestion.id] : undefined"
-          @select="key => { if (!currentQuestion) return; toggleOption(currentQuestion.id, key, currentQuestion.type === 'multi_choice') }"
+      <div v-if="submitted && lastResult" class="result-area">
+        <AnswerResultCard
+          :correct-answer="lastResult.correct_answer"
+          :user-answer="lastResult.user_answer"
+          :is-correct="!!lastResult.is_correct"
+          :duration-seconds="lastDuration"
+          :accuracy-rate="lastResult.accuracy_rate"
+          :common-wrong="lastResult.common_wrong"
+          :question-type="currentQuestion.type"
         />
-        <UiInput v-else v-model="textAnswer" type="textarea" :rows="4" placeholder="请输入答案" :disabled="submitted" />
+        <AIExplanationCard :ai-explanation="(lastResult as any).ai_explanation" :fallback-explanation="lastResult.explanation" />
+        <UiAlert
+          v-if="lastResult.ai_score !== undefined && lastResult.ai_score !== null"
+          :title="lastResult.is_correct ? '回答正确' : '回答错误'"
+          :type="lastResult.is_correct ? 'success' : 'warning'"
+          :closable="false"
+          show-icon
+        >
+          <div>AI 评分：{{ lastResult.ai_score }} 分 · {{ lastResult.ai_comment || '' }}</div>
+        </UiAlert>
+        <UiAlert
+          v-else
+          :title="lastResult.is_correct ? '回答正确' : '回答错误'"
+          :type="lastResult.is_correct ? 'success' : 'error'"
+          :closable="false"
+          show-icon
+        />
+        <KnowledgeCard :tags="knowledgeTags" />
+        <CommentCard :question-id="currentQuestion.id" />
+        <NoteCard :question-id="currentQuestion.id" />
+      </div>
 
-        <div v-if="submitted && lastResult" class="result-area">
-          <AnswerResultCard
-            :correct-answer="lastResult.correct_answer"
-            :user-answer="lastResult.user_answer"
-            :is-correct="!!lastResult.is_correct"
-            :duration-seconds="lastDuration"
-            :accuracy-rate="lastResult.accuracy_rate"
-            :common-wrong="lastResult.common_wrong"
-            :question-type="currentQuestion.type"
-          />
-          <AIExplanationCard :ai-explanation="(lastResult as any).ai_explanation" :fallback-explanation="lastResult.explanation" />
-          <UiAlert
-            v-if="lastResult.ai_score !== undefined && lastResult.ai_score !== null"
-            :title="lastResult.is_correct ? '回答正确' : '回答错误'"
-            :type="lastResult.is_correct ? 'success' : 'error'"
-            :closable="false"
-            show-icon
-          >
-            <div>AI 评分：{{ lastResult.ai_score }} 分 · {{ lastResult.ai_comment || '' }}</div>
-          </UiAlert>
-          <UiAlert
-            v-else
-            :title="lastResult.is_correct ? '回答正确' : '回答错误'"
-            :type="lastResult.is_correct ? 'success' : 'error'"
-            :closable="false"
-            show-icon
-          />
-          <KnowledgeCard :tags="knowledgeTags" />
-          <CommentCard :question-id="currentQuestion.id" />
-          <NoteCard :question-id="currentQuestion.id" />
-        </div>
-
-        <div class="mt-5 flex justify-center">
-          <UiButton v-if="currentIdx > 0" @click="prevQuestion">上一题</UiButton>
-          <UiButton variant="primary" v-if="!submitted" :disabled="!canSubmit" @click="handleSubmit">
-            提交答案
-          </UiButton>
-          <UiButton variant="primary" v-if="currentIdx < questions.length - 1" @click="nextQuestion">
-            下一题
-          </UiButton>
-        </div>
-      </UiCard>
-    </div>
+      <div class="mt-5 flex justify-center gap-2">
+        <UiButton v-if="currentIdx > 0" @click="prevQuestion">上一题</UiButton>
+        <UiButton variant="primary" v-if="!submitted" :disabled="!canSubmit" @click="handleSubmit">
+          提交答案
+        </UiButton>
+        <UiButton variant="primary" v-if="currentIdx < questions.length - 1" @click="nextQuestion">
+          下一题
+        </UiButton>
+      </div>
+    </UiCard>
   </div>
 </template>
 
@@ -231,14 +200,12 @@ import { ElMessage } from 'element-plus'
 import { practiceModeApi } from '@/api/practiceMode'
 import { trainingApi } from '@/api/training'
 import type { QuestionTag, TrainingCategoryDTO } from '@/api/training'
-import { useStagger } from '@/composables/useStagger'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
 import UiCard from '@/components/ui/UiCard.vue'
-import UiSectionHeader from '@/components/ui/UiSectionHeader.vue'
-import UiStatCard from '@/components/ui/UiStatCard.vue'
+import UiStatStrip from '@/components/ui/UiStatStrip.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 
-const stagger = useStagger()
 import { typeMap, questionTypeOptions, randomCountOptions } from '@/constants/question'
 import type { QuestionType } from '@/types/question'
 import {

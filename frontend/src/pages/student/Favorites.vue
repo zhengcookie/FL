@@ -1,43 +1,35 @@
 <template>
-  <div class="p-5">
-    <div class="mb-3">
-      <h2 class="text-2xl text-ink">我的收藏</h2>
-    </div>
-    <UiSelect v-model="categoryId" aria-label="收藏分类" class="mb-3 w-[190px]" :options="categoryOptions" @change="handleTabChange" />
+  <UiPageShell title="我的收藏">
+    <template #toolbar>
+      <UiSelect v-model="categoryId" aria-label="收藏分类" class="w-[190px]" :options="categoryOptions" @change="handleTabChange" />
+      <UiSegmentTabs
+        :model-value="activeType"
+        :options="typeTabOptions"
+        @update:model-value="(v: string) => { activeType = v as 'all' | FavoriteTargetType; handleTabChange() }"
+      />
+    </template>
 
-    <!-- #511：分类 tab 统一分段控件 -->
-    <UiSegmentTabs
-      :model-value="activeType"
-      :options="typeTabOptions"
-      @update:model-value="(v: string) => { activeType = v as 'all' | FavoriteTargetType; handleTabChange() }"
-      class="mb-3"
-    />
+    <UiAsyncSection
+      :error="loadError"
+      :loading="firstLoading"
+      :empty="isEmpty"
+      :retrying="retrying"
+      error-title="收藏加载失败"
+      @retry="retryLoad"
+    >
+      <template #skeleton>
+        <UiList>
+          <li v-for="i in 5" :key="i" class="border-b border-line px-4 py-3 last:border-b-0">
+            <UiSkeleton variant="text" :rows="2" />
+          </li>
+        </UiList>
+      </template>
 
-    <div class="min-h-[200px] rounded-card border border-line bg-panel ">
-      <UiAsyncSection
-        :error="loadError"
-        :loading="loading"
-        :empty="isEmpty"
-        :retrying="retrying"
-        error-title="收藏加载失败"
-        error-description="网络或服务端异常，可重试"
-        @retry="retryLoad"
-      >
-        <template #skeleton>
-          <UiSkeleton variant="list" :count="5" />
-        </template>
-
-        <div
-          v-for="(item, i) in favorites"
+      <UiList>
+        <li
+          v-for="item in favorites"
           :key="item.favorite_id"
-          class="stagger-in flex items-center gap-3.5 border-b border-line px-5 py-3.5 last:border-b-0"
-          :class="
-            itemTarget(item)
-              ? 'cursor-pointer transition-[background,transform] duration-[var(--duration-tap)] ease-[var(--ease-default)] hover:bg-canvas active:scale-[0.995] active:bg-line'
-              : ''
-          "
-          :style="staggerStyle(i)"
-          @click="goItem(item)"
+          class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
         >
           <el-image
             v-if="item.cover"
@@ -55,40 +47,48 @@
             {{ typeLabel(item.target_type).charAt(0) }}
           </div>
 
-          <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div class="flex min-w-0 flex-1 flex-col gap-1">
             <div class="flex min-w-0 items-center gap-2">
               <UiTag size="small" :tone="typeTagColor(item.target_type)" effect="plain">
                 {{ typeLabel(item.target_type) }}
               </UiTag>
-              <span class="truncate text-base font-medium text-ink">{{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}</span>
+              <RouterLink
+                v-if="itemTarget(item)"
+                :to="itemTarget(item)!"
+                class="truncate text-sm font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+              >
+                {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
+              </RouterLink>
+              <span v-else class="truncate text-sm font-medium text-ink">
+                {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
+              </span>
             </div>
             <span v-if="item.created_at" class="text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }}</span>
           </div>
 
-          <div class="shrink-0" @click.stop>
-            <UiButton variant="text" size="small" @click="removeFavorite(item)" class="text-bad">移除</UiButton>
-          </div>
-        </div>
-              <template #empty>
-          <UiEmptyState description="暂无收藏" />
-                </template>
-        </UiAsyncSection>
-    </div>
+          <UiButton variant="text" size="small" class="shrink-0" @click="removeFavorite(item)">移除</UiButton>
+        </li>
+      </UiList>
 
-    <div class="mt-4 flex justify-center" v-if="total > pageSize">
+      <template #empty>
+        <UiList empty empty-text="暂无收藏" />
+      </template>
+    </UiAsyncSection>
+
+    <div v-if="total > pageSize" class="flex justify-center">
       <UiPagination
-      v-model:current-page="currentPage"
-      :page-size="pageSize"
-      :total="total"
-      @current-change="handlePageChange"
-    />
+        v-model:current-page="currentPage"
+        :page-size="pageSize"
+        :total="total"
+        @current-change="handlePageChange"
+      />
     </div>
-  </div>
+  </UiPageShell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { favoriteApi, type FavoriteItem, type FavoriteTargetType } from '@/api/favorite'
 import { trainingApi, type TrainingCategoryDTO } from '@/api/training'
@@ -96,9 +96,9 @@ import { contentObjectByKey, favoriteTabContentObjects, type ContentObjectTarget
 import { resolveFileUrl } from '@/utils/fileUrl'
 import { formatLocaleDateTime } from '@/utils/format'
 import { useAsyncPage } from '@/composables/useAsyncPage'
-import { useStagger } from '@/composables/useStagger'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiList from '@/components/ui/UiList.vue'
+import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
@@ -106,8 +106,6 @@ import UiPagination from '@/components/ui/UiPagination.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-
-const router = useRouter()
 
 const favorites = ref<FavoriteItem[]>([])
 const activeType = ref<'all' | FavoriteTargetType>('all')
@@ -120,7 +118,7 @@ const categoryOptions = computed(() => [
 
 // 三态 + 分页三件套收编（#388）
 const {
-  loading,
+  firstLoading,
   loadError,
   retrying,
   retry: retryLoad,
@@ -144,8 +142,6 @@ const {
     total.value = res.total || 0
   }, itemsRef: favorites })
 
-const staggerStyle = useStagger()
-
 // 种类 → 称谓/标签色/tab/落点全部派生自内容对象声明表（票 2，#1168）。
 // 收藏 tab 的「内容精选刻意不补」裁定（#1132）住在表的 inFavoriteTab 槽（理由见 contentObjects.ts）。
 const typeTabOptions = [
@@ -166,13 +162,6 @@ function typeTagColor(type: string) {
 function itemTarget(item: FavoriteItem): ContentObjectTarget | null {
   const o = contentObjectByKey(item.target_type)
   return o ? o.to({ id: item.target_id, parentId: item.course_id }) : null
-}
-
-function goItem(item: FavoriteItem) {
-  const target = itemTarget(item)
-  if (target) {
-    router.push(target)
-  }
 }
 
 function handleTabChange() {

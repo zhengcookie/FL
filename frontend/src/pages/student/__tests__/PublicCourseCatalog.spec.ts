@@ -39,4 +39,29 @@ describe('学员课程目录', () => {
       wrapper.unmount()
     }
   })
+
+  it('地址里的 page 变化会同步加载对应页（外壳不再因 query 重挂）', async () => {
+    vi.mocked(trainingApi.getCategories).mockResolvedValue({ categories: [] })
+    vi.mocked(courseApi.getPublicCourses).mockImplementation(async (params: { page?: number }) => ({
+      courses: [{ course_id: params.page === 2 ? 22 : 21, name: params.page === 2 ? '第二页课程' : '第一页课程', description: '', cover_image: '', category: { id: 4, name: '维修' } }],
+      page: params.page ?? 1,
+      pages: 3,
+      total: 40
+    }))
+    const router = testRouter()
+    await router.push('/training/courses?page=1')
+    const wrapper = mount(PublicCourseCatalog, {
+      global: { plugins: [router, createPinia()], stubs: { UiSelect: true, UiTag: true } }
+    })
+    try {
+      await flushPromises()
+      expect(courseApi.getPublicCourses).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+      await router.push('/training/courses?page=2')
+      await flushPromises()
+      expect(courseApi.getPublicCourses).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
+      expect(wrapper.text()).toContain('第二页课程')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

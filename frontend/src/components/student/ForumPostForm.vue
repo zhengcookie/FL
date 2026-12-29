@@ -195,7 +195,7 @@ defineExpose({ canSubmit, submitting, submit, reset })
   <div class="forum-post-form flex flex-col gap-4">
     <div v-if="chipsActive">
       <label class="mb-1.5 block text-sm font-medium text-ink">
-        <span class="mr-0.5 text-bad">*</span>类别
+        <span class="mr-0.5 text-ink-3">*</span>类别
       </label>
       <UiSegmentTabs
         :model-value="selectedCategory"
@@ -206,7 +206,7 @@ defineExpose({ canSubmit, submitting, submit, reset })
 
     <div>
       <label class="mb-1.5 block text-sm font-medium text-ink">
-        <span class="mr-0.5 text-bad">*</span>标题
+        <span class="mr-0.5 text-ink-3">*</span>标题
       </label>
       <UiInput
         v-model="form.title"
@@ -223,7 +223,7 @@ defineExpose({ canSubmit, submitting, submit, reset })
 
     <div>
       <label class="mb-1.5 block text-sm font-medium text-ink">
-        <span class="mr-0.5 text-bad">*</span>{{ contentLabel }}
+        <span class="mr-0.5 text-ink-3">*</span>{{ contentLabel }}
       </label>
       <!-- 正文 + 图片走同一个输入框组件（#1017）：编写/预览、工具栏、图二粘贴区都在里面，
            预览与发布同源（ForumContent 单点），图片不再单列一个字段。 -->

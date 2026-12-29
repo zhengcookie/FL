@@ -344,7 +344,8 @@ describe('UiSearchField / UiSearchTrigger', () => {
   it('输入同步 modelValue；清空按钮收回输入并聚焦', async () => {
     const w = mount(UiSearchField, {
       props: { modelValue: '液压' },
-      attachTo: document.body
+      attachTo: document.body,
+      global: { plugins: [epLite()] }
     })
     const input = w.find('input')
     await input.setValue('叉车')
@@ -357,7 +358,7 @@ describe('UiSearchField / UiSearchTrigger', () => {
   })
 
   it('loading 时提交按钮禁用并带 aria-busy', async () => {
-    const w = mount(UiSearchField, { props: { modelValue: '', loading: true } })
+    const w = mount(UiSearchField, { props: { modelValue: '', loading: true }, global: { plugins: [epLite()] } })
     expect(w.find('form').attributes('aria-busy')).toBeUndefined()
     expect(w.find('input').attributes('aria-busy')).toBe('true')
     expect(w.find('button[aria-label="搜索中"]').attributes('disabled')).toBeDefined()
