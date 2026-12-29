@@ -190,6 +190,7 @@ function runHarness() {
     'Set-StrictMode -Version Latest',
     `$spec = [System.IO.File]::ReadAllText('${inputPath}', [System.Text.Encoding]::UTF8) | ConvertFrom-Json`,
     '$src = [System.IO.File]::ReadAllText($spec.script, [System.Text.Encoding]::UTF8)',
+    "foreach ($lib in @('dev-finish-jest.ps1', 'dev-finish-artifacts.ps1', 'dev-finish-behavior.ps1')) { $src += [Environment]::NewLine + [System.IO.File]::ReadAllText((Join-Path (Split-Path $spec.script) ('lib/' + $lib)), [System.Text.Encoding]::UTF8) }",
     '$tokens = $null',
     '$errors = $null',
     '$ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tokens, [ref]$errors)',
@@ -354,6 +355,33 @@ describe('#2034 行为腿受影响子集：映射（node 工具真跑，JSON 面
     expect(flat.some((r) => r.includes('direct:markdown.uts') || r.includes('import-closure:markdown.uts'))).toBe(true);
   });
 
+  test('纯页面只带直接相关测试和页面变异；未映射、工具夹具、混合输入仍保守回退', () => {
+    const page = (dir, name) => `pages/${dir}/${name}.uvue`;
+    const favorites = page('profile', 'favorites');
+    const chapterSuite = 'utils/chapterNotFoundBehavior.test.js';
+    const selected = (paths) => {
+      const { status, json } = toolJson(paths);
+      expect(status).toBe(0);
+      return json;
+    };
+    const hasFallback = (result) => Object.values(result.reasons).flat().some((why) => why.startsWith('bprime-always:'));
+    const targeted = selected([favorites.replaceAll('/', '\\')]);
+    expect(targeted.subset).toEqual(expect.arrayContaining([
+      'utils/favoritesLandingContract.test.js', 'utils/favoritesTagDrillContract.test.js',
+      chapterSuite,
+    ]));
+    expect(targeted.reasons[chapterSuite]).toEqual([expect.stringMatching(/^bprime-page:/)]);
+    expect(targeted.uncovered).toEqual([]);
+    expect(hasFallback(targeted)).toBe(false);
+    expect(targeted.subset).not.toContain('utils/mentionTailParityBehavior.test.js');
+    const unknown = page('profile', 'not-mapped');
+    const fallback = selected([favorites, unknown]);
+    expect(fallback.uncovered).toContain(unknown);
+    expect(hasFallback(fallback)).toBe(true);
+    expect(hasFallback(selected([page('profile', 'settings')]))).toBe(true);
+    expect(hasFallback(selected([favorites, ['utils/format', 'uts'].join('.')]))).toBe(true);
+  });
+
   test('M2: 两条结构性兜底边逐条放大成全跑（pages.json / 门脚本），且原因行点名是哪条边', () => {
     const cases = [
       ['pages.json', 'page-set'],
@@ -374,7 +402,7 @@ describe('#2034 行为腿受影响子集：映射（node 工具真跑，JSON 面
   //  ① 读集合的套件全部入选；② 子集严格小于全量（不再退化）；③ 子集非空（不以「没跑」当绿）；
   //  ④ bprime-always 仍在（防「关 b′ 换小子集」的假绿回归）。
   test('M2b: 改 utils/*.test.js ⇒ 只纳入读套件集合的套件，不再退化成全量（#2312）', () => {
-    const { status, json } = toolJson(['utils/format.test.js']);
+    const { status, json } = toolJson(['utils/helpCenterContract.test.js']);
     expect(status).toBe(0);
     expect(json.total).toBeGreaterThan(0);
     expect(json.subset.length).toBeGreaterThan(0);          // 非空
@@ -387,8 +415,8 @@ describe('#2034 行为腿受影响子集：映射（node 工具真跑，JSON 面
     for (const s of tagged) expect(json.subset).toContain(s);
     // 每条 suite-set 理由都点名被改的那个文件，且被改文件本身不是读集合者时不进子集
     const flat = Object.values(json.reasons).flat();
-    expect(flat.some((r) => r.startsWith('suite-set:format.test.js'))).toBe(true);
-    expect(json.subset).not.toContain('utils/format.test.js');
+    expect(flat.some((r) => r.startsWith('suite-set:helpCenterContract.test.js'))).toBe(true);
+    expect(json.subset).not.toContain('utils/helpCenterContract.test.js');
     // b′ 常驻仍在（对照实验：关掉 b′ 会让某些改动集子集归零 ⇒ 假绿）
     expect(flat.some((r) => r.startsWith('bprime-always:'))).toBe(true);
   });
@@ -399,6 +427,56 @@ describe('#2034 行为腿受影响子集：映射（node 工具真跑，JSON 面
     expect(json.subset.length).toBeLessThan(json.total);
     expect(json.subset).toContain('utils/jestSplitContract.test.js');
     expect(json.subset.length).toBeGreaterThan(0);
+  });
+
+  test('改行为套件自身时，精确选中该套件而不扩大为全量', () => {
+    const suite = 'utils/recruitDisplayBehavior.test.js';
+    for (const changed of [suite, `training-app/叉车维修培训学员端跨端应用/${suite}`, suite.replace(/\//g, '\\')]) {
+      const { status, json } = toolJson([changed]);
+      expect(status).toBe(0);
+      expect(json.subset).toContain(suite);
+      expect(json.subset.length).toBeLessThan(json.total);
+    }
+  });
+
+  test('行为套件绝对路径选中自身，Windows 下忽略大小写', () => {
+    expect.hasAssertions();
+    const suite = 'utils/recruitDisplayBehavior.test.js';
+    const absolute = path.join(ROOT, suite);
+    const { status, json } = toolJson([process.platform === 'win32' ? absolute.toLowerCase() : absolute]);
+    expect(status).toBe(0);
+    expect(json.subset).toContain(suite);
+  });
+
+  // 样例不是本套件的源码依赖，避免路径字面量被扫描成真实依赖。
+  const recruitSource = ['utils/recruitDisplay', 'uts'].join('.');
+  test('只改招聘源码应选中业务套件，不应选中映射测试自身', () => {
+    const { status, json } = toolJson([recruitSource]);
+    expect(status).toBe(0);
+    expect(json.subset).toContain('utils/recruitDisplayBehavior.test.js');
+    expect(json.subset).not.toContain('utils/behaviorSubsetBehavior.test.js');
+    expect(json.uncovered).toEqual([]);
+  });
+
+  test('未映射的改动逐项提示，常驻套件和其他文件的命中不能掩盖它', () => {
+    const unknown = 'training-app/叉车维修培训学员端跨端应用/DOES-NOT-EXIST.zzz';
+    const suite = 'utils/recruitDisplayBehavior.test.js';
+    const { status, json } = toolJson([unknown, recruitSource, suite]);
+    expect(status).toBe(0);
+    expect(json.subset).toContain(suite);
+    expect(json.uncovered).toContain(unknown);
+    expect(json.uncovered).not.toContain(recruitSource);
+    expect(json.uncovered).not.toContain(suite);
+    expect(json.explain.join('\n')).toContain(unknown);
+  });
+
+  test('父目录路径直接命中时不应同时提示未覆盖', () => {
+    const file = ['dev-finish', 'ps1'].join('.');
+    const changed = `../${file}`;
+    const { status, json } = toolJson([changed]);
+    expect(status).toBe(0);
+    expect(json.subset.some((s) => json.reasons[s].includes(`direct:${file}`))).toBe(true);
+    expect(json.uncovered).not.toContain(changed);
   });
 
   test('M3: 空改动清单 ⇒ 非零退出且 stdout 为空（0 套件不许长得像绿）', () => {
@@ -602,8 +680,10 @@ describe('#2034 行为腿受影响子集：脚本接线（读源码，钉「不�
     expect(branch).toContain('$changedBehaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })');
     expect(branch).not.toContain('npm run test:behavior --');
     // 参数只从 package.json 读一次，不演 shell 串接；失败时保留显式抛出，不空跑。
-    expect(src).toMatch(/function Get-BehaviorJestRunner \{/);
-    const resolver = src.slice(src.indexOf('function Get-BehaviorJestRunner {'), src.indexOf('\nfunction Test-HeadDriftedSince'));
+    expect(src).toContain('lib/dev-finish-jest.ps1');
+    const jestModule = readText(path.join(ROOT, 'scripts', 'lib', 'dev-finish-jest.ps1'));
+    expect(jestModule).toMatch(/function Get-BehaviorJestRunner \{/);
+    const resolver = jestModule.slice(jestModule.indexOf('function Get-BehaviorJestRunner {'), jestModule.indexOf('\nfunction Test-HeadDriftedSince'));
     expect(resolver).toContain('if ($behaviorScript -notmatch');
     expect(resolver).toContain('Get-WtJestEntryPath -NodeModules $nodeModules');
     expect(resolver).toContain('Test-Path -LiteralPath $jestEntry -PathType Leaf');

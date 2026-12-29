@@ -127,11 +127,11 @@ npm run test:unit:gate        # = dev-finish.ps1 -UnitGate，两腿：test:unit 
 两腿都跑完才退出，退出码取**先红者**（一条腿红不掐掉另一条腿的判读信息，与 CI 的 `fail-fast: false` 同一取舍）；产物固定落 `.ci-verify/test-unit.log` / `.ci-verify/test-behavior.log`，红跑另留 `*-failure.txt`。结果行：
 
 ```text
-TEST_UNIT_RESULT exit=… suites=… suitesFailed=… tests=… testsFailed=… time=… wall=… log=… head=… dirty=…
-TEST_BEHAVIOR_RESULT exit=… suites=… suitesFailed=… tests=… testsFailed=… time=… wall=… log=… head=… dirty=…
+TEST_UNIT_RESULT exit=… suites=… suitesFailed=… tests=… testsFailed=… time=… wall=… log=… head=… dirty=… … testsPassed=… testsSkipped=… testsTodo=… processExit=… status=…
+TEST_BEHAVIOR_RESULT exit=… suites=… suitesFailed=… tests=… testsFailed=… time=… wall=… log=… head=… dirty=… … testsPassed=… testsSkipped=… testsTodo=… processExit=… status=…
 ```
 
-- `exit=` 是**唯一判据**；`wall=` 是墙钟秒，`head=` 是提交，`dirty=` 是整棵树。
+- `processExit=` 是原始进程退出码，`exit=` 是本腿最终退出码。`status=passed` 才是全过；`partial` 表示有跳过或待办，需核对 `testsSkipped`、`testsTodo` 和平台范围；`failed` / `incomplete` 非绿。核对 `planned`、`completed` 和 `missing`，续跑不能代替整腿。`wall=` 是墙钟秒，`head=` 是提交，`dirty=` 是整棵树。
 - 读到 `?` 表示该字段没读到，不当作 0 或绿。
 - 2026-11-08 现测两腿结果：unit `wall=27s`、behavior `wall=851s`，两腿总耗时 `wall=879s`；套件数现测，不写死在文档或断言里。
 
@@ -164,7 +164,7 @@ TEST_BEHAVIOR_RESULT exit=… suites=… suitesFailed=… tests=… testsFailed=
 | 误判 | 判据 |
 | --- | --- |
 | 「跑了两分钟没输出 = 卡死」 | 看心跳 / `HX_BUSY` 行；无心跳且超过预期时长才算卡死 |
-| 「最后一行是红的 = 这轮失败」 | 只看 `exit=`；日志尾部可能只是子步骤的 warning |
+| 「最后一行是红的 = 这轮失败」 | 看结果行的 `exit=` 和 `status`，`partial` 不是全过；日志尾部可能只是子步骤的 warning |
 | 「红了一定是 flake」 | 同 head 单套件重跑一次；仍红就是真红，别改判 |
 
 ### ③ 门的出口：两腿 × 入口与结果行（gate / local / changed 三档）
@@ -177,7 +177,7 @@ TEST_BEHAVIOR_RESULT exit=… suites=… suitesFailed=… tests=… testsFailed=
 
 ### 本地收口走行为腿子集（#2034 立，ADR-0046 步骤 3 的唯一入口）
 
-`npm run test:unit:changed` = 接线全量 + 行为**受影响子集**。子集边界由 `behavior-suite-deps.mjs` 算，reason 边只认：`direct:` / `import-closure:` / `dir:` / `bprime-always:` / 兜底 `gate-script:` / `suite-set:` / `page-set:`。必须带 `-i` 串行；空结果或算不出 = **非绿**，不许贴评论冒充验收。
+`npm run test:unit:changed` = 接线全量 + 行为**受影响子集**。子集边界由 `behavior-suite-deps.mjs` 算，reason 边只认：`direct:` / `import-closure:` / `dir:` / `bprime-always:` / `bprime-page:`（仅改已命中业务套件的页面时保留页面变异） / 兜底 `gate-script:` / `suite-set:` / `page-set:`。必须带 `-i` 串行；空结果或算不出 = **非绿**，不许贴评论冒充验收。
 
 ### ② 门的 env-blocked：三分语义与处置（历史账；② 已于 #2320 退役）
 

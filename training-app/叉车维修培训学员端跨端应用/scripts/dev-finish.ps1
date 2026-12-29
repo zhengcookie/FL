@@ -186,60 +186,14 @@ function Write-Result {
     else { Write-Host "  ❌ $Msg" -ForegroundColor Red }
 }
 
-function Get-BehaviorJestRunner {
-    <#
-      把 package.json 的 test:behavior 转成逐套件行为腿的执行器（不经过 npm 启动包装器）：
-      直接以当前 Node 入口运行本树本地 Jest，参数仍从 package.json 原样取，再追加
-      `--runTestsByPath`。只在腿开始前解析一次，仍由既有 Invoke-BehaviorLeg 逐套件起进程。
-      入口路径与初始化脚本同源（scripts/lib/wt-bootstrap.ps1，按工程目录定位）；
-      依赖缺失时抛出，绝不能以空套件或零退出假装通过。
-    #>
-    [OutputType([string])]
-    param([Parameter(Mandatory = $true)][string]$ProjectDir)
-    $pkgPath = Join-Path $ProjectDir 'package.json'
-    if (-not (Test-Path -LiteralPath $pkgPath -PathType Leaf)) { throw "test:behavior 找不到 package.json：$pkgPath" }
-    $pkg = [System.IO.File]::ReadAllText($pkgPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-    $behaviorScript = "$($pkg.scripts.'test:behavior')"
-    # 这里只承载已有的单一命令；不模拟 shell 的管道 / 串接 / 重定向 / 变量展开。
-    if ($behaviorScript -notmatch '^\s*jest(?:\s+([^&|<>^%()\r\n]*))?$') {
-        throw "package.json test:behavior 须是单条 jest 命令，不能含 shell 管道、串接、重定向或变量：$behaviorScript"
-    }
-    $jestArgs = "$($Matches[1])".Trim()
-    if (-not (Get-Command 'Get-WtJestEntryPath' -CommandType Function -ErrorAction SilentlyContinue)) {
-        $initLib = Join-Path $ProjectDir 'scripts\lib\wt-bootstrap.ps1'
-        if (-not (Test-Path -LiteralPath $initLib -PathType Leaf)) { throw "找不到 Jest 入口真源：$initLib" }
-        . $initLib
-    }
-    $nodeModules = Join-Path $ProjectDir 'node_modules'
-    $jestEntry = Get-WtJestEntryPath -NodeModules $nodeModules
-    if (-not (Test-Path -LiteralPath $jestEntry -PathType Leaf)) {
-        throw "test:behavior 需要本树本地 Jest 入口：$jestEntry（依赖未安装或树未初始化）"
-    }
-    $node = @(Get-Command node -CommandType Application -ErrorAction SilentlyContinue) | Select-Object -First 1
-    if ($null -eq $node -or -not $node.Source) { throw 'test:behavior 找不到 Node 可执行程序' }
-    $runner = '"' + $node.Source + '" "' + $jestEntry + '"'
-    if ($jestArgs) { $runner += ' ' + $jestArgs }
-    return $runner
+function Write-JestCompletion {
+    param($Unit, $Behavior, [string]$Message)
+    if ($Unit.Status -eq 'partial' -or $Behavior.Status -eq 'partial') {
+        Write-Host '两腿执行结束，含跳过或待办；不是全部用例通过，请核对结果行。' -ForegroundColor Yellow
+    } else { Write-Result $true $Message }
 }
 
-function Test-HeadDriftedSince {
-    <# P0：验收开始和结束 SHA 不一致 ⇒ 读数行绑定的不是结束时的树，不能当完成证据。
-       返回 $true = HEAD 已变 / 无法确认未变（调用方判未过）。
-       2026-12-15：开始或结束任一侧取不到 SHA ⇒ 无法证明读数绑定到同一棵树 ⇒ 判红（原先是不判红，空 SHA 会让 P0 静默失效）。 #>
-    param([string]$ProjectDir, [string]$HeadSha)
-    $now = Get-HeadSha -ProjectDir $ProjectDir
-    if (-not $now -or -not $HeadSha) {
-        Write-Host ''
-        Write-Host "  ❌ 取不到 HEAD（开始 '$HeadSha' → 现在 '$now'）：无法证明读数行绑定到同一棵树，按未过处理。" -ForegroundColor Red
-        return $true
-    }
-    if ($now -ne $HeadSha) {
-        Write-Host ''
-        Write-Host "  ❌ HEAD 在验收期间变了（开始 $($HeadSha.Substring(0, 7)) → 现在 $($now.Substring(0, 7))）：这次读数行不能绑定到结束时的树。" -ForegroundColor Red
-        return $true
-    }
-    return $false
-}
+. (Join-Path $PSScriptRoot 'lib/dev-finish-jest.ps1')
 
 <#
 .SYNOPSIS
@@ -288,7 +242,9 @@ function New-TestFailureSummary {
     $lines = @($Output -split "\r?\n")
 
     # jest 的四行汇总（`Test Suites:` / `Tests:` / `Snapshots:` / `Time:`）—— 总量面
-    $summary = @($lines | Where-Object { $_ -match '^\s*(?:Test Suites?|Tests|Snapshots|Time):\s' })
+    $summary = @(foreach ($label in 'Test Suites?', 'Tests', 'Snapshots', 'Time') {
+        $lines | Where-Object { $_ -match "^\s*${label}:\s" } | Select-Object -Last 1
+    })
 
     # 失败套件行：`FAIL utils/x.test.js (7.421 s)`。**必须整行去重** ——
     # 本机实测（`.scratch/1526/full-raw.txt`，sha256=825BFA0A…4940，244 行；该探针产物不入仓，
@@ -303,7 +259,7 @@ function New-TestFailureSummary {
     $seenSuite = [System.Collections.Generic.HashSet[string]]::new()
     $suites = [System.Collections.Generic.List[string]]::new()
     $dupSuites = 0
-    foreach ($l in @($lines | Where-Object { $_ -match '(?:^|\s)FAIL\s+\S+\.test\.' })) {
+    foreach ($l in @($lines | Where-Object { $_ -cmatch '^\s*FAIL\s+\S+\.test\.' })) {
         $k = "$($l)".Trim()
         if ($seenSuite.Add($k)) { $null = $suites.Add($k) } else { $dupSuites++ }
     }
@@ -485,7 +441,7 @@ function New-TestFailureSummary {
         $head += '若为脏树所致，先 git stash / 提交后复跑确认，不要当代码回归修（本次有未提交改动，见下方「可能相关」，不作判据）。'
     }
     $head += @(
-        "dev-finish 单元测试失败摘要（jest exit=$ExitCode，生成于 $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))）"
+        "dev-finish 单元测试失败摘要（exit=$ExitCode，生成于 $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))）"
         '本文件是人读出口，不作门禁输入：判定仍以单元测试的 exit code 为准。'
         ''
     )
@@ -544,15 +500,15 @@ function New-TestFailureSummary {
     $keepCases = @($cases | Select-Object -First $MaxEntries)
     $keepNotes = @($notes | Select-Object -First $MaxEntries)
     # 丢最后一条（丢到空就停在这一段），三段共用一个收缩器，别再抄三份
-    $shrink = { param($arr) @(if (@($arr).Count -le 1) { @() } else { $arr[0..(@($arr).Count - 2)] }) }
+    $shrink = { param($arr) if ($arr.Count -gt 1) { $arr[0..($arr.Count - 2)] } }
     $text = & $assemble $keepSuites $keepCases $keepNotes $null
     # 超预算 ⇒ 按 **套件级说明 → 失败用例 → 失败套件** 的顺序整条丢（汇总段永远不丢：它给出
     # 「总共红了几条」这一层，丢了就只剩一份看不出规模的清单），每一步都**明说**各丢了几条 ——
     # 静默截断等于换一种「看不见」。三段都丢光仍超（表头 + 汇总本身太大）⇒ 交给下面的硬裁剪。
     while ($utf8.GetByteCount($text) -gt $MaxBytes) {
-        if (@($keepNotes).Count -gt 0) { $keepNotes = & $shrink $keepNotes }
-        elseif (@($keepCases).Count -gt 0) { $keepCases = & $shrink $keepCases }
-        elseif (@($keepSuites).Count -gt 0) { $keepSuites = & $shrink $keepSuites }
+        if (@($keepNotes).Count -gt 0) { $keepNotes = @(& $shrink $keepNotes) }
+        elseif (@($keepCases).Count -gt 0) { $keepCases = @(& $shrink $keepCases) }
+        elseif (@($keepSuites).Count -gt 0) { $keepSuites = @(& $shrink $keepSuites) }
         else { break }
         $hidden = @()
         if ($notes.Count - @($keepNotes).Count -gt 0) { $hidden += "$($notes.Count - @($keepNotes).Count) 条套件级说明" }
@@ -607,279 +563,7 @@ function New-TestFailureSummary {
     }
 }
 
-<#
-.SYNOPSIS
-    把一次**全量单测门**的运行落盘成两件产物（完整日志 + 红跑的人读摘要），并组出一行可复算的机检行
-    （#1546，2026-10-05）。
-
-.DESCRIPTION
-    存在理由：#1526 只把「单元测试（契约子集）」那一步的失败详情留住了；全量那一条（`npm run test:unit`）
-    **至今没有落盘脚本** —— 终端滚过去就没了，调用方拿到的只有 exit code。于是「刚才哪个红了」只能
-    **再跑几分钟**（票 #1546 打的正是 #1545 读数里的 C1 那一档：为重看失败原因而重跑）。
-
-    六条硬口径，逐条都是可断言的：
-      · **日志恒定落盘，且落的是原文** —— 绿跑也要有日志：它是「这道门真的跑过、结论确实是 0」的唯一物证
-        （④ 的两条门脚本同形：先写 `.ci-verify/kotlin-all.log`，再打结论行）。
-      · **摘要只随红跑产生** —— 复用 `New-TestFailureSummary`，它自己保证 `ExitCode=0` 直接返回、不碰文件系统。
-        一份「长得像证据」的绿跑镜像文件正是本仓防的形态。
-      · **陈旧摘要要指名** —— 摘要路径是固定的，所以**下一次绿跑不会覆盖上一跑留下的那份红摘要**；而本票回答的
-        是「**刚才**哪个红了」，「刚才」完全可能是这一次绿跑（什么都没红）。既不删（`.ci-verify/` 里的东西在本仓
-        是判据输入，删了不可复算）也不装看不见 ⇒ 绿跑遇到磁盘上还有摘要时，机检行写 `staleSummary=<那份的 mtime>`。
-      · **日志本体不被按内容 hash 折叠** —— 机检行引用的是**路径**，不是内容的摘要值：结论行可以被 sha 绑定，
-        但事后复核靠的是日志文件本体（#1522 那条「同 sha 只留一份日志」的候选已撤销并在册）。
-      · **不判成败、不新增第二个绿面** —— 本函数把传入的 `$ExitCode` **原样**写进机检行，不产出任何
-        「绿/红」的新结论；调用方的判定仍然是且只是那一个退出码。
-      · **机检行要能指着「哪一棵树的哪一个状态」跑出来的**（#1556）—— 尾部两枚 `head=<sha>` / `dirty=clean|dirty`。
-        没有它们，「引用上一次落盘的机检行」就退化成「引用一段会话记忆」：#1545 §8.3 的 C2 四档判据要靠这一行
-        回答「上一次那行结论覆盖的是不是当前这份内容」，而当时那一行既不记 sha 也不记工作树脏净
-        （sha 只出现在 `-PostToPr` 那条评论正文的 `- commit:` 行里）。两枚**只是可见性**：取不到写 `?`，
-        既不省略字段也不补空串（与 `missing=` 同口径），也不参与任何判红路径。
-
-      · **腿要写进首 token**（#1702）—— ③ 门拆成两跑：接线腿（`npm run test:unit`，纯逻辑 / 接线守护）与
-        行为腿（`npm run test:behavior`，现场执行被测面的行为守护）。两腿的结论行必须能按首 token 分流
-        （`TEST_UNIT_*` / `TEST_BEHAVIOR_*`），否则「哪一腿绿了」只能靠日志顺序猜；它与 `mode=` 正交，
-        四个组合各有其名，同一个 token 不答两个问题。
-
-    机检行的数字全部取自本次输出**自己的**汇总行（`Test Suites:` / `Tests:` / `Time:`），所以拿着日志
-    就能重算出同一串 —— 这是票面「机检行可复算」的落点。抓不到的字段**点名**写进 `missing=`，
-    不静默补 0（补 0 是把「读不出」伪装成「没红」）。
-
-    纯函数边界：唯一**写**副作用是写 `$LogPath` 与（仅红跑）`$SummaryPath` 两个文件；除此之外只读
-    `$SummaryPath` 自己的 mtime（只为指名陈旧摘要，不删不改）；不跑 jest、不读工作树源码、
-    不取锁、不碰设备 ⇒ 可被 `utils/devFinishContract.test.js` 用 AST 抽函数定义后**真执行**并断言产物。
-#>
-function Write-UnitGateArtifacts {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyString()][string]$Output,
-        [Parameter(Mandatory = $true)][string]$LogPath,
-        [Parameter(Mandatory = $true)][string]$SummaryPath,
-        [int]$ExitCode = 0,
-        [int]$MaxBytes = 2048,
-        [int]$DurationSeconds = 0,
-        # 机检行里显示的引用（默认用绝对路径）。调用点传仓内相对形（`.ci-verify/test-unit.log`），
-        # 于是**终端打的那一行**与**贴进 PR 评论的那一行**逐字相同 —— 评论里的绝对本地路径没有读者能打开。
-        [string]$LogRef = '',
-        [string]$SummaryRef = '',
-        # 引用性两枚（#1556）：由**调用点**喂进来 —— 函数本体不去跑 git，那是上面「纯函数边界」那条承诺，
-        # 也是这套守护能把值种成任意固定串再断言产物的前提（`utils/devFinishContract.test.js` U11–U14）。
-        # sha 的取法只有一份：调用方用 `lib/gate-common.ps1` 的 `Get-HeadSha`，本文件不自定义。
-        # 取不到就传空串 ⇒ 机检行写 `head=?` / `dirty=?`；`$WorktreeState` 只认 `clean` / `dirty` 两个字面值，
-        # 其余（含带空格的串）一律归一为 `?` —— 机检行是一行 `key=value`，不能被输入撑成两行。
-        [string]$HeadSha = '',
-        [string]$WorktreeState = '',
-        # #1996：脏树关联（只作可见性，不作判据）。与 HeadSha / WorktreeState 同一条边界 ——
-        # `git status --porcelain` 的原文由**调用点**喂进来，本函数不跑 git；原样转交摘要件，
-        # **不进机检行**（机检行字段语义零变化）。
-        [string[]]$DirtyFiles = @(),
-        [string]$ProjectDir = '',
-        # 机检行身份（#1654）：'gate' = 全量门（`npm run test:unit`，-i 串行）发 `TEST_UNIT_RESULT`；
-        # 'local' = 本地快路径（`npm run test:unit:local`，并行）发 `TEST_UNIT_LOCAL_RESULT` 且多带
-        # 一枚 `mode=local`。两行**必须可判读地区分**（票面验收①）：Select-String 按首 token 就能分流，
-        # 不会把快路径的绿算到全量门头上。默认 'gate' ⇒ 既有调用点（-UnitGate 分支）逐字节不变。
-        # 'changed'（#2034）= 本地收口的行为腿**受影响子集**：发 `TEST_UNIT_CHANGED_RESULT` /
-        # `TEST_BEHAVIOR_CHANGED_RESULT` + `mode=changed`。它跑的套件比全量少 ⇒ **绝不能**与 gate 同 token，
-        # 否则一次子集绿会被读成「③ 门全量绿」（这正是本仓反复出现的假绿形态）。
-        [ValidateSet('gate', 'local', 'changed')]
-        [string]$Mode = 'gate',
-        # 腿（#1702，2026-10-18）：'unit' = 接线腿（`npm run test:unit`）；'behavior' = 行为腿
-        # （`npm run test:behavior`）。首 token 由「腿 × 模式」共同决定，默认 'unit' ⇒ 既有调用点逐字节不变。
-        [ValidateSet('unit', 'behavior')]
-        [string]$Leg = 'unit',
-        # ---- #1994：行为腿看门狗的读数（**只增不改**：默认分支/默认腿的机检行逐字节不变）----
-        # 这些字段只在 `-Leg behavior` 时出现在行里；取不到就写 `?`（与 `missing=` 同口径），
-        # 不省略、不补 0。它们**不参与任何判红路径** —— 判据仍只有调用方手里那个退出码。
-        [string]$StalledSuite = '',
-        [string]$StalledReason = '',
-        [int]$ResumeFrom = 0,
-        [int]$PlannedSuites = -1,
-        [int]$CompletedSuites = -1,
-        # ---- #2179（ADR-0052 决策 6 / 波 3a 前置）：这一腿**发现**了多少套件 ----
-        # 口径 = 该腿 config 现测 `--listTests` 的计数，**子集过滤之前**（见 Invoke-BehaviorLeg）。
-        # 只在 `-Mode changed` 的读数行里出现 —— 门 / 本地两档的行逐字节不变。
-        # 取不到写 `?`（与 planned= / missing= 同口径），不补 0：`discovered=0` 在校验器里判红
-        # （测试配置失效 / 发现异常），补 0 等于把「不知道」说成「零条」。
-        [int]$DiscoveredSuites = -1,
-        [int]$Stalls = 0,
-        [int]$StallLimitSeconds = 0,
-        [int]$LegTimeoutSeconds = -1
-    )
-    $utf8 = [System.Text.Encoding]::UTF8
-    $lines = @($Output -split "\r?\n")
-
-    # ---- 1) 汇总行取数：取**最后**一条 ----
-    # jest 的失败详情里可能把同名的行再引一遍（#1526 实测过「同一个套件的整块详情出现两遍」），
-    # reporter 收尾打的那一份在最后 ⇒ 取最后一条才不会把「详情里的引用」当成总量。
-    $lastMatch = {
-        param([string]$Pattern)
-        @($lines | Where-Object { $_ -match $Pattern } | Select-Object -Last 1)
-    }
-    $suiteLine = & $lastMatch '^\s*Test Suites?:\s'
-    $testLine = & $lastMatch '^\s*Tests:\s'
-    $timeLine = & $lastMatch '^\s*Time:\s'
-
-    # 「有这一行但没有 `N failed`」= jest **省略了零值类别**（绿跑只打 `3000 passed, 3000 total`），
-    # 读成 0；「整行都没有」才是输出形态变了 ⇒ 交给你看的那份日志，不许在这里替它编一个数。
-    $grab = {
-        param([string]$Line, [string]$Label)
-        if (@($Line).Count -eq 0 -or [string]::IsNullOrWhiteSpace("$Line")) { return $null }
-        $m = [regex]::Match("$Line", "(\d+)\s+$Label")
-        if ($m.Success) { return [int]$m.Groups[1].Value }
-        return 0
-    }
-    # `Tests: ?` / `Test Suites: ?` 是行为腿看门狗在「被 kill 的套件拿不到汇总」时写的**显式未知**
-    # （#1994）。它与「有行但没有某类别」（jest 省略零值）是两件事：后者读成 0，前者必须读成「读不出」，
-    # 否则 `tests=?` 会退化成 `tests=0` —— 把「不知道」伪装成「零条」。只有整行正文是 `?` 才算未知。
-    $unknownLine = { param([string]$Line) if ([string]::IsNullOrWhiteSpace("$Line")) { return $false }; return ("$Line".Trim() -match ':\s*\?\s*$') }
-    $suitesFailed = $(if (& $unknownLine "$suiteLine") { $null } else { & $grab $suiteLine 'failed' })
-    $suitesTotal = $(if (& $unknownLine "$suiteLine") { $null } else { & $grab $suiteLine 'total' })
-    $testsFailed = $(if (& $unknownLine "$testLine") { $null } else { & $grab $testLine 'failed' })
-    $testsTotal = $(if (& $unknownLine "$testLine") { $null } else { & $grab $testLine 'total' })
-    $timeText = ''
-    if (@($timeLine).Count -gt 0 -and -not [string]::IsNullOrWhiteSpace("$timeLine")) {
-        $timeRaw = ("$timeLine" -replace '^\s*Time:\s*', '').Trim()
-        # `Time:` 行的本体是「本次测量值」；jest 会在它后面挂一条 `, estimated 814 s` —— 那是**对下一跑的预估**
-        # （2026-10-05 实测：一次 287.673 s 的绿跑挂着 `estimated 814 s`，因为上一跑真的跑了 813.602 s）。
-        # 预估不是本次耗时，也不该混进一个 `key=value` 的机检 token 里 ⇒ 只取 `数 + s`，且它仍是日志里那一行的**前缀**
-        # ⇒ 「拿日志复算」这条不因为归一而失效。整行读不出来时退回原文（去掉空白），不静默丢弃。
-        $tm = [regex]::Match($timeRaw, '^([\d.]+\s*s)')
-        $timeText = $(if ($tm.Success) { $tm.Groups[1].Value -replace '\s+', '' } else { $timeRaw -replace '\s+', '' })
-    }
-
-    $missing = [System.Collections.Generic.List[string]]::new()
-    if ($null -eq $suitesTotal) { $missing.Add('suites') }
-    if ($null -eq $testsTotal) { $missing.Add('tests') }
-    if ([string]::IsNullOrWhiteSpace($timeText)) { $missing.Add('time') }
-
-    # ---- 2) 摘要：绿跑不落（由 `New-TestFailureSummary` 自身保证），红跑落 ----
-    # 摘要落盘**失败不能改变门的结果**：判据仍是调用方手里的那个退出码，所以这里 catch 而不是让它外抛；
-    # 但也不能静默 —— 外抛或 catch 都要在机检行里留名（`summaryError=`）。
-    $summary = $null
-    $summaryError = ''
-    try {
-        $summary = New-TestFailureSummary -Output $Output -Path $SummaryPath -ExitCode $ExitCode -MaxBytes $MaxBytes -DirtyFiles $DirtyFiles -ProjectDir $ProjectDir
-    }
-    catch {
-        $summaryError = "$($_.Exception.Message)" -replace '\s+', ' '
-        if ($summaryError.Length -gt 120) { $summaryError = $summaryError.Substring(0, 120) }
-    }
-    # **陈旧摘要要指名**：摘要是「那一次红跑」的产物，路径固定 ⇒ 下一次绿跑不会覆盖它，它会留在原处。
-    # 本票要回答的是「**刚才**哪个红了」，而「刚才」可能是这一次绿跑（什么都没红）—— 拿上一跑的摘要回答
-    # 这一跑，比不落盘更坏。所以绿跑遇到磁盘上还留着摘要时：**不删**（`.ci-verify/` 里的东西在本仓是判据输入，
-    # 删了不可复算），而是在机检行里把它的时间戳点出来，让读的人知道那不是本次的产物。
-    $staleSummary = ''
-    if ($null -eq $summary -and -not $summaryError -and (Test-Path -LiteralPath $SummaryPath -PathType Leaf)) {
-        # 只认**文件**：写失败时那一条路径可能是别的形态（守护 U6 就故意把它种成一个目录），
-        # 报「陈旧摘要」会把「写不进去」说成「上次红过」—— 两件事必须分开有名。
-        # 时间戳取**无空格**形态：机检行是 `key=value` 空格分隔的一行，值里不能夹空格
-        $staleSummary = ([System.IO.File]::GetLastWriteTime($SummaryPath)).ToString('yyyyMMdd-HHmmss')
-    }
-
-    $logRef = $(if ($LogRef) { $LogRef } else { $LogPath })
-    $summaryRef = $(if ($null -eq $summary) { 'none' } elseif ($SummaryRef) { $SummaryRef } else { $SummaryPath })
-
-    # ---- 3) 机检行 ----
-    # 身份首 token（#1654）：'local' 发独立 token `TEST_UNIT_LOCAL_RESULT` 并多带一枚 `mode=local`；
-    # 'gate' 维持 `TEST_UNIT_RESULT` 原样（既有读者 / 守护按旧形态读到的行逐字节不变）。
-    # 首 token = 腿 × 模式（#1702）：接线腿逐字节沿用 `TEST_UNIT_*`（既有读者 / 守护按旧形态读到的行不变），
-    # 行为腿换成 `TEST_BEHAVIOR_*` —— 「哪一腿」与「门还是本地」是两问，一个 token 只答一问。
-    $isLocal = ($Mode -eq 'local')
-    $isChanged = ($Mode -eq 'changed')
-    $legToken = $(if ($Leg -eq 'behavior') { 'BEHAVIOR' } else { 'UNIT' })
-    $headToken = "TEST_${legToken}_" + $(if ($isLocal) { 'LOCAL_RESULT' } elseif ($isChanged) { 'CHANGED_RESULT' } else { 'RESULT' })
-    $show = { param($v) $(if ($null -eq $v) { '?' } else { "$v" }) }
-    # 引用性两枚的归一（#1556）：`head=` 只收「非空且不含空白」的串，`dirty=` 只收 `clean` / `dirty` 两个字面值，
-    # 其余一律 `?`。取不到时**保留字段**写 `?` —— 省略字段或补空串都会让「上一次那行」变得不可比，
-    # 那正是本件要消灭的形态（取舍与 `missing=` 同一条）。两枚都不参与任何判红路径。
-    # ⚠️ 枚举比较用 `-ccontains`（**区分大小写**）：PowerShell 的 `-contains` 对 `'CLEAN'` 也返回真，
-    #    于是同一枚字段可能出现两种写法 —— 而按 `dirty=clean` 收窄读的人（脚本、grep、下一个会话）
-    #    会把它当成「没有这一腿」。枚举的含义就是**只有这一种写法**。
-    $headText = $(if ($HeadSha) { "$HeadSha".Trim() } else { '' })
-    if (-not $headText -or $headText -match '\s') { $headText = '?' }
-    $dirtyText = $(if (@('clean', 'dirty') -ccontains $WorktreeState) { $WorktreeState } else { '?' })
-    $parts = @(
-        $headToken
-        "exit=$ExitCode"
-        "suites=$(& $show $suitesTotal)"
-        "suitesFailed=$(& $show $suitesFailed)"
-        "tests=$(& $show $testsTotal)"
-        "testsFailed=$(& $show $testsFailed)"
-        "time=$(if ($timeText) { $timeText } else { '?' })"
-        "wall=${DurationSeconds}s"
-        "log=$logRef"
-        "summary=$summaryRef"
-        "head=$headText"
-        "dirty=$dirtyText"
-    )
-    if ($isLocal) { $parts += 'mode=local' }
-    # `mode=changed` 同理：子集跑法自报身份，读的人不必去「套件数对不对」里反推它是哪一档。
-    if ($isChanged) {
-        $parts += 'mode=changed'
-        # 波 3a 前置（#2179）：`planned=0` 只有同一行还带 `discovered=N`（N>0）时才合法
-        # （ADR-0052 决策 6）—— 两枚合起来才说明「映射算得为空」+「发现过程本身健康」。
-        # 接线腿在 changed 档跑的是**全量**、没有「计划子集」这回事 ⇒ 它的 planned 就是发现数，两枚同值。
-        if ($Leg -ne 'behavior') {
-            $discoveredText = $(if ($DiscoveredSuites -ge 0) { "$DiscoveredSuites" } else { '?' })
-            $parts += "planned=$discoveredText"
-            $parts += "discovered=$discoveredText"
-        }
-    }
-    # #1994：行为腿的五枚看门狗读数。字段**恒在**（取不到写 `?`）—— 「这一腿有没有卡过」必须能
-    # 从一行机检行回答，不能靠「字段缺席」表达。unit 腿不追加任何字段 ⇒ 既有行逐字节不变。
-    if ($Leg -eq 'behavior') {
-        $parts += "planned=$(if ($PlannedSuites -ge 0) { $PlannedSuites } else { '?' })"
-        $parts += "completed=$(if ($CompletedSuites -ge 0) { $CompletedSuites } else { '?' })"
-        $parts += "resumedFrom=$ResumeFrom"
-        $parts += "stalls=$Stalls"
-        $stallText = $(if ([string]::IsNullOrWhiteSpace($StalledSuite)) { 'none' } else { "$StalledSuite" })
-        # 套件名会进 `key=value` 单行 ⇒ 非法值（带空白）归一为 `?`，绝不把一行撑成两截。
-        if ($stallText -match '\s') { $stallText = '?' }
-        $parts += "stalled=$stallText"
-        if ($StalledReason) { $parts += "stalledReason=$StalledReason" }
-        $parts += "stallLimit=$(if ($StallLimitSeconds -gt 0) { "${StallLimitSeconds}s" } else { '?' })"
-        $parts += "legTimeout=$(if ($LegTimeoutSeconds -gt 0) { "${LegTimeoutSeconds}s" } elseif ($LegTimeoutSeconds -eq 0) { 'off' } else { '?' })"
-        # 波 3a 前置（#2179）：发现数。只在 changed 行出现 ⇒ 行为腿的门 / 本地两形逐字节不变。
-        if ($isChanged) { $parts += "discovered=$(if ($DiscoveredSuites -ge 0) { $DiscoveredSuites } else { '?' })" }
-    }
-    if ($staleSummary) { $parts += "staleSummary=$staleSummary" }
-    if ($missing.Count -gt 0) { $parts += "missing=$(@($missing) -join '|')" }
-    if ($summaryError) { $parts += "summaryError=$summaryError" }
-    $resultLine = $parts -join ' '
-
-    # ---- 4) 日志：原文 + 机检行 ----
-    # 机检行**追加在日志尾部**（④c 同形：`Write-Log "\n$summary"`）⇒ 只拿这一份文件就能既读到
-    # 完整输出、又读到结论行，复算不需要第三个东西。
-    $dir = Split-Path -Parent $LogPath
-    if ($dir) { $null = New-Item -ItemType Directory -Force -Path $dir }
-    [System.IO.File]::WriteAllText($LogPath, ($Output + "`r`n" + $resultLine + "`r`n"), [System.Text.UTF8Encoding]::new($false))
-
-    return [pscustomobject]@{
-        ResultLine   = $resultLine
-        LogPath      = $LogPath
-        LogBytes     = ([System.IO.File]::ReadAllBytes($LogPath)).Length
-        ExitCode     = $ExitCode
-        SuitesTotal  = $suitesTotal
-        SuitesFailed = $suitesFailed
-        TestsTotal   = $testsTotal
-        TestsFailed  = $testsFailed
-        Time         = $timeText
-        Missing      = @($missing)
-        HeadSha      = $headText
-        WorktreeState = $dirtyText
-        SummaryPath  = $(if ($null -ne $summary) { $summary.Path } else { '' })
-        SummaryBytes = $(if ($null -ne $summary) { $summary.Bytes } else { 0 })
-        SummaryError = $summaryError
-        StaleSummary = $staleSummary
-        Mode         = $Mode
-        DiscoveredSuites = $DiscoveredSuites
-        StalledSuite = $StalledSuite
-        StalledReason = $StalledReason
-        ResumeFrom   = $ResumeFrom
-        PlannedSuites = $PlannedSuites
-        CompletedSuites = $CompletedSuites
-        Stalls       = $Stalls
-    }
-}
+. (Join-Path $PSScriptRoot 'lib/dev-finish-artifacts.ps1')
 
 <#
 .SYNOPSIS
@@ -897,7 +581,8 @@ function Write-UnitGateArtifactReport {
         [Parameter(Mandatory = $true)][string]$SummaryPath
     )
     Write-Host ''
-    Write-Host $Art.ResultLine -ForegroundColor $(if ($Art.ExitCode -eq 0) { 'Green' } else { 'Red' })
+    $color = if ($Art.ExitCode) { 'Red' } elseif ($Art.Status -eq 'partial') { 'Yellow' } else { 'Green' }
+    Write-Host $Art.ResultLine -ForegroundColor $color
     Write-Host "  日志：$LogPath（$($Art.LogBytes) 字节）" -ForegroundColor Yellow
     if ($Art.SummaryPath) {
         # 只报路径与体量，正文留在文件里 —— 终端这一行是给「之后要不要重跑」做决定的，不是给人读详情用的
@@ -906,10 +591,10 @@ function Write-UnitGateArtifactReport {
     elseif ($Art.StaleSummary) {
         # 磁盘上那份是**上一跑**的红摘要（绿跑不覆盖它）。不指出来，就会有人拿它回答「刚才哪个红了」，
         # 而刚才这一次什么都没红 —— 那是把「看不见」换成「看得见但看错」。不删：`.ci-verify/` 在本仓是判据输入。
-        Write-Host "  ⚠️ 本次是绿跑，但 $SummaryPath 还留着 $($Art.StaleSummary) 那一次红跑的摘要 ⇒ 它不是本次结论" -ForegroundColor DarkYellow
+        Write-Host "  ⚠️ $SummaryPath 是 $($Art.StaleSummary) 的失败摘要，不代表本次验证结果。" -ForegroundColor DarkYellow
     }
     if ($Art.SummaryError) {
-        Write-Host "  ⚠️ 摘要未落盘：$($Art.SummaryError)（判定不受影响，照旧只看退出码）" -ForegroundColor DarkYellow
+        Write-Host "  ⚠️ 摘要未落盘：$($Art.SummaryError)（判定不受影响）" -ForegroundColor DarkYellow
     }
     if (@($Art.Missing).Count -gt 0) {
         # 汇总行读不出来 ⇒ 明说读不出来。「缺字段」补 0 就是把「读不出」伪装成「没红」
@@ -939,312 +624,7 @@ function Invoke-GateLegCommand {
     return ($legLines | Out-String)
 }
 
-<#
-.SYNOPSIS
-    跑③门行为腿：**逐套件**驱动 jest，带套件级 stall 看门狗、腿级总超时与断点续跑（#1994）。
-
-.DESCRIPTION
-    为什么按套件起进程（而不是一条 `npm run test:behavior` 跑到底）：「卡住的套件终止后继续下一套件」
-    与「从第 i 个套件继续」这两件事，在**单个** jest 进程内都做不到 —— jest 没有「杀掉一个套件、
-    接着跑下一个」的接口。逐套件起进程后：
-      · 每个套件自己一个进程树 ⇒ 卡住时只 kill 这一棵树，下一套件照常起；
-      · 套件序 = `jest --listTests` 的顺序（与 `-i` 串行执行序同源）⇒ 第 i 个套件是稳定起点；
-      · 每个进程直接运行 package.json 的 **test:behavior** 所指向的本地 Jest 入口，原样展开那条
-        命令的参数，再追加 `--runTestsByPath`；保留 -i 串行、独立进程树、看门狗和断点续跑。
-
-    看门狗口径（一行一个事实，写进日志原文）：
-      · 套件级 stall：某套件自**上次输出**（reporter 的 JEST_SUITE 心跳行 / 任何 stdout/stderr）
-        起超过 `-StallSeconds` ⇒ kill 该套件进程树，记 `JEST_SUITE i=k/N status=STALL secs=…`，
-        继续下一套件；已完成的套件读数照常累加。
-      · 腿级总超时：从第一个套件起超过 `-TotalTimeoutSeconds` ⇒ 停止整腿，记 `stalled=<suite>`
-        （reason=leg-timeout），退出码非零 —— **不给「卡住算绿」**。
-      · 断点续跑：`-ResumeFrom k` ⇒ 跳过 1..k-1，只跑 k..N；输出里写 `JEST_SUITE_RESUME` 行，
-        机检行写 `resumedFrom=k`，拼接读数如实标注（没跑的前缀不装成跑过）。
-      · 子集：`-OnlySuites <相对路径…>` ⇒ 只跑 `--listTests` 里真有的那些（#2034，ADR-0046 步骤 3）；
-        交给我的名字里有任何一个不在清单里 ⇒ 非绿收口并逐个点名 `JEST_SUITE_SUBSET_MISSING`。
-        套件清单的真源不变（还是 `--listTests`），这里只做「从它里面挑」。
-
-    汇总行：逐套件跑完时 jest 只会给「这一套」的 `Test Suites:/Tests:/Time:`；本函数把**本次腿内**
-    的套件数/用例数累加，并在输出末尾拼一份与 jest 同形的汇总行（`Write-UnitGateArtifacts` 取最后
-    一条 ⇒ 机检行语义与拆分前一致）。某个套件被 kill、拿不到它的 `Tests:` 时，**不补 0**：
-    不拼 `Tests:` 行 ⇒ 机检行 `tests=?` + `missing=tests`（与既有 `missing=` 同一口径）。
-
-    纯函数边界：只读套件清单、只写临时输出文件；不改判据、不重试、不吞失败。返回对象的 ExitCode
-    是**本腿**的结论（任一失败/STALL/超时 ⇒ 非零）。
-.#>
-function Invoke-BehaviorLeg {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)][string]$ProjectDir,
-        [Parameter(Mandatory = $true)][string]$Runner,
-        [int]$StallSeconds = 900,
-        [int]$TotalTimeoutSeconds = 5400,
-        [int]$ResumeFrom = 0,
-        # ---- #2034：只跑交给我的那批套件（ADR-0046 步骤 3 的「受影响子集」）----
-        # 空数组 = 不筛（既有调用点逐字节不变）。传了就必须**全部**在 `--listTests` 里出现：
-        # 缺一个即 fail-closed —— 静默跳过会让「少跑了」长得像绿，而 0 套件在本仓正是假绿的经典形态。
-        [string[]]$OnlySuites = @(),
-        [int]$PollMilliseconds = 200
-    )
-    $utf8 = [System.Text.Encoding]::UTF8
-    # #2139：增量解码函数住在采集层库里（该文件零副作用，只有函数定义）。纯字节方案 ⇒ 无需跨块状态。
-    # 幂等加载（#2175）：本函数只用 Read-Utf8Chunk，而它运行时才调 Get-Utf8CompletePrefixLength（库 :138）
-    # ⇒ 到位判据取这两个符号；只查一个会把「半加载」读成「已加载」。未到位才走原有的 $PSScriptRoot 加载
-    # （真跑按文件执行 ⇒ 必有值 ⇒ 含「每次调用各自加载」的旧语义在内，生产行为一字不变）；已在当前会话
-    # （守护 harness 在脚本作用域预 dot-source 真库）就跳过 —— 被 AST 抽取外置执行时函数体内 $PSScriptRoot
-    # 是空串，Join-Path -Path '' 抛的匿名绑定错误会拖死整条 harness（#2139 把加载放进了函数体）。
-    $captureMissing = @('Get-Utf8CompletePrefixLength', 'Read-Utf8Chunk') | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
-    if (@($captureMissing).Count -gt 0) {
-        if (-not $PSScriptRoot) { throw ('Invoke-BehaviorLeg：采集层库未加载（缺 ' + (@($captureMissing) -join ' / ') + '）且 $PSScriptRoot 为空 ⇒ 调用方须先 dot-source lib/process-capture.ps1') }
-        . (Join-Path $PSScriptRoot 'lib\process-capture.ps1')
-    }
-    $legStarted = Get-Date
-    $sb = [System.Text.StringBuilder]::new()
-    $append = { param([string]$Text) if ($null -ne $Text -and $Text.Length -gt 0) { [void]$sb.Append($Text) } }
-
-    # ---- 套件清单：同一个 Jest，`--listTests` 由 jest 兑现（不做第二份 testMatch 计算）----
-    $listPsi = [System.Diagnostics.ProcessStartInfo]::new()
-    $listPsi.FileName = $env:ComSpec
-    $listPsi.Arguments = '/d /s /c "' + $Runner + ' --listTests"'
-    $listPsi.UseShellExecute = $false
-    $listPsi.RedirectStandardOutput = $true
-    $listPsi.RedirectStandardError = $true
-    $listPsi.CreateNoWindow = $true
-    $listProc = [System.Diagnostics.Process]::Start($listPsi)
-    $listOut = $listProc.StandardOutput.ReadToEnd()
-    $listErr = $listProc.StandardError.ReadToEnd()
-    $listProc.WaitForExit()
-    $suites = @($listOut -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
-
-    # 波 3a 前置（#2179）：**发现数**取子集过滤前的清单长度 —— 过滤后那个数是「本跑计划跑几个」，
-    # 两件事混用会让「映射算得为空」与「测试配置失效」长得一模一样。
-    $discovered = $suites.Count
-
-    # ---- 子集过滤（#2034）：只在显式传 -OnlySuites 时生效，默认路径逐字节不变 ----
-    # 口径：套件集合的**真源仍是** `--listTests`（本腿到底有哪些套件），这里只做「从它里面挑」。
-    # 于是「子集里的名字在真清单里不存在」能被发现并当场判非绿（清单漂移 / 路径拼错 / 改了腿）。
-    $requested = @($OnlySuites | Where-Object { $_ -and "$_".Trim() })
-    if ($requested.Count -gt 0) {
-        $listed = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        foreach ($s in $suites) {
-            $relKey = $s
-            try { $relKey = [System.IO.Path]::GetRelativePath($ProjectDir, $s).Replace('\', '/') } catch { $relKey = $s }
-            $listed[$relKey] = $s
-        }
-        $kept = @()
-        $missingSuites = @()
-        foreach ($r in $requested) {
-            $k = ("$r".Trim() -replace '\\', '/').TrimStart('.', '/')
-            if ($listed.ContainsKey($k)) { $kept += $listed[$k] } else { $missingSuites += "$r" }
-        }
-        $subsetNote = "JEST_SUITE_SUBSET requested=$($requested.Count) listed=$($suites.Count) selected=$($kept.Count) missing=$($missingSuites.Count)"
-        & $append ($subsetNote + "`r`n")
-        Write-Host $subsetNote -ForegroundColor DarkCyan
-        if ($missingSuites.Count -gt 0) {
-            # 逐个点名，不缩写成「缺 3 个」：要能直接照着改调用点。
-            foreach ($m in $missingSuites) {
-                & $append "JEST_SUITE_SUBSET_MISSING file=$m`r`n"
-                Write-Host "JEST_SUITE_SUBSET_MISSING file=$m" -ForegroundColor Red
-            }
-            return [pscustomobject]@{
-                Output = $sb.ToString(); ExitCode = 1; StalledSuite = ''; StalledReason = '';
-                Stalls = 0; Completed = 0; Planned = 0; ResumeFrom = $ResumeFrom; Discovered = $discovered;
-                StallSeconds = $StallSeconds; TotalTimeoutSeconds = $TotalTimeoutSeconds;
-                TestsKnown = $false; FailedSuites = 0; WallSeconds = 0
-            }
-        }
-        $suites = @($kept)
-    }
-
-    $planned = $suites.Count
-    if ($planned -eq 0) {
-        & $append "JEST_SUITE_PLAN total=0 note=未列出任何行为套件（--listTests 为空或命令没起来）`r`n"
-        & $append ($listErr + "`r`n")
-        return [pscustomobject]@{
-            Output = $sb.ToString(); ExitCode = 1; StalledSuite = ''; StalledReason = '';
-            Stalls = 0; Completed = 0; Planned = 0; ResumeFrom = $ResumeFrom; Discovered = $discovered;
-            StallSeconds = $StallSeconds; TotalTimeoutSeconds = $TotalTimeoutSeconds
-        }
-    }
-    if ($ResumeFrom -gt $planned) { throw "-BehaviorResumeFrom $ResumeFrom 超出本次行为腿套件数 $planned" }
-    $startIndex = $(if ($ResumeFrom -gt 0) { $ResumeFrom - 1 } else { 0 })
-    if ($ResumeFrom -gt 0) {
-        & $append "JEST_SUITE_RESUME from=$ResumeFrom total=$planned skipped=$($ResumeFrom - 1) note=只跑第 $ResumeFrom..$planned 个套件，前 $($ResumeFrom - 1) 个未在本跑执行`r`n"
-        Write-Host "JEST_SUITE_RESUME from=$ResumeFrom total=$planned skipped=$($ResumeFrom - 1)" -ForegroundColor DarkYellow
-    }
-
-    # 增量读一个正在增长的文件（jest 的 stdout/stderr）。进程被 kill 时最后一段也要读出来。
-    # #2139：旧写法每块各调一次无状态的 `UTF8.GetString`，块边界切在多字节序列中间就当场烤进
-    # U+FFFD（实测 `test-behavior.log` 与 `2045-behavior.log` 各有 56 个、位置成簇 2376/2378/2379/2380），
-    # 一旦烤进就**不可逆**。换成 `Read-Utf8Chunk`：只解码凑齐的前缀，半截尾字节留在文件里、不推进偏移，
-    # 下次轮询连着新到的字节一起重读。收尾那次带 `-Flush`：真截断的尾巴宁可留替换字符也不丢字。
-    # 行为守护：`utils/evidenceCaptureEncodingBehavior.test.js`。
-    $readNew = {
-        param([string]$Path, [ref]$Pos, [switch]$Flush)
-        $chunk = Read-Utf8Chunk -Path $Path -Offset $Pos.Value -Flush:$Flush.IsPresent
-        if ($chunk.BytesRead -gt 0) { $Pos.Value += $chunk.BytesRead }
-        return $chunk.Text
-    }
-
-    $stalledSuite = ''
-    $stalledReason = ''
-    $stalls = 0
-    $completed = 0
-    $attempted = 0
-    $failedSuites = 0
-    $normalFailures = 0
-    $testsTotalSum = 0
-    $testsFailedSum = 0
-    $testsKnown = $true
-    $exitCode = 0
-    $timer = [System.Diagnostics.Stopwatch]::StartNew()
-
-    for ($idx = $startIndex; $idx -lt $planned; $idx++) {
-        $i = $idx + 1
-        $suite = $suites[$idx]
-        $rel = $suite
-        try { $rel = [System.IO.Path]::GetRelativePath($ProjectDir, $suite).Replace('\', '/') } catch { $rel = $suite }
-
-        # 腿级总超时：到点就连下一个套件也不起，直接收口（stalled=当前该跑的套件）。
-        if ($TotalTimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $TotalTimeoutSeconds) {
-            $stalledSuite = $rel; $stalledReason = 'leg-timeout'
-            & $append "JEST_SUITE i=$i/$planned status=STALL secs=0 reason=leg-timeout file=$rel`r`n"
-            if ($exitCode -eq 0) { $exitCode = 1 }
-            break
-        }
-
-        $suiteStarted = Get-Date
-        Write-Host "JEST_SUITE_START i=$i/$planned file=$rel" -ForegroundColor DarkCyan
-        $tmpBase = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "fl-behavior-$PID-$i")
-        $outFile = "$tmpBase.out.log"
-        $errFile = "$tmpBase.err.log"
-        Remove-Item -LiteralPath $outFile, $errFile -ErrorAction SilentlyContinue
-
-        $psi = [System.Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName = $env:ComSpec
-        $psi.Arguments = '/d /s /c "' + $Runner + ' --runTestsByPath "' + $suite + '" > "' + $outFile + '" 2> "' + $errFile + '"' + '"'
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
-        $psi.EnvironmentVariables['FL_BEHAVIOR_SUITE_OFFSET'] = "$($i - 1)"
-        $psi.EnvironmentVariables['FL_BEHAVIOR_SUITE_TOTAL'] = "$planned"
-        $proc = [System.Diagnostics.Process]::Start($psi)
-        $outPos = [ref]0
-        $errPos = [ref]0
-        $lastBeat = Get-Date
-        $killed = $false
-        $killReason = ''
-        while (-not $proc.HasExited) {
-            $chunk = & $readNew $outFile $outPos
-            if ($chunk) {
-                & $append $chunk
-                Write-Host -NoNewline $chunk
-                $lastBeat = Get-Date
-            }
-            $errChunk = & $readNew $errFile $errPos
-            if ($errChunk) {
-                & $append $errChunk
-                $lastBeat = Get-Date
-            }
-            $now = Get-Date
-            if (($now - $lastBeat).TotalSeconds -ge $StallSeconds) { $killed = $true; $killReason = 'stall'; break }
-            if ($TotalTimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $TotalTimeoutSeconds) { $killed = $true; $killReason = 'leg-timeout'; break }
-            Start-Sleep -Milliseconds $PollMilliseconds
-        }
-        if ($killed -and -not $proc.HasExited) {
-            # 只 kill 本套件的进程树（jest 子进程）；不碰 HBuilderX / 主程序 / 别的会话。
-            try { $proc.Kill($true) } catch { try { $proc.Kill() } catch { } }
-            try { [void]$proc.WaitForExit(5000) } catch { }
-        } elseif (-not $proc.HasExited) {
-            $proc.WaitForExit()
-        }
-        # 收尾再读一次：进程退出 / 被 kill 前最后写出的那段不能丢。
-        $tail = & $readNew $outFile $outPos -Flush
-        if ($tail) { & $append $tail; Write-Host -NoNewline $tail }
-        $tailErr = & $readNew $errFile $errPos -Flush
-        if ($tailErr) { & $append $tailErr }
-        $suiteSecs = [Math]::Round(((Get-Date) - $suiteStarted).TotalSeconds, 1)
-        $attempted += 1
-
-        if ($killed) {
-            $stalls += 1
-            $stalledSuite = $rel
-            $stalledReason = $killReason
-            $failedSuites += 1
-            $testsKnown = $false
-            $reasonText = $(if ($killReason) { " reason=$killReason" } else { '' })
-            $line = "JEST_SUITE i=$i/$planned status=STALL secs=$suiteSecs$reasonText file=$rel"
-            & $append ($line + "`r`n")
-            Write-Host $line -ForegroundColor Red
-            if ($exitCode -eq 0) { $exitCode = 1 }
-            if ($killReason -eq 'leg-timeout') { break }
-            continue
-        }
-
-        $completed += 1
-        $code = $proc.ExitCode
-        if ($code -ne 0) { $failedSuites += 1; $normalFailures += 1; if ($exitCode -eq 0) { $exitCode = $code } }
-
-        # 这一套自己的汇总行：`Tests:` 拿不到 ⇒ 整腿的 Tests 总数不可知（不补 0）。
-        $suiteText = ''
-        if (Test-Path -LiteralPath $outFile) { $suiteText = [System.IO.File]::ReadAllText($outFile, $utf8) }
-        # 真 jest 把汇总行写 stderr（假 jest 的守护写 stdout）⇒ 两个流都要解析，否则 tests 恒为 ?。
-        if (Test-Path -LiteralPath $errFile) { $suiteText += "`r`n" + [System.IO.File]::ReadAllText($errFile, $utf8) }
-        $suiteLines = @($suiteText -split "\r?\n")
-        $tLine = @($suiteLines | Where-Object { $_ -match '^\s*Tests:\s' } | Select-Object -Last 1)
-        if (@($tLine).Count -eq 0 -or [string]::IsNullOrWhiteSpace("$tLine")) {
-            $testsKnown = $false
-        } else {
-            $tm = [regex]::Match("$tLine", '(\d+)\s+total')
-            if ($tm.Success) { $testsTotalSum += [int]$tm.Groups[1].Value } else { $testsKnown = $false }
-            $fm = [regex]::Match("$tLine", '(\d+)\s+failed')
-            if ($fm.Success) { $testsFailedSum += [int]$fm.Groups[1].Value }
-        }
-        Remove-Item -LiteralPath $outFile, $errFile -ErrorAction SilentlyContinue
-    }
-
-    # ---- 拼一份与 jest 同形的汇总（最后一个匹配者 = 本腿的总量，与拆分前的取数口径一致）----
-    $wall = [Math]::Round($timer.Elapsed.TotalSeconds, 3)
-    $passedSuites = $attempted - $failedSuites
-    # 续跑汇总只覆盖本次实际执行的套件 —— 不标注会被人当成整腿证据。
-    if ($ResumeFrom -gt 0) {
-        & $append "Resumed: partial run (from suite $ResumeFrom of $planned, skipped $($ResumeFrom - 1)) - summary below covers only this run's suites`r`n"
-    }
-    if ($failedSuites -gt 0) {
-        & $append "Test Suites: $failedSuites failed, $passedSuites passed, $attempted total`r`n"
-    } else {
-        & $append "Test Suites: $passedSuites passed, $attempted total`r`n"
-    }
-    if ($testsKnown) {
-        $testsPassedSum = $testsTotalSum - $testsFailedSum
-        if ($testsFailedSum -gt 0) {
-            & $append "Tests: $testsFailedSum failed, $testsPassedSum passed, $testsTotalSum total`r`n"
-        } else {
-            & $append "Tests: $testsTotalSum passed, $testsTotalSum total`r`n"
-        }
-    } else {
-        # `Tests: ?` 是**有意**的形态：`Write-UnitGateArtifacts` 取最后一条汇总行，若这里什么都不写，
-        # 它会把「最后一个套件自己的 Tests 行」当成整腿总量（实测：3 套件里 1 个被 kill ⇒ tests=1）。
-        # 写 `?` 后它能解析失败 ⇒ 机检行 tests=? + missing=tests，不补 0（与 missing= 同口径）。
-        & $append "Tests: ?`r`n"
-    }
-    & $append "Time: $wall s`r`n"
-    return [pscustomobject]@{
-        Output = $sb.ToString()
-        ExitCode = $exitCode
-        StalledSuite = $stalledSuite
-        StalledReason = $stalledReason
-        Stalls = $stalls
-        Completed = $completed
-        Planned = $planned
-        Discovered = $discovered
-        ResumeFrom = $ResumeFrom
-        StallSeconds = $StallSeconds
-        TotalTimeoutSeconds = $TotalTimeoutSeconds
-        TestsKnown = $testsKnown
-        FailedSuites = $failedSuites
-        WallSeconds = $wall
-    }
-}
+. (Join-Path $PSScriptRoot 'lib/dev-finish-behavior.ps1')
 
 <#
 .SYNOPSIS
@@ -1523,7 +903,7 @@ if ($Changed) {
     if ($artUnitChanged.ExitCode -ne 0) { $changedExit = $artUnitChanged.ExitCode }
     if ($artBehaviorChanged.ExitCode -ne 0 -and $changedExit -eq 0) { $changedExit = $artBehaviorChanged.ExitCode }
     if ($changedExit -eq 0 -and (Test-HeadDriftedSince -ProjectDir $ProjectDir -HeadSha $headSha)) { $changedExit = 1 }
-    if ($changedExit -eq 0) { Write-Result $true '本地收口（改动子集）两腿都过：接线腿全量 + 行为腿受影响子集（子集现测，含四条兜底边）' }
+    if ($changedExit -eq 0) { Write-JestCompletion $artUnitChanged $artBehaviorChanged '本地收口（改动子集）两腿都过：接线腿全量 + 行为腿受影响子集（子集现测，含四条兜底边）' }
     else { Write-Result $false "本地收口（改动子集）未过（exit $changedExit：接线腿 exit=$($artUnitChanged.ExitCode) / 行为腿 exit=$($artBehaviorChanged.ExitCode)）" }
     exit $changedExit
 }
@@ -1554,7 +934,7 @@ if ($UnitLocal) {
     . (Join-Path $PSScriptRoot 'lib\gate-common.ps1')
     $headSha = Get-HeadSha -ProjectDir $ProjectDir
     # 工作树脏净 = `git status --porcelain` 非空即 dirty（含未跟踪），与 -UnitGate 分支同形；
-    # 取不到留空串 ⇒ 机检行写 `dirty=?`，不猜、也不参与任何判红路径 —— 判据仍只有 jest 那一个退出码。
+    # 取不到留空串 ⇒ 机检行写 `dirty=?`，不猜、也不参与任何判红路径。
     $worktreeState = ''
     # #1996：porcelain 原文另喂给失败摘要做「失败套件 ↔ 未提交改动」的启发式关联（只作可见性）；
     # `core.quotepath=false` 让中文路径原样出现（否则被 octal 转义，token 规则会失配）。
@@ -1607,7 +987,7 @@ if ($UnitLocal) {
     if ($art.ExitCode -ne 0) { $localGateExit = $art.ExitCode }
     if ($artBehaviorLocal.ExitCode -ne 0 -and $localGateExit -eq 0) { $localGateExit = $artBehaviorLocal.ExitCode }
     if ($localGateExit -eq 0 -and (Test-HeadDriftedSince -ProjectDir $ProjectDir -HeadSha $headSha)) { $localGateExit = 1 }
-    if ($localGateExit -eq 0) { Write-Result $true '本地快路径两腿通过（并行语义的日常环，不是 ③ 门全量；结论由退出码给出）' }
+    if ($localGateExit -eq 0) { Write-JestCompletion $art $artBehaviorLocal '本地快路径两腿通过（并行语义的日常环，不是 ③ 门全量；结论由退出码给出）' }
     # ⚠️ 属性引用必须走 `$($localGateExit)` 子表达式（同 -UnitGate 分支那行注释记过的坑）。
     else { Write-Result $false "本地快路径未过（先红者 exit $($localGateExit)）；③ 门全量（-UnitGate，-i 串行）另行判定" }
     exit $localGateExit
@@ -1643,7 +1023,7 @@ if ($UnitGate) {
     $headSha = Get-HeadSha -ProjectDir $ProjectDir
     # 工作树脏净 = `git status --porcelain` 非空即 dirty（**含未跟踪**：没 `git add` 的新文件正是
     # 「head 没动而内容已经不是那份」的形态，只比 sha 会把它读成 clean）。取不到留空串 ⇒ 机检行写 `dirty=?`，
-    # 不猜、也不参与任何判红路径 —— 判据仍只有 jest 那一个退出码。
+    # 不猜、也不参与任何判红路径。
     $worktreeState = ''
     # #1996：porcelain 原文另喂给失败摘要做「失败套件 ↔ 未提交改动」的启发式关联（只作可见性）；
     # `core.quotepath=false` 让中文路径原样出现（否则被 octal 转义，token 规则会失配）。
@@ -1722,7 +1102,7 @@ if ($UnitGate) {
     if ($art.ExitCode -ne 0) { $gateExit = $art.ExitCode }
     if ($artBehavior.ExitCode -ne 0 -and $gateExit -eq 0) { $gateExit = $artBehavior.ExitCode }
     if ($gateExit -eq 0 -and (Test-HeadDriftedSince -ProjectDir $ProjectDir -HeadSha $headSha)) { $gateExit = 1 }
-    if ($gateExit -eq 0) { Write-Result $true '③ 门两腿都过（接线 test:unit + 行为 test:behavior；结论由两条机检行的 exit= 给出，摘要只在红跑产出）' }
+    if ($gateExit -eq 0) { Write-JestCompletion $art $artBehavior '③ 门两腿都过（接线 test:unit + 行为 test:behavior；结论由两条机检行的 exit= 给出，摘要只在红跑产出）' }
     # ⚠️ 属性引用必须走 `$($art.ExitCode)` 子表达式：双引号里的 `$art.ExitCode` **不展开属性** ——
     #    PowerShell 把 `$art` 整个 ToString 再接一串字面量 `.ExitCode`（2026-10-05 真链路实测：终端打出
     #    `exit @{ResultLine=…; ExitCode=1; …}.ExitCode`）。这里同样用子表达式报两腿各自的退出码。
@@ -1807,19 +1187,19 @@ $testPattern = Get-ContractTestPattern
 try {
     # jest 30 把 CLI 选项 `--testPathPattern` 改名为 `--testPathPatterns`（旧名直接报错退出）。
     $testOutput = & npx jest --config jest.config.all.js -i --testPathPatterns $testPattern --forceExit 2>&1 | Out-String
+    $testProcessExit = $LASTEXITCODE
 }
 catch {
     $testOutput = "$($_.Exception.Message)"
+    $testProcessExit = 1
 }
-# 先固化成变量：下面要**调一个函数**（内部有 New-Item / [IO.File] 等托管调用），而 `$LASTEXITCODE`
-# 只由原生命令更新 —— 现在没事，但「判据依赖一个可能被后续代码改写的自动变量」正是本仓防的形态。
-$testExitCode = $LASTEXITCODE
+$testOutcome = Get-JestOutcome (Read-JestTotals $testOutput) $testProcessExit
+$testExitCode = $testOutcome.ExitCode
+Write-Host "  单元测试：processExit=$testProcessExit exit=$testExitCode status=$($testOutcome.Status)"
 # ---- 失败摘要落盘（#1526）----
 # 为什么放在这里：本次 jest 的完整输出**只活在内存里**，`exit 1` 一执行就随进程蒸发 ⇒ 想知道
 # 「哪一条红、为什么红」只能重跑（#1472 先例：六遍合计 2,140.466 秒）。
-# **绿跑不落**由 `New-TestFailureSummary` 自身保证（`ExitCode=0` ⇒ 直接返回、不碰文件系统）——
-# 把这条口径放进被守护执行的单元里，而不是只靠调用点「恰好写在 if 里」。
-# 摘要是**人读出口，不作门禁输入**：下面判定仍然只看 `$testExitCode`。
+# 失败摘要仅供定位；不改变契约测试的判定。
 $failSummaryPath = Join-Path $ProjectDir '.ci-verify\dev-finish-test-failure.txt'
 $failSummary = $null
 try {
@@ -1840,7 +1220,9 @@ if ($testExitCode -ne 0) {
     }
     exit 1
 }
-Write-Result $true '单元测试通过'
+if ($testOutcome.Status -eq 'partial') {
+    Write-Host '  单元测试含跳过或待办，不代表全部通过。' -ForegroundColor Yellow
+} else { Write-Result $true '单元测试通过' }
 
 # ============================================================
 # 临界区：步骤 4-6 一次持锁（A-3）

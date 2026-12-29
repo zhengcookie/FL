@@ -31,8 +31,8 @@ const allCases = extractCases(src);
 const entries = allCases.map((c, i) => ({ c, i })).filter((e) => !e.c.desc.includes(META_DESC));
 const cases = entries.map((e) => e.c);
 
-if (cases.length !== 81) {
-  console.error('[2332] 声明单元应为 81，现抽到 ' + cases.length + '（已排除元守护组）；先对齐 utils/forumContractAudit.js');
+if (cases.length !== AUDIT.length) {
+  console.error(`[2332] 登记 ${AUDIT.length} 条，现抽到 ${cases.length} 条；先对齐 utils/forumContractAudit.js`);
   process.exit(1);
 }
 
@@ -120,15 +120,14 @@ const out = [
   '',
   '| 指标 | 值 |',
   '| --- | --- |',
-  '| 声明单元（' + TICK + 'it(' + TICK + ' 76 + ' + TICK + 'it.each(' + TICK + ' 4） | **' + cases.length + '** |',
-  '| 运行时用例（' + TICK + 'it.each' + TICK + ' 展开 8+4） | **' + (cases.length - nEach + 12) + '** |',
+  `| 声明单元（普通 ${cases.length - nEach} + 参数化 ${nEach}） | **${cases.length}** |`,
   '| describe 分组 | ' + descs.length + ' |',
   '| 类别 wiring / behavior-claim | ' + nWiring + ' / ' + nClaim + ' |',
   '| 处置 keep / retitle / rewrite | ' + nKeep + ' / ' + nRetitle + ' / ' + nRewrite + ' |',
   '',
   '分组清单：' + descs.map((d) => TICK + d + TICK).join(' · ') + '。',
   '',
-  '> 票面写「覆盖全部 76 用例」—— 76 指 ' + TICK + 'it(' + TICK + ' 声明；另有 4 条 ' + TICK + 'it.each' + TICK + '（分别展开 8 与 4）同样是声明单元，故本表按 **81 条声明 / 89 条运行时用例** 逐条登记，取值只多不少。',
+  '> 按声明登记，不重复计算参数化展开；运行用例数以 Jest 实测为准。',
   '',
   '## 3. 处置表（逐条）',
   '',
@@ -140,17 +139,17 @@ const out = [
   '',
   '以下断言仍是接线锁，但背后有**真行为**待钉；它们不冒充行为证据，也不进 ③ 门读数：',
   '',
-  '- **回复分页三条**（' + TICK + 'detail：分页态…' + TICK + ' / ' + TICK + 'loadDetail 以第 1 页替换整列' + TICK + ' / ' + TICK + 'loadMoreReplies 按 hasMore 追加并去重' + TICK + '）：真实语义（首屏替换、追加去重、到底不再请求）目前**无行为套件**；' + TICK + 'utils/pagedListBehavior.test.js' + TICK + ' 覆盖的是另一层纯函数，不能替代。三条已改写标题为「声明仍在」，不再自称验证行为。',
   '- **头像点击 → 个人动态**：属 ' + TICK + '.uvue' + TICK + ' 模板路由，node 侧不可达，归入 ①a 发版冒烟（移动端 ADR-0043 固定人工场景清单），本表只保留去重缩进锁。',
   '',
   '## 5. 与行为腿的分工（别混）',
   '',
   '- 本文件（接线腿）：回答「壳层还在调这些函数吗、字面量还在吗」。**依赖断了它挡得住**，实现改坏它挡不住。',
+  '- 回复分页由 `utils/forumWriteReadBehavior.test.js` 实跑首屏替换、并发、去重、到底与排序复位；页面和列表组件接线仍在本表。',
   '- ' + TICK + 'utils/forumReplyLikeBehavior.test.js' + TICK + '（行为腿）：回答「回复点赞到底怎么算」。它自己搭依赖，接线断了它照样绿；判据由文件末组「成对取证」注入变异自证（3 条必红）。',
   '- #1713 的回归钉子只有一处：行为腿里「本地存储残留 ' + TICK + 'forum_reply_like_<id>' + TICK + ' 键不影响判定」，非 ' + TICK + 'toContain' + TICK + ' 负向文本锁。',
   '',
 ].join('\n');
 
 fs.writeFileSync(OUT_FILE, out, 'utf8');
-console.log('[2332] 已写 ' + path.relative(ROOT, OUT_FILE) + ' · 声明 ' + cases.length + ' / 运行时 ' + (cases.length - nEach + 12)
+console.log('[2332] 已写 ' + path.relative(ROOT, OUT_FILE) + ' · 声明 ' + cases.length
   + ' · wiring ' + nWiring + ' / claim ' + nClaim + ' · keep ' + nKeep + ' / retitle ' + nRetitle + ' / rewrite ' + nRewrite);

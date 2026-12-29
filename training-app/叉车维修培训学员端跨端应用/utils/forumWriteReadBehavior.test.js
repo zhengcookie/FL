@@ -57,6 +57,48 @@ describe('读操作不被守卫拦住（#3311）', () => {
     expect(api.accepting.value).toBe(false);
   });
 
+  it('回复翻页：首屏替换、并发只发一次、跨页及页内按 ID 去重、到底停止、切排序回首页', async () => {
+    const { api, rec } = detailHarness();
+    const ids = () => api.replies.value.map((reply) => reply.id);
+    expect(api.replyPage.value).toBe(1);
+    expect(api.replyTotal.value).toBe(0);
+    expect(api.hasMoreReplies.value).toBe(false);
+    expect(api.loadingMore.value).toBe(false);
+    const first = api.loadDetail();
+    expect(rec.detail[0].args).toEqual([5, api.replySortField.value, api.replySortOrder.value, 1, 20]);
+    rec.detail[0].d.resolve({ ...resolvedDetail(false), replies: [{ id: 20 }], hasMore: true, total: 3 });
+    await first;
+    expect(ids()).toEqual([20]);
+    expect(api.remainingReplies.value).toBe(2);
+    const next = api.loadMoreReplies();
+    const duplicate = api.loadMoreReplies();
+    expect(api.loadingMore.value).toBe(true);
+    expect(rec.detail).toHaveLength(2);
+    expect(rec.detail[1].args.slice(3)).toEqual([2, 20]);
+    rec.detail[1].d.resolve({ replies: [{ id: 20 }, { id: 21 }, { id: 21 }], hasMore: true, total: 3 });
+    await Promise.all([next, duplicate]);
+    expect(ids()).toEqual([20, 21]);
+    expect(api.loadingMore.value).toBe(false);
+    const last = api.loadMoreReplies();
+    expect(rec.detail[2].args[3]).toBe(3);
+    rec.detail[2].d.resolve({ replies: [{ id: 22 }], hasMore: false, total: 3 });
+    await last;
+    expect(ids()).toEqual([20, 21, 22]);
+    expect(api.replyPage.value).toBe(3);
+    expect(api.hasMoreReplies.value).toBe(false);
+    expect(api.remainingReplies.value).toBe(0);
+    const end = api.loadMoreReplies();
+    expect(rec.detail).toHaveLength(3);
+    await end;
+    api.onReplySortFieldChange('hot');
+    expect(rec.detail[3].args).toEqual([5, 'hot', api.replySortOrder.value, 1, 20]);
+    rec.detail[3].d.resolve(resolvedDetail(false));
+    await flush();
+    expect(ids()).toEqual([11, 12]);
+    expect(api.replyPage.value).toBe(1);
+    expect(api.replyTotal.value).toBe(2);
+  });
+
   it('切 tab / 重进列表立即发请求：300ms 内连续两次读操作发出两个请求（无写守卫参与）', async () => {
     const calls = [];
     const getForumTopicsApi = (...args) => { const d = deferred(); calls.push({ args, d }); return d.promise; };

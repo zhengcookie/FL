@@ -22,7 +22,7 @@
  * 3. **全局边（票面要求，不在本表内自动判定，由 --changed 强制附加）**：
  *    · 门脚本 / workflow 改动（`.github/**`、`scripts/**`）⇒ 全跑 —— d 类套件测的是
  *      门脚本自身行为，「改了哪个业务文件」这个维度对它们失效；
- *    · b / b′ 名单（`--audit` 里 text-coupled 的那些）⇒ 只要命中就全跑。
+ *    · 变异套件保守常驻；只有每个改动都命中页面行为测试时才排除纯 UTS 变异。
  *
  * ── 用法 ──
  *   node scripts/behavior-suite-deps.mjs --audit
@@ -158,6 +158,11 @@ function buildConstMap(code) {
     let s;
     while ((s = STRING_LITERAL.exec(init)) !== null) {
       if (looksLikePath(s[2])) best = s[2];
+    }
+    if (best.endsWith('.uvue') && init.startsWith('path.join(')) {
+      const parts = [...init.matchAll(STRING_LITERAL)].map((part) => part[2]);
+      const start = parts.indexOf('pages');
+      if (start >= 0) best = parts.slice(start).join('/');
     }
     if (!best) {
       for (const id of init.match(/[A-Za-z_$][\w$]*/g) || []) {
@@ -453,6 +458,7 @@ function profileSuite(mobileRoot, rel) {
     hasSurgery,
     tempCopy,
     mutated,
+    readsPage: /\.uvue\b/i.test(code),
     readsSuiteSet,
     dirs: dirTokens(code),
     tokens: extractTokens(src),
@@ -472,6 +478,7 @@ function buildMap(mobileRoot) {
   }
   const graph = buildImportGraph(mobileRoot);
   return {
+    mobileRoot,
     profiles,
     index,
     importGraph: graph.graph,
@@ -489,39 +496,59 @@ function buildMap(mobileRoot) {
  */
 function select(map, changed, opts = {}) {
   const reasons = new Map(); // suite -> Set(why)
-  const add = (suite, why) => {
+  // 只记录实际选中套件的改动。常驻套件不归因给任何文件。
+  const covered = new Set();
+  const add = (suite, why, files = []) => {
     if (!reasons.has(suite)) reasons.set(suite, new Set());
     reasons.get(suite).add(why);
+    for (const file of files) covered.add(file);
+  };
+  const changedSuite = (c) => {
+    const input = String(c).replace(/\\/g, '/');
+    const normalize = (p) => process.platform === 'win32' ? p.toLowerCase() : p;
+    const candidates = [path.resolve(map.mobileRoot, input), path.resolve(map.mobileRoot, '../..', input)].map(normalize);
+    return map.profiles.find((p) => candidates.includes(normalize(path.resolve(map.mobileRoot, p.suite))));
   };
 
   // 闭包在「相对路径」空间里算，回到 index 时换回 basename（index 是 basename 索引，故意过覆盖）
-  const polluted = importClosure(seedsOf(changed, map), map.importInverse);
-  const viaClosure = new Set([...polluted].map((x) => key(x)));
-
+  const viaClosure = new Set();
   for (const c of changed) {
+    const file = c.replace(/\\/g, '/');
+    const files = [file];
     const k = key(c);
-    for (const s of map.index.get(k) || []) add(s, `direct:${k}`);
-  }
-  for (const m of viaClosure) {
-    for (const s of map.index.get(m) || []) add(s, `import-closure:${m}`);
-  }
+    for (const s of map.index.get(k) || []) add(s, `direct:${k}`, files);
+    const ownSuite = changedSuite(c);
+    if (ownSuite) add(ownSuite.suite, `direct:${k}`, files);
+    for (const node of importClosure(seedsOf(files, map), map.importInverse)) {
+      const m = key(node);
+      viaClosure.add(m);
+      for (const s of map.index.get(m) || []) add(s, `import-closure:${m}`, files);
+    }
 
-  // 目录边：套件读的是「目录里有什么」（readdirSync），单文件映射对它无效。
-  // 判据：改动路径里出现该目录段 ⇒ 纳入。
-  for (const p of map.profiles) {
-    for (const d of p.dirs) {
-      if (changed.some((c) => c.replace(/\\/g, '/').split('/').includes(d))) {
-        add(p.suite, `dir:${d}`);
+    // 目录边：套件读的是「目录里有什么」（readdirSync）。
+    const segments = file.split('/');
+    for (const p of map.profiles) {
+      for (const d of p.dirs) {
+        if (segments.includes(d)) add(p.suite, `dir:${d}`, files);
       }
     }
   }
 
-  // b′ 常驻：它们对「源码文本长什么样」下判断（读真源 → 字符串手术 → 再执行），
-  // 「改了哪个文件」不足以判定相关性 —— 锚点原文一变，变异可能没注入而断言照跑。
-  // 名单制（不是启发式），代价是恒定 +21 个套件；`--no-bprime-always` 可关掉做对照。
+  // 只改已有页面且每页都命中真实 UTS 套件时，不带纯 UTS 变异。仅同名或工具夹具不算。
+  const mappedPagesOnly = changed.length > 0 && changed.every((c) => {
+    const file = c.replace(/\\/g, '/');
+    const root = file.startsWith('pages/') ? map.mobileRoot : path.resolve(map.mobileRoot, '../..');
+    const absolute = path.resolve(root, file);
+    const rel = path.relative(map.mobileRoot, absolute).replace(/\\/g, '/');
+    if (!/^pages\/.+\.uvue$/.test(rel) || !fs.existsSync(absolute)) return false;
+    return map.profiles.some((p) => p.loadUts && reasons.has(p.suite) &&
+      (p.surfaceReads.includes(rel) || p.tokens.get(key(rel))?.has(rel)));
+  });
   if (opts.bprimeAlways !== false) {
     for (const p of map.profiles) {
-      if (p.mutated) add(p.suite, "bprime-always:结构信号(临时副本+读真源+真执行)");
+      if (!p.mutated) continue;
+      if (mappedPagesOnly && !p.readsPage) continue;
+      add(p.suite, mappedPagesOnly ? "bprime-page:读取页面的变异套件" : "bprime-always:结构信号(临时副本+读真源+真执行)");
     }
   }
 
@@ -530,19 +557,15 @@ function select(map, changed, opts = {}) {
     if (g.suites) {
       // suite-set：只纳入「读套件集合」的套件（名单由代码信号派生，见 SUITE_SET_SIGNALS）。
       // 其余套件留给上面的 direct / import-closure / dir / bprime-always 判据决定。
-      for (const p of map.profiles) if (p.readsSuiteSet) add(p.suite, why);
+      for (const p of map.profiles) if (p.readsSuiteSet) add(p.suite, why, g.files);
     } else {
       // gate-script / page-set：结构性改动仍按原裁定全跑。
-      for (const p of map.profiles) add(p.suite, why);
+      for (const p of map.profiles) add(p.suite, why, g.files);
     }
   }
 
   const subset = [...reasons.keys()].sort();
-  // 未被任何边覆盖的改动（本地不会因此跑任何套件 —— 需要人看一眼）
-  const uncovered = changed.filter((c) => {
-    const k = key(c);
-    return !(map.index.get(k) || new Set()).size && !viaClosure.has(k);
-  });
+  const uncovered = changed.filter((c) => !covered.has(c.replace(/\\/g, '/')));
   return { subset, reasons, uncovered, viaClosure };
 }
 
@@ -821,7 +844,7 @@ function formatChangedReport({ changedCount, subset, reasons, uncovered, total }
   }
   if (uncovered.length) {
     lines.push('');
-    lines.push('⚠️ 以下改动未命中任何套件（本地不会跑任何东西 —— 确认是否真的没有行为守护覆盖）：');
+    lines.push('⚠️ 以下改动未命中针对该文件的套件（常驻套件或其他改动仍可能运行，请确认行为守护覆盖）：');
     for (const u of uncovered) lines.push(`  ${u}`);
   }
   lines.push('');

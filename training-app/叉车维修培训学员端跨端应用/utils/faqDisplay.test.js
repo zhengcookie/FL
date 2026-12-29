@@ -1,88 +1,8 @@
-/**
- * 帮助中心展示纯函数单元测试（#1081）
- *
- * `utils/faqDisplay.uts` 是 UTS，Node 无法直接 import，按仓库惯例（`searchDisplay.test.js` /
- * `pointsDisplay.test.js` / `format.test.js`）以**镜像实现**验证算法行为；文末的「镜像同步」用例
- * 把 `.uts` 源码与镜像逐条对齐，防止两份实现悄悄分叉。
- *
- * 本文件断言的是**产物行为**（给定分类+关键词 → 出什么 chip、出什么分组），不是页面源码文本：
- * 页面对这层的接线由 `utils/helpCenterContract.test.js` 单独钉住。
- */
 const path = require('path');
+const { loadUts } = require('./utsHarness');
 
-/** 读源码一律经共享读者归一 EOL（ADR-0019）：与检出平台无关，Windows CRLF 也免疫。 */
-const { readText } = require('./utsHarness');
-const SRC_PATH = path.join(__dirname, 'faqDisplay.uts');
-const src = readText(SRC_PATH);
-
-// ===== 镜像实现（与 faqDisplay.uts 保持一致）=====
-
-function faqSearching(keyword) {
-  return keyword.trim().length > 0;
-}
-
-function faqMatches(entry, keyword) {
-  const k = keyword.trim().toLowerCase();
-  if (k.length === 0) return true;
-  if (entry.question.toLowerCase().indexOf(k) >= 0) return true;
-  return entry.answer.toLowerCase().indexOf(k) >= 0;
-}
-
-function faqHitCount(entries, keyword) {
-  let n = 0;
-  for (let i = 0; i < entries.length; i++) {
-    if (faqMatches(entries[i], keyword)) n = n + 1;
-  }
-  return n;
-}
-
-function buildFaqNav(categories, keyword, activeCode) {
-  const nav = [];
-  const searching = faqSearching(keyword);
-  let total = 0;
-  for (let i = 0; i < categories.length; i++) {
-    total = total + faqHitCount(categories[i].entries, keyword);
-  }
-  nav.push({ code: '', label: '全部 (' + total.toString() + ')', active: activeCode.length === 0 && !searching });
-  for (let i = 0; i < categories.length; i++) {
-    const c = categories[i];
-    nav.push({
-      code: c.code,
-      label: c.title + ' (' + faqHitCount(c.entries, keyword).toString() + ')',
-      active: activeCode === c.code && !searching,
-    });
-  }
-  return nav;
-}
-
-function buildFaqGroups(categories, keyword, activeCode) {
-  const searching = faqSearching(keyword);
-  const out = [];
-  for (let i = 0; i < categories.length; i++) {
-    const c = categories[i];
-    if (!searching && activeCode.length > 0 && c.code !== activeCode) continue;
-    const entries = [];
-    for (let j = 0; j < c.entries.length; j++) {
-      if (faqMatches(c.entries[j], keyword)) entries.push(c.entries[j]);
-    }
-    if (entries.length === 0) continue;
-    out.push({ code: c.code, title: c.title, entries });
-  }
-  if (out.length === 1) {
-    return [{ code: out[0].code, title: '', entries: out[0].entries }];
-  }
-  return out;
-}
-
-function faqEmptyText(keyword) {
-  if (faqSearching(keyword)) return '没有匹配的问题';
-  return '帮助内容正在准备中';
-}
-
-function faqEmptyIcon(keyword) {
-  if (faqSearching(keyword)) return '🔍';
-  return '🎧';
-}
+const { faqSearching, faqMatches, faqHitCount, buildFaqNav, buildFaqGroups, faqEmptyText, faqEmptyIcon } =
+  loadUts(path.join(__dirname, 'faqDisplay.uts'), {});
 
 // ===== 夹具：形状取自后端种子（7 类 / 每类若干条，answer 纯文本）=====
 
@@ -271,56 +191,9 @@ describe('空态文案与图标：搜索无命中 ≠ 内容未就绪', () => {
   });
 });
 
-describe('镜像同步：faqDisplay.uts 与本文件逐条一致', () => {
-  it('七个纯函数都在 .uts 内成文并导出', () => {
-    for (const fn of [
-      'export function faqSearching',
-      'export function faqMatches',
-      'export function faqHitCount',
-      'export function buildFaqNav',
-      'export function buildFaqGroups',
-      'export function faqEmptyText',
-      'export function faqEmptyIcon',
-    ]) {
-      expect(src).toContain(fn);
-    }
-  });
-
-  it('命中口径同式：trim + toLowerCase + 问题/答案各判一次', () => {
-    expect(src).toContain("const k = keyword.trim().toLowerCase()");
-    expect(src).toContain('entry.question.toLowerCase().indexOf(k) >= 0');
-    expect(src).toContain('entry.answer.toLowerCase().indexOf(k) >= 0');
-  });
-
-  it('chip 文案同式：`全部 (N)` 与 `分类名 (N)`', () => {
-    expect(src).toContain("'全部 (' + total.toString() + ')'");
-    expect(src).toContain("c.title + ' (' + faqHitCount(c.entries, keyword).toString() + ')'");
-  });
-
-  it('搜索态不标记选中（`!searching` 同时守 activeCode 两项）', () => {
-    expect(src).toContain('activeCode.length == 0 && !searching');
-    expect(src).toContain('activeCode == c.code && !searching');
-  });
-
-  it('跨分类筛选同式：搜索时跳过 activeCode 过滤', () => {
-    expect(src).toContain('if (!searching && activeCode.length > 0 && c.code != activeCode) continue');
-  });
-
-  it('单分组隐藏标题同式', () => {
-    expect(src).toContain('if (out.length == 1)');
-    expect(src).toContain("return [{ code: out[0].code, title: '', entries: out[0].entries } as FaqGroup]");
-  });
-
-  it('空态文案同式（两种空态分开）', () => {
-    expect(src).toContain("if (faqSearching(keyword)) return '没有匹配的问题'");
-    expect(src).toContain("return '帮助内容正在准备中'");
-    expect(src).toContain("if (faqSearching(keyword)) return '🔍'");
-    expect(src).toContain("return '🎧'");
-  });
-
-  it('不吞字符：本模块不做 markdown 渲染 / 不改写 answer（口径「原样换行」）', () => {
-    // answer 只参与 indexOf 命中判定与透传，绝不 replace/split
-    expect(src).not.toMatch(/entry\.answer\.(replace|split)/);
-    expect(src).not.toContain('parseMarkdown');
-  });
+it('从答案命中时，换行、首尾空格和 Markdown 字符原样返回', () => {
+  const answer = '  **AppID**\n第二行  ';
+  const category = { ...CATEGORIES[0], entries: [entry(31, '配置', answer)] };
+  const groups = buildFaqGroups([category], '  appid  ', '');
+  expect(groups[0].entries[0].answer).toBe(answer);
 });

@@ -5,7 +5,7 @@
  * （= 未漂移）。调用方只在 `$true` 时把门判红 ⇒ 一次 `git rev-parse` 失败（空 SHA）就静默变成「通过」。
  * 新：开始或结束任一侧取不到 SHA ⇒ 无法证明读数绑定到同一棵树 ⇒ 判红（返回 `$true`）。
  *
- * 函数从 scripts/dev-finish.ps1 **原文抽取**（不复制算法），用假 Get-HeadSha 驱动真函数：
+ * 函数从 scripts/lib/dev-finish-jest.ps1 **原文抽取**（不复制算法），用假 Get-HeadSha 驱动真函数：
  *   D1 `$now` 为空、开始 SHA 有值 ⇒ True（旧 False）
  *   D2 开始 SHA 为空、`$now` 有值 ⇒ True（旧 False）
  *   D3 两侧相同 ⇒ False（不误伤）
@@ -18,7 +18,7 @@ const { encodeCommand } = require('./probeSpawn.js');
 const { readText } = require('./utsHarness');
 
 const ROOT = path.join(__dirname, '..');
-const DEV_FINISH = path.join(ROOT, 'scripts', 'dev-finish.ps1');
+const DEV_FINISH = path.join(ROOT, 'scripts', 'lib', 'dev-finish-jest.ps1');
 
 function psArgs(extra) {
   const args = ['-NoProfile', '-NonInteractive'];

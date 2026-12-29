@@ -103,9 +103,6 @@ const AUDIT = [
   { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "api：buildTopicDetail 的回复分页走信封出口，hasMore 由 total 折算（采纳接口无三元组时落空页，不退化成「还有更多」）", kind: 'wiring', verdict: 'keep-wiring', note: "接线锁：守调用点 / 字段名 / 常量；改坏行为不会红（guards.md 第二类），不构成 ③ 门证据。" },
   { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "api：buildReply 映射被回复人 parent_name / parent_avatar_url（ADR-0042 一并新增，勿丢）", kind: 'wiring', verdict: 'keep-wiring', note: "接线锁：守调用点 / 字段名 / 常量；改坏行为不会红（guards.md 第二类），不构成 ③ 门证据。" },
   { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "types：ForumTopicDetail 携带 total / hasMore 分页元信息（page、pages 已删）；ForumReply 携带被回复人两字段", kind: 'wiring', verdict: 'keep-wiring', note: "接线锁：守调用点 / 字段名 / 常量；改坏行为不会红（guards.md 第二类），不构成 ③ 门证据。" },
-  { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "detail：分页态的声明仍在 useTopicDetail（接线锁；分页行为待行为套件，债务登记见 docs/2332-断言处置表.md）", kind: 'behavior-claim', verdict: 'retitle-wiring', note: "分页语义目前没有行为套件：本条只是源码声明锁，已在处置表「行为债」段登记（待行为腿补齐）。" },
-  { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "detail：loadDetail 仍以第 1 页替换整列（接线锁；替换语义待行为套件，债务登记见 docs/2332-断言处置表.md）", kind: 'behavior-claim', verdict: 'retitle-wiring', note: "分页语义目前没有行为套件：本条只是源码声明锁，已在处置表「行为债」段登记（待行为腿补齐）。" },
-  { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "detail：loadMoreReplies 仍按 hasMore 追加并去重（接线锁；追加语义待行为套件，债务登记见 docs/2332-断言处置表.md）", kind: 'behavior-claim', verdict: 'retitle-wiring', note: "分页语义目前没有行为套件：本条只是源码声明锁，已在处置表「行为债」段登记（待行为腿补齐）。" },
   { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "list：有「加载更多」入口、到底显示结束态，事件经 loadMore 上抛", kind: 'wiring', verdict: 'keep-wiring', note: "接线锁：守调用点 / 字段名 / 常量；改坏行为不会红（guards.md 第二类），不构成 ③ 门证据。" },
   { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "list：标题计数读 total（分页后 items.length 只是已加载条数），文案在脚本层拼接", kind: 'wiring', verdict: 'keep-wiring', note: "接线锁：守调用点 / 字段名 / 常量；改坏行为不会红（guards.md 第二类），不构成 ③ 门证据。" },
   { desc: "回复分页契约（ADR-0042 / #850：详情回复改分页读取 + 「加载更多」）", title: "壳层接线：分页态与 loadMore 事件扁平下发（页面不含分页逻辑）", kind: 'wiring', verdict: 'keep-wiring', note: "接线锁：守调用点 / 字段名 / 常量；改坏行为不会红（guards.md 第二类），不构成 ③ 门证据。" },
@@ -124,7 +121,7 @@ const AUDIT = [
  *
  * 边界（写实）：只认 `it('…'` / `it.each(… )('…'` 两种形态；本仓契约测试没有第三种写法，
  * 出现第三种会**不被抽出** ⇒ 登记表「每条都在」那条会通过、而新用例其实漏标 —— 故另有一条读数锁
- * 钉住声明总数（80）与 `it.each` 条数（4）。改写法时先改这里的正则。
+ * 钉住声明总数与 `it.each` 条数（4）。改写法时先改这里的正则。
  */
 const DESC_RE = /^[ \t]*describe\(\s*'((?:[^'\\]|\\.)*)'/gm;
 const IT_RE = /^[ \t]*it(\.[a-z]+\([^)]*\))?\(\s*'((?:[^'\\]|\\.)*)'/gm;

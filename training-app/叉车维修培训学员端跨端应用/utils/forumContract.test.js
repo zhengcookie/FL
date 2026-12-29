@@ -851,35 +851,6 @@ describe('回复分页契约（ADR-0042 / #850：详情回复改分页读取 + �
     expect(replyType).toMatch(/parent_avatar_url : string/);
   });
 
-  it('detail：分页态的声明仍在 useTopicDetail（接线锁；分页行为待行为套件，债务登记见 docs/2332-断言处置表.md）', () => {
-    expect(detail).toContain('const replyPage = ref<number>(1)');
-    expect(detail).toContain('const replyHasMore = ref<boolean>(false)');
-    expect(detail).toContain('const replyTotal = ref<number>(0)');
-    expect(detail).toContain('const loadingMore = ref<boolean>(false)');
-    expect(detail).toContain('const hasMoreReplies = computed<boolean>(() : boolean => replyHasMore.value)');
-    expect(detail).toContain('const remainingReplies = computed<number>');
-  });
-
-  it('detail：loadDetail 仍以第 1 页替换整列（接线锁；替换语义待行为套件，债务登记见 docs/2332-断言处置表.md）', () => {
-    expect(detail).toMatch(/getForumTopicDetailApi\(topicId\.value, replySortField\.value, replySortOrder\.value, 1, REPLY_PAGE_SIZE\)/);
-    expect(detail).toContain('replies.value = data.replies');
-    expect(detail).toContain('replyPage.value = 1');
-    expect(detail).toContain('replyHasMore.value = data.hasMore');
-    // 切排序维度经 loadDetail 重置页码（沿用列表页既有惯例）
-    expect(detail).toMatch(/function onReplySortFieldChange[\s\S]{0,200}?loadDetail\(\)/);
-  });
-
-  it('detail：loadMoreReplies 仍按 hasMore 追加并去重（接线锁；追加语义待行为套件，债务登记见 docs/2332-断言处置表.md）', () => {
-    expect(detail).toContain('async function loadMoreReplies() : Promise<void>');
-    expect(detail).toContain('if (loadingMore.value || !hasMoreReplies.value) return');
-    expect(detail).toContain('const next = replyPage.value + 1');
-    expect(detail).toContain('if (!seen) merged.push(incoming)');
-    expect(detail).toContain('replyPage.value = next');
-    expect(detail).toContain('replyHasMore.value = data.hasMore');
-    // 反范式锁：加载更多不得整体替换列表
-    expect(detail).not.toMatch(/async function loadMoreReplies[\s\S]{0,800}?replies\.value = data\.replies/);
-  });
-
   it('list：有「加载更多」入口、到底显示结束态，事件经 loadMore 上抛', () => {
     expect(list).toContain('加载更多回复');
     expect(list).toContain('没有更多回复了');
@@ -989,9 +960,9 @@ describe('断言分类登记（#2332：接线 / 自称行为 两分法与 1:1 �
     }
   });
 
-  it('读数锁：声明单元 85 条（81 条 it + 4 条 it.each，后者运行时展开成 12 个用例 ⇒ 93 个运行时用例）', () => {
-    expect(cases.length).toBe(85);
+  it('分页行为迁出后保留 82 条声明，其中 4 条参数化接线，11 条行为声明', () => {
+    expect(cases.length).toBe(82);
     expect(cases.filter((c) => c.kind === 'each').length).toBe(4);
-    expect(AUDIT.filter((r) => r.kind === 'behavior-claim').length).toBe(14);
+    expect(AUDIT.filter((r) => r.kind === 'behavior-claim').length).toBe(11);
   });
 });

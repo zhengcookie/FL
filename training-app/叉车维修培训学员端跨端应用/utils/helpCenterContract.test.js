@@ -17,10 +17,9 @@
  * 8) 答案口径：原样换行、不引 Markdown 渲染器
  *
  * 断言强度说明（ADR-0007「守护从断言文本改为断言行为」）：搜索/筛选/分组的**行为**由
- * `utils/faqDisplay.test.js` 用镜像实现断言；本文件只断言「页面确实接了那一层、没有另写一份」，
+ * `utils/faqDisplay.test.js` 执行真实 UTS 验证；本文件只断言「页面确实接了那一层、没有另写一份」，
  * 两者合起来才有意义 —— 单独一条源码文本断言会放过「页面自己另实现一套坏的过滤」。
  */
-const fs = require('fs');
 const path = require('path');
 
 /** 读源码一律经共享读者归一 EOL（ADR-0019）：与检出平台无关，Windows CRLF 也免疫。 */
@@ -29,18 +28,16 @@ const { readText } = require('./utsHarness');
 const { stripMpOverlay } = require('./uvueMpOverlay');
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => readText(path.join(ROOT, rel));
-const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 
 const PAGE_REL = 'pages/profile/help-center.uvue';
 const API_REL = 'api/faq.uts';
 const TYPES_REL = 'types/faq.uts';
-const DISPLAY_REL = 'utils/faqDisplay.uts';
 const PROFILE_REL = 'pages/profile/profile.uvue';
 
 const page = read(PAGE_REL);
 const api = read(API_REL);
 const types = read(TYPES_REL);
-const display = read(DISPLAY_REL);
+const conf = JSON.parse(read('pages.json'));
 const profile = read(PROFILE_REL);
 
 /** 模板 / 脚本 / 样式三段（.uvue 单文件，按标签切） */
@@ -49,13 +46,7 @@ const scriptOf = (src) => src.slice(src.indexOf('<script'), src.lastIndexOf('</s
 const styleOf = (src) => src.slice(src.indexOf('<style'), src.lastIndexOf('</style>'));
 
 describe('帮助中心页：存在与注册', () => {
-  it('页面文件存在，且已在 pages.json 注册', () => {
-    expect(exists(PAGE_REL)).toBe(true);
-    expect(read('pages.json')).toContain('"pages/profile/help-center"');
-  });
-
   it('pages.json 有该路由的标题与自定义导航（与 profile 模块其余页同形）', () => {
-    const conf = JSON.parse(read('pages.json'));
     const route = conf.pages.find((p) => p.path === 'pages/profile/help-center');
     expect(route).toBeDefined();
     expect(route.style.navigationBarTitleText).toBe('帮助中心');
@@ -75,14 +66,7 @@ describe('入口接线：profile 服务宫格「帮助中心」', () => {
     expect(profile).not.toMatch(/key: 'help'[^}]*path: ''/);
   });
 
-  it('跳转目标已在 pages.json 注册（防幻影路由）：从 profile 点得进去', () => {
-    const routes = [...read('pages.json').matchAll(/"path"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
-    expect(routes).toContain('pages/profile/help-center');
-    expect(profile).toContain("path: '/pages/profile/help-center'");
-  });
-
   it('help-center 不是 tabBar 页（profile 用 navigateTo，指到 tabBar 页会失败）', () => {
-    const conf = JSON.parse(read('pages.json'));
     const tabs = (conf.tabBar && conf.tabBar.list ? conf.tabBar.list : []).map((t) => t.pagePath);
     expect(tabs).not.toContain('pages/profile/help-center');
   });
@@ -90,10 +74,9 @@ describe('入口接线：profile 服务宫格「帮助中心」', () => {
 
 describe('数据源：消费 GET /api/faq（一次取回，无分页无搜索接口）', () => {
   it('页面走 api/faq，页面层零直发请求（不 import request、不裸调 uni.request）', () => {
-    const pageSrc = read(PAGE_REL);
-    expect(pageSrc).toMatch(/from '\.\.\/\.\.\/api\/faq'/);
-    expect(pageSrc).not.toMatch(/from '[^']*api\/request/);
-    expect(pageSrc).not.toMatch(/uni\.request\s*\(/);
+    expect(page).toMatch(/from '\.\.\/\.\.\/api\/faq'/);
+    expect(page).not.toMatch(/from '[^']*api\/request/);
+    expect(page).not.toMatch(/uni\.request\s*\(/);
   });
 
   it('api/faq.uts 请求的是学员面 `/faq`，且经 getMapped 出口（域 api 统一出口）', () => {
@@ -109,7 +92,7 @@ describe('数据源：消费 GET /api/faq（一次取回，无分页无搜索接
   it('新增搜索接口零残留（搜索走端上过滤，ADR-0049）', () => {
     // 端上不得出现任何「搜索」语义的服务端端点
     expect(api).not.toMatch(/\/faq\/search/);
-    expect(read(PAGE_REL)).not.toMatch(/\/faq\/search/);
+    expect(page).not.toMatch(/\/faq\/search/);
   });
 
   it('响应形状按后端契约逐字段映射（ADR-0003 手动映射，不用 as 强转整体）', () => {
@@ -151,13 +134,6 @@ describe('端上搜索：页面消费 utils/faqDisplay（口径不在页面里�
     expect(scriptOf(page)).toContain('onSelectCategory');
     // 切分类即清关键词：搜索态忽略分类选择，两者互斥
     expect(scriptOf(page)).toMatch(/activeCode\.value = code\s*\n\s*keyword\.value = ''/);
-  });
-
-  it('faqDisplay 是搜索口径的唯一实现（问题或答案命中即算、大小写无关）', () => {
-    expect(display).toContain('export function faqMatches');
-    expect(display).toContain('export function faqHitCount');
-    expect(display).toContain('entry.question.toLowerCase().indexOf(k) >= 0');
-    expect(display).toContain('entry.answer.toLowerCase().indexOf(k) >= 0');
   });
 });
 
@@ -224,10 +200,9 @@ describe('答案口径：纯文本、原样换行（不引 Markdown 渲染器）
     expect(page).not.toContain('parseMarkdown');
   });
 
-  it('answer 在 api / 纯函数层都不被改写（只取值与命中判定）', () => {
+  it('answer 在 api 层都不被改写（只取值与命中判定）', () => {
     expect(api).toContain("answer: toStr(obj['answer'])");
     expect(api).not.toMatch(/\.answer\.(replace|split|trim)/);
-    expect(display).not.toMatch(/entry\.answer\.(replace|split)/);
   });
 });
 
@@ -255,15 +230,18 @@ describe('类型与契约来源', () => {
   });
 });
 
-describe('uvue CSS 约束（逐条对齐 AGENTS.md 的兼容性表）', () => {
+describe.each([
+  ['help-center', page],
+  ['feedback-dialog', read('pages/profile/components/feedback-dialog.uvue')],
+])('%s：uvue CSS 约束', (_name, source) => {
   /** 去掉 CSS 注释后再判：注释里的属性名 / 类名不是实现（否则「说明为什么禁它」的注释会把守护本身判红） */
   const stripCssComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
   // #3164：MP 覆盖层里的 calc() 是机制本身（ADR-0082），禁 calc 判据只看剥离后的基座。
   // 顺序要紧：覆盖层标记本身是块注释，必须**先**切段再剥注释，否则标记先被抹掉就切不动了。
-  const style = stripCssComments(stripMpOverlay(styleOf(page)));
+  const style = stripCssComments(stripMpOverlay(styleOf(source)));
 
   it('style 块声明 lang="scss"', () => {
-    expect(page).toMatch(/<style lang="scss">/);
+    expect(source).toMatch(/<style lang="scss">/);
   });
 
   it('不使用 uvue 不支持的 CSS 属性与单位', () => {
@@ -284,7 +262,7 @@ describe('uvue CSS 约束（逐条对齐 AGENTS.md 的兼容性表）', () => {
 
   it('只使用 class 选择器（无 tag / id / 伪类 / 属性选择器）', () => {
     expect(/:(hover|active|focus|first-child|last-child|nth-child|before|after)/.test(style)).toBe(false);
-    expect(/^\s*(view|text|image|scroll-view|button|input)\s*\{/m.test(style)).toBe(false);
+    expect(/^\s*(view|text|image|scroll-view|button|input|textarea)\s*\{/m.test(style)).toBe(false);
     expect(/^\s*#[\w-]+\s*\{/m.test(style)).toBe(false);
     expect(/^[^.@}\s][\w-]*\s*\{/m.test(style)).toBe(false);
   });
@@ -298,8 +276,8 @@ describe('uvue CSS 约束（逐条对齐 AGENTS.md 的兼容性表）', () => {
   });
 
   it('模板 class 与样式定义一一对应（无死样式、无裸 class）', () => {
-    const tpl = tplOf(page);
-    const script = scriptOf(page);
+    const tpl = tplOf(source);
+    const script = scriptOf(source);
     const used = new Set();
     for (const m of tpl.matchAll(/(?<!:)class="([^"]+)"/g)) {
       m[1].split(/\s+/).filter(Boolean).forEach((c) => used.add(c));
@@ -326,7 +304,9 @@ describe('uvue CSS 约束（逐条对齐 AGENTS.md 的兼容性表）', () => {
     expect({ undefinedClasses: [...used].filter((c) => !defined.has(c)) }).toEqual({ undefinedClasses: [] });
     expect({ deadClasses: [...defined].filter((c) => !used.has(c)) }).toEqual({ deadClasses: [] });
   });
+});
 
+describe('CSS 判别力', () => {
   it('注入自检：检测器对坏样本判红（防空跑假绿）', () => {
     const bad = [
       ['gap 简写', '.a { gap: 8rpx; }', (s) => /(^|[;{\s])gap\s*:/.test(s)],

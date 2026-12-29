@@ -7,14 +7,14 @@
  *     把 utils/format.uts 的 `return '0s'` 改坏   ⇒ format.test.js 照样 8 passed（绿）
  *     把 utils/checkinCalendar.uts 的算法改坏     ⇒ checkinCalendar.test.js 照样绿
  *
- * 两个文件都是**手抄的镜像实现**（`format` 连「镜像同步」那段都没有）。⇒ 「全绿」本身不是证据；
+ * 当时两个文件都是**手抄的镜像实现**（`format` 连「镜像同步」那段都没有）。⇒ 「全绿」本身不是证据；
  * **「改坏被测物会不会红」才是**。本守护守的是那条判据的**可机检形状**：
  *
  *   H1 分类器真跑得起来（fail-closed：跑不起来就抛，不 skip）
  *   H2 比例稳定：`behavior / total` 不得低于**已经实测为真**的下界（下降 = 有守护被降级成接线、或被执行物被换掉）
  *   H3 **每个行为守护都必须引用至少一个仓内载体文件**（`.uts` / `.uvue` / `.ps1` / `.mjs` / `.json`）
  *      —— 否则它「跑起来了」但跑的是自己搭的假货，不构成 ③ 门证据
- *   H4 「零载体引用的接线守护」**有名有姓地钉住**（今天恰好是那三个手抄镜像）—— 集合一变就要人看
+ *   H4 「零载体引用的接线守护」**有名有姓地钉住**—— 集合一变就要人看
  *   H5 点名的那几个手抄镜像模块**今天都还是接线守护**（供「迁移到真执行」那批票当**迁移前**的基线）
  *
  * **H2/H4 取值都经过本机实测**（2026-09-18，origin/master `bee21af4` + 本守护自身）：99 个测试文件、
@@ -63,7 +63,6 @@ const TOTAL_MIN = 298;
 /** H4：允许「既不执行、也不引用仓内载体」的接线守护 —— 必须显式登记，新增即红 */
 const ZERO_REF_WIRING_ALLOWED = [
   'checkinCalendar.test.js', // 纯镜像手抄、无源码锚点（改坏 .uts 不红：本机实测）
-  'format.test.js',          // 纯镜像手抄、连「镜像同步」段都没有（改坏 .uts 不红：本机实测）
   'profileMetrics.test.js',  // 纯镜像，无任何文件引用
   // 被测物是**共享读者**（utils/utsHarness.js 的 normalizeEol/readText），不是 .uts/.uvue 载体，
   // 故 refs 天然为空；判据喂**合成** CRLF 文本（ADR-0019 §⑤ 的硬约束：不得读工作树真源）。
@@ -91,8 +90,6 @@ const ZERO_REF_WIRING_ALLOWED = [
  */
 const KNOWN_MIRROR_MODULES = [
   'checkinCalendar.test.js',
-  'faqDisplay.test.js',
-  'format.test.js',
   'notebookDisplay.test.js',
   'pointsDisplay.test.js',
   'searchDisplay.test.js',

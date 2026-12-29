@@ -18,6 +18,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { withUtf8Discipline } = require('./probeSpawn.js');
 // #2013：驱动 env 的存/清/恢复与 jestSplitContract 的 P6 共用一件（同一份 env 词汇）。
 const { withBehaviorSuiteEnv } = require('./behaviorSuiteEnv');
 
@@ -73,6 +74,13 @@ const FAKE_JEST = [
   "  console.error('Tests: 2 passed, 2 total');",
   "  console.error('Time: 0.05 s');",
   "  process.exit(0);",
+  "} else if (mode === 'SKIP') {",
+  "  console.error('Test Suites: 1 passed, 1 total');",
+  "  console.error('Tests: 6 skipped, 1 passed, 7 total');",
+  "  console.error('Time: 0.2 s');",
+  "} else if (mode === 'BROKEN') {",
+  "  console.log('Tests: 1 passed, 1 total');",
+  "  console.log('Time: 0.1 s');",
   "} else if (mode === 'FAIL') {",
   "  console.log('Test Suites: 1 failed, 1 total');",
   "  console.log('Tests: 1 failed, 1 total');",
@@ -105,6 +113,9 @@ function runScenarios() {
     allGreen: { suites: { 'a.test.js': 'OK', 'b.test.js': 'OK' }, stall: 30, timeout: 0, resume: 0 },
     stderrSummary: { suites: { 'a.test.js': 'STDERR', 'b.test.js': 'STDERR' }, stall: 30, timeout: 0, resume: 0 },
     failed: { suites: { 'a.test.js': 'FAIL', 'b.test.js': 'OK' }, stall: 30, timeout: 0, resume: 0 },
+    broken: { suites: { 'a.test.js': 'BROKEN', 'b.test.js': 'OK' }, stall: 30, timeout: 0, resume: 0 },
+    skipped: { suites: { 'a.test.js': 'SKIP', 'b.test.js': 'OK' }, stall: 30, timeout: 0, resume: 0 },
+    mixed: { suites: { 'a.test.js': 'SKIP', 'b.test.js': 'FAIL' }, stall: 30, timeout: 0, resume: 0 },
   };
   const cases = {};
   for (const [name, def] of Object.entries(defs)) {
@@ -131,6 +142,7 @@ function runScenarios() {
     'Set-StrictMode -Version Latest',
     `$spec = [System.IO.File]::ReadAllText('${inputPath}', [System.Text.Encoding]::UTF8) | ConvertFrom-Json`,
     '$src = [System.IO.File]::ReadAllText($spec.script, [System.Text.Encoding]::UTF8)',
+    "foreach ($lib in @('dev-finish-jest.ps1', 'dev-finish-artifacts.ps1', 'dev-finish-behavior.ps1')) { $src += [Environment]::NewLine + [System.IO.File]::ReadAllText((Join-Path (Split-Path $spec.script) ('lib/' + $lib)), [System.Text.Encoding]::UTF8) }",
     '$tokens = $null',
     '$errors = $null',
     '$ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tokens, [ref]$errors)',
@@ -211,6 +223,8 @@ describeWin('行为腿看门狗 / 总超时 / 断点续跑（#1994，假 jest + 
     expect(r.resultLine).toContain('completed=2');
     expect(r.resultLine).toContain('stalled=none');
     expect(r.exitCode).toBe(0);
+    expect(r.resultLine).toContain('status=incomplete');
+    expect(r.resultLine).toContain('exit=1');
   });
 
   test('W3: 腿级总超时到点即停，机检行带 stalled=<当前套件> 且非绿；后续套件不再起', () => {
@@ -249,6 +263,24 @@ describeWin('行为腿看门狗 / 总超时 / 断点续跑（#1994，假 jest + 
     expect(f.resultLine).toContain('stalled=none');
   });
 
+  test('W8: 未执行的 6 项不能被合并为通过，失败与跳过可同时存在', () => {
+    expect(ctx.skipped.output).toContain('Tests: 6 skipped, 2 passed, 8 total');
+    expect(ctx.skipped.resultLine).toContain('exit=0');
+    expect(ctx.skipped.resultLine).toContain('testsPassed=2 testsSkipped=6');
+    expect(ctx.mixed.output).toContain('Tests: 1 failed, 6 skipped, 1 passed, 8 total');
+    expect(ctx.mixed.resultLine).toContain('exit=1');
+    expect(ctx.mixed.resultLine).toContain('testsPassed=1 testsSkipped=6');
+  });
+
+  test('W9: 第一套缺套件行但退出零，后一套完整也不能把整腿算通过', () => {
+    const s = ctx.broken;
+    expect(s.exitCode).toBe(0);
+    expect(s.resultLine).toContain('exit=1');
+    expect(s.resultLine).toContain('processExit=0 status=incomplete');
+    expect(s.output).toContain('Test Suites: ?');
+    expect(s.output).toContain('Tests: ?');
+  });
+
   test('W7: 汇总行写 stderr（真 jest 形态）时 tests 仍能解析，不得退化成 ?', () => {
     const s = ctx.stderrSummary;
     expect(s.exitCode).toBe(0);
@@ -261,7 +293,6 @@ describeWin('行为腿看门狗 / 总超时 / 断点续跑（#1994，假 jest + 
 describe('reporter 的全局序号接线（#1994）', () => {
   test('W6: env 给出 offset/total 时 JEST_SUITE 行按全局序号打印，PLAN 用全局总数；env 不在时退回本进程读数', () => {
     const Reporter = require('../scripts/jest-reporter-suite-progress.js');
-const { withUtf8Discipline } = require('./probeSpawn.js');
     const writes = [];
     const origWrite = process.stdout.write;
     process.stdout.write = (chunk) => { writes.push(String(chunk)); return true; };
