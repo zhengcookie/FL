@@ -161,6 +161,18 @@ make dev-up                  # 共享 LibreOffice :8000 / postgres :5432
 
 `make dev-down` 只停 FL 本地 PostgreSQL，不删除共享 sidecar；需要停它时在 `infra-gateway` 目录执行 `docker compose -f sidecar.yaml -f sidecar.local.yaml -p infra-libreoffice down`。
 
+无 Docker 时可用 Go 起一个内嵌的真 PostgreSQL（[embedded-postgres](https://github.com/fergusstrange/embedded-postgres)，监听 `127.0.0.1:5432`，数据与二进制在 `.local/devdb/`，已被 `.gitignore` 收住）：
+
+```bash
+make dev-db                   # 终端 A：内嵌 PostgreSQL（前台，Ctrl+C 停库）
+make migrate-up && make run   # 终端 B：沿用 backend/.env 的 DATABASE_URL，不用改配置
+```
+
+- 默认版本 `19.0.0`（与 CI 的迁移检查一致），账号 / 库名 / 端口与 `backend/.env`、`docker-compose.yml` 一致（`forklift` / `forklift_training` / `5432`）；`make run` 启动时也会自动迁移。
+- 首次启动从 Maven Central 下载约 25MB 的 PostgreSQL 二进制到 `~/.embedded-postgres-go` 再解压到 `.local/devdb/bin`（归档已在缓存则不联网）；`DEVDB_PG_MIRROR` 可换下载源。已有解压好的二进制（目录内含 `bin/pg_ctl`）时用 `DEVDB_PG_BIN=<目录>` 可直接复用，主版本须与 `DEVDB_PG_VERSION` 一致；要贴生产 compose 的 18 用 `DEVDB_PG_VERSION=18.3.0`。
+- 数据持久化在 `.local/devdb/data`；`make dev-db-reset` 清空后重建（端口被占用时拒绝执行）；`make dev-db-stop` 停掉异常退出残留的 PostgreSQL。端口冲突用 `DEVDB_PORT=<端口>`（同步改 `DATABASE_URL`）。Windows 需在非管理员终端运行。
+- `dev-db` 只起数据库，不起共享 LibreOffice sidecar；PPT / 文档转换仍走上面的 `make dev-up`（Docker）。
+
 后端容器把 8080 映射到宿主机 **18080**（避开 Windows Hyper-V 预留端口段），前端 dev 代理默认指向 `127.0.0.1:18080`。
 
 ### 2. 执行迁移并启动后端（仓库根目录）

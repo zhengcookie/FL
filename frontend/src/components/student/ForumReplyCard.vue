@@ -157,7 +157,6 @@ function onMoreSelect(key: string) {
             :title="replying ? '收起回复框' : '回复这条'"
             @click="emit('reply-to', reply)"
           >
-            <UiIcon name="message-circle" />
             <span>回复</span>
           </button>
           <UiActionChip

@@ -259,7 +259,7 @@ watch(() => props.chapterId, () => {
     <!-- 头部 -->
     <div class="mb-4 flex items-center justify-between gap-3">
       <h3 class="m-0 text-lg font-semibold text-ink">章节讨论</h3>
-      <UiButton variant="primary" size="small" :icon="'square-pen'" @click="openCreate">发新帖</UiButton>
+      <UiButton variant="primary" size="small" @click="openCreate">发新帖</UiButton>
     </div>
 
     <!-- 列表四段式（#1054）：错误态 → 骨架 → 内容 → 空态由 UiAsyncSection 编排 -->
@@ -345,7 +345,7 @@ watch(() => props.chapterId, () => {
               </p>
               <p v-else-if="replyTotal > REPLY_BATCH" class="mt-2 mb-0 text-center text-xs text-ink-3">
                 已显示全部 {{ replies.length }} 条回复，
-                <UiButton variant="text" size="small" @click="goTopicDetail">在详情页查看</UiButton>
+                <UiButton variant="ghost" size="small" @click="goTopicDetail">在详情页查看</UiButton>
               </p>
             </div>
 

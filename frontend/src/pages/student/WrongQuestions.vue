@@ -9,7 +9,6 @@
         :options="[{ label: '全部题型', value: '' }, ...questionTypeOptions]"
       />
       <UiButton @click="toggleSort">
-        <UiIcon :name="sortOrder === 'desc' ? 'arrow-down' : 'arrow-up'" class="mr-1" />
         {{ sortOrder === 'desc' ? '最新错误在前' : '最早错误在前' }}
       </UiButton>
       <UiCheckbox v-model="filterFavorited">仅收藏</UiCheckbox>
@@ -174,7 +173,6 @@ import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
-import UiIcon from '@/components/ui/UiIcon.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'

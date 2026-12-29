@@ -76,13 +76,12 @@
                     <span class="text-xs text-ink-3">{{ section.data.total }} 条</span>
                     <UiButton
                       v-if="section.data.total > section.data.items.length"
-                      variant="text"
+                      variant="ghost"
                       size="small"
                       class="ml-auto"
                       @click="onTypeChange(section.key)"
                     >
                       查看全部
-                      <UiIcon name="arrow-right" class="ml-0.5" />
                     </UiButton>
                   </div>
                   <div class="flex flex-col">
@@ -107,7 +106,7 @@
             <UiEmptyState v-else icon="search" title="没有找到相关内容">
               <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
                 <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
-                <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
+                <UiButton variant="ghost" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
               </div>
             </UiEmptyState>
           </template>
@@ -136,7 +135,7 @@
             <UiEmptyState v-else icon="search" title="没有找到相关内容">
               <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
                 <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
-                <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
+                <UiButton variant="ghost" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
               </div>
             </UiEmptyState>
 

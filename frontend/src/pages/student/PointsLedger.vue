@@ -74,7 +74,7 @@
         :options="filterOptions"
         @update:model-value="(v: string) => { filter = v as 'all' | 'in' | 'out' }"
       />
-      <UiButton variant="ghost" size="small" class="ml-auto" icon="circle-question-filled" @click="rulesVisible = true">积分规则</UiButton>
+      <UiButton variant="ghost" size="small" class="ml-auto" @click="rulesVisible = true">积分规则</UiButton>
     </template>
 
     <el-drawer v-model="rulesVisible" title="积分规则" size="360px" append-to-body>

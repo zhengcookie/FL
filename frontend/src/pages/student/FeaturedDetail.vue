@@ -1,7 +1,7 @@
 <template>
   <div class="mx-auto w-full max-w-[960px]">
     <div class="mb-3">
-      <UiButton variant="text" size="small" icon="arrow-left" @click="goBack">返回</UiButton>
+      <UiIconButton icon="arrow-left" label="返回" size="sm" variant="text" @click="goBack" />
     </div>
 
     <UiAsyncSection
@@ -76,6 +76,7 @@ import { useAsyncPage } from '@/composables/useAsyncPage'
 import PublishMarkdown from '@/components/render/PublishMarkdown.vue'
 import DocxDocument from '@/components/render/DocxDocument.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'

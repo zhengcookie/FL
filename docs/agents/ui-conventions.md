@@ -223,6 +223,7 @@
 - **减少红色**：仅阻断性错误、提交/校验失败与破坏性确认保留危险色。状态标签、驳回原因、类型/分类图标、计时临近、普通删除、未录用等改为中性或警告档；不要用红色 `bg-*` 小方块/圆底装饰。
 - **减少闪烁**：`useAsyncPage` 返回 `firstLoading` 与 `hasLoaded`，仅首屏显示骨架；筛选/刷新期间保留旧内容直到新数据落地。页面 `UiAsyncSection :loading` 一律传 `firstLoading`。`SidebarLayout` 未缓存页 `routeKey` 用 path（不含 query），翻页/筛选只更新数据不重挂；同页内依赖 query 的页面须监听 `route.query` 并同步加载。去掉 `stagger-in` 与缩放点击动效，内层进入过渡仅保留 120ms opacity。
 - **间距与位置**：同功能控件位置统一（页级入口放 `#actions`，筛选/搜索放 `#toolbar`，批量操作放内容首行）；区块间距收至 12–20，卡片 padding 以 16 为主，减少空白占位与重复标题。
+- **按钮与跳转入口**：动作按钮不混排图标与文字——带文字的 `UiButton` 不传 `icon`、不在按钮内放 `UiIcon`，原生动作按钮同理；只有图标的动作用 `UiIconButton`（`label` 必填）。独立的页面/区块跳转不得直接使用只有文字的 `RouterLink`/`a`：用 `UiButton` 的 `tag` 链接态（站内 `tag="RouterLink"` + `to`，站外 `tag="a"` + `href`）或 `UiEmptyState` 的 `action-text`；整行/整卡入口用整块链接；返回用 `UiIconButton`（`arrow-left` + 去向 `label`）。不在此条范围：导航/菜单/快捷入口图标、列表行与整卡的展开箭头和元信息图标、`UiActionChip` 互动计数、`UiSegmentTabs`/`UiFilterChips` 选项图标、标签/空态/输入区引导图标，以及只做动作不做页面跳转的文字按钮。
 
 ### 状态词表（联络授权 / 投递）（第十一波 #1103 / ADR-0056 §8）
 

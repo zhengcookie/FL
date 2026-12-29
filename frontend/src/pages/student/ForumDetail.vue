@@ -5,7 +5,7 @@
        「100vh 减顶栏减页脚」，是外壳知识的第二份拷贝。 -->
   <div class="mx-auto flex w-full max-w-[900px] flex-1 flex-col">
     <div class="back-bar mb-3">
-      <UiButton variant="text" :icon="'arrow-left'" @click="goBack">返回列表</UiButton>
+      <UiIconButton icon="arrow-left" label="返回列表" size="sm" variant="text" @click="goBack" />
     </div>
 
     <UiAsyncSection
@@ -108,7 +108,7 @@
               ]"
               @update:model-value="(v: string) => { replySort = v as 'latest' | 'hot'; handleReplySortChange() }"
             />
-            <UiButton size="small" :icon="replyOrder==='asc'? 'chevron-up' : 'chevron-down'" @click="toggleReplyOrder">{{ replyOrder==='asc' ? '正序' : '逆序' }}</UiButton>
+            <UiButton size="small" @click="toggleReplyOrder">{{ replyOrder==='asc' ? '正序' : '逆序' }}</UiButton>
           </div>
         </div>
         <template v-if="replies.length > 0">
@@ -222,6 +222,7 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'

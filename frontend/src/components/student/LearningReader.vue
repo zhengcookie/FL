@@ -2,13 +2,13 @@
   <div ref="reader" class="flex h-dvh flex-col overflow-hidden bg-panel text-ink">
     <header class="flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-2 md:px-5"
       :class="{ 'max-md:hidden': hidden, 'md:hidden': focus }">
-      <UiButton variant="ghost" icon="arrow-left" @click="$emit('back')">返回</UiButton>
+      <UiIconButton icon="arrow-left" label="返回" size="sm" variant="ghost" @click="$emit('back')" />
       <div class="hidden md:block">
-        <UiButton variant="text" icon="menu" :aria-expanded="left" @click="left = !left">目录</UiButton>
+        <UiButton variant="text" :aria-expanded="left" @click="left = !left">目录</UiButton>
       </div>
       <strong class="min-w-0 flex-1 truncate text-base">{{ course }}</strong>
       <div v-if="headings.length" class="hidden md:block">
-        <UiButton variant="text" icon="list" @click="toggleOutline">本章导航</UiButton>
+        <UiButton variant="text" @click="toggleOutline">本章导航</UiButton>
       </div>
       <div class="hidden md:block">
         <UiButton variant="text" icon="settings" aria-label="阅读设置" @click="panel = 'settings'" />
@@ -64,6 +64,7 @@ import { computed, ref, onBeforeUnmount } from 'vue'
 import { ElDrawer, ElImageViewer } from 'element-plus'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import ReadingNav from './ReadingNav.vue'
 import { useReadingPosition } from './useReadingPosition'
 import './reading.css'

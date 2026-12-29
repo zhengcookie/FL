@@ -1,13 +1,14 @@
 // UI 基础组件层冒烟测试。
 // 目的不是覆盖样式，而是守住「能挂载、关键 props 生效、事件能发出」这条底线——
 // 组件层一旦有人漏了 import 或改坏 props 默认值，这里会先炸。
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { Component } from 'vue'
 import { epLite } from '@/test/element-lite'
 
 import UiBadge from '../UiBadge.vue'
+import UiButton from '../UiButton.vue'
 import UiCountTo from '../UiCountTo.vue'
 import UiDialog from '../UiDialog.vue'
 import UiEmptyState from '../UiEmptyState.vue'
@@ -93,8 +94,32 @@ describe('UiEmptyState / UiErrorState', () => {
 describe('UiPageHeader', () => {
   it('page 头开启 back 后点击抛出 back', async () => {
     const w = mountWith(UiPageHeader, { title: '课程详情', back: true })
-    await w.find('button').trigger('click')
+    const back = w.find('button')
+    expect(back.attributes('aria-label')).toBe('返回')
+    expect(back.attributes('title')).toBe('返回')
+    await back.trigger('click')
     expect(w.emitted('back')).toHaveLength(1)
+  })
+})
+
+describe('UiButton', () => {
+  it('默认渲染真实 button', () => {
+    const w = mountWith(UiButton)
+    expect(w.element.tagName).toBe('BUTTON')
+  })
+
+  it('tag="a" 渲染真实链接并透传链接属性', async () => {
+    const onClick = vi.fn()
+    const w = mount(UiButton, {
+      props: { tag: 'a' },
+      attrs: { href: '/static/a.pdf', target: '_blank', onClick },
+      global: { plugins: [epLite()] }
+    })
+    expect(w.element.tagName).toBe('A')
+    expect(w.attributes('href')).toBe('/static/a.pdf')
+    expect(w.attributes('target')).toBe('_blank')
+    await w.trigger('click')
+    expect(onClick).toHaveBeenCalled()
   })
 })
 

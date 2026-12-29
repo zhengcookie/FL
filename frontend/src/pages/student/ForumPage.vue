@@ -1,17 +1,16 @@
 <template>
   <UiPageShell title="学员论坛">
     <template #actions>
-      <UiButton variant="primary" v-if="mainTab === 'question'" size="small" :icon="'square-pen'" @click="goAsk">
+      <UiButton variant="secondary" size="small" @click="router.push({ name: 'CheckIn' })">每日打卡</UiButton>
+      <UiButton variant="primary" v-if="mainTab === 'question'" size="small" @click="goAsk">
         我要提问
       </UiButton>
       <!-- 经验 Tab 是只读策展流（ADR-0040）：学员不能自称考经，故不提供发布入口；
            发布者只能在讨论/提问之间选，想被认定经验要先发成讨论帖再由管理端认定。 -->
-      <UiButton v-else-if="mainTab !== 'experience'" variant="primary" size="small" :icon="'square-pen'" @click="openCreateDialog">
+      <UiButton v-else-if="mainTab !== 'experience'" variant="primary" size="small" @click="openCreateDialog">
         发布新帖
       </UiButton>
     </template>
-
-    <UiButton variant="text" size="small" icon="calendar" class="self-start" @click="router.push({ name: 'CheckIn' })">每日打卡</UiButton>
 
     <!-- 一级 Tab（解耦后的版本）：
          讨论 / 问答 看的是"内容类别"（含排序/求助筛选），点击我的帖子/我的回复/浏览记录只是
@@ -59,7 +58,7 @@
           ]"
           @update:model-value="(v: string) => { topicSort = v as 'latest' | 'hot'; handleSortChange() }"
         />
-        <UiButton size="small" :icon="topicOrder === 'asc' ? 'chevron-up' : 'chevron-down'" @click="toggleTopicOrder">
+        <UiButton size="small" @click="toggleTopicOrder">
           {{ topicOrder === 'asc' ? '正序' : '逆序' }}
         </UiButton>
       </div>

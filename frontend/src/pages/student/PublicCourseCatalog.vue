@@ -32,7 +32,7 @@
             </div>
             {{ Math.round(recent.progress) }}%
           </div>
-          <span class="mt-auto flex items-center gap-2 text-sm font-semibold text-ui-soft-ink">继续学习 <UiIcon name="arrow-right" /></span>
+          <span class="mt-auto flex items-center gap-2 text-sm font-semibold text-ui-soft-ink">继续学习</span>
         </RouterLink>
         <RouterLink v-for="item in otherCourses" :key="item.course_id" :to="detail(item.course_id, true)" @click.capture="remember"
           class="flex min-w-0 flex-col gap-2 text-ink no-underline hover:text-ui-soft-ink">

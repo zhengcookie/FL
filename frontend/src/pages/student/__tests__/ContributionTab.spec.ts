@@ -23,6 +23,7 @@ vi.mock('@/api/training', () => ({
 
 import { contributionApi } from '@/api/contribution'
 import ContributionTab from '../ContributionTab.vue'
+import UiMoreMenu from '@/components/ui/UiMoreMenu.vue'
 
 function mountTab() {
   return mount(ContributionTab, {
@@ -152,5 +153,16 @@ describe('ContributionTab 学员投稿（#517）', () => {
     await uploadBtn!.trigger('click')
     await flushPromises()
     expect(document.body.textContent).toContain('投稿分类')
+  })
+
+  it('举报收进更多菜单，选择后打开举报对话框', async () => {
+    const w = mountTab()
+    await flushPromises()
+    expect(w.findAll('button').some((b) => b.text().trim() === '举报')).toBe(false)
+    const menu = w.findComponent(UiMoreMenu)
+    expect(menu.props('items')).toEqual([{ key: 'report', label: '举报' }])
+    menu.vm.$emit('select', 'report')
+    await flushPromises()
+    expect(w.text()).toContain('举报投稿')
   })
 })

@@ -1,17 +1,24 @@
 <template>
   <main class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6">
     <nav class="flex items-center justify-between gap-2" aria-label="课程导航">
-      <UiButton variant="text" icon="arrow-left" @click="returnFromLearning(router, entry)">
-        {{ readEntry(entry).school ? '返回课程目录' : '返回课程中心' }}
-      </UiButton>
+      <UiIconButton
+        icon="arrow-left"
+        :label="readEntry(entry).school ? '返回课程目录' : '返回课程中心'"
+        size="sm"
+        variant="text"
+        @click="returnFromLearning(router, entry)"
+      />
       <ThemeToggle variant="ghost" />
     </nav>
     <UiAsyncSection :loading="firstLoading" :error="loadError" :empty="isEmpty" :retrying="retrying"
       error-title="课程加载失败" @retry="retry">
       <template #empty>
-        <UiEmptyState title="课程不存在" description="该课程可能已下架。">
-          <RouterLink :to="href('CourseList')" class="text-ui-soft-ink">浏览其他课程</RouterLink>
-        </UiEmptyState>
+        <UiEmptyState
+          title="课程不存在"
+          description="该课程可能已下架。"
+          action-text="浏览其他课程"
+          @action="goCourseList"
+        />
       </template>
       <UiSkeleton v-if="entering" variant="list" :count="3" />
       <template v-else-if="course">
@@ -27,7 +34,7 @@
                 <UiButton v-if="course.chapters.length || locked" variant="primary" :loading="redeeming" @click="begin()">
                   {{ actionLabel }}
                 </UiButton>
-                <UiButton v-if="isStudent" variant="ghost" :icon="favorited ? 'star-filled' : 'star'" @click="toggleFavorite">
+                <UiButton v-if="isStudent" variant="ghost" @click="toggleFavorite">
                   {{ favorited ? '取消收藏' : '收藏课程' }}
                 </UiButton>
               </div>
@@ -57,12 +64,13 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { courseApi, type CourseDetailDTO, type PublicCourseDetailDTO } from '@/api/course'
 import { pointsApi } from '@/api/points'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -129,6 +137,10 @@ const actionLabel = computed(() => {
   if (locked.value) return '积分兑换'
   return resumeChapter.value ? '继续学习' : '开始学习'
 })
+
+function goCourseList() {
+  void router.push(href('CourseList'))
+}
 
 async function begin(chapterId?: number) {
   const item = course.value

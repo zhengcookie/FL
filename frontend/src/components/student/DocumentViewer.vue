@@ -34,9 +34,7 @@
       <!-- 非 PDF 文档：浏览器无法内嵌预览，提供下载/新窗口打开 -->
       <div v-if="!canPreview" class="doc-unsupported">
         <UiEmptyState :description="unsupportedMessage">
-          <UiButton variant="primary" @click="downloadFile">
-            <UiIcon name="download" /> 下载文档
-          </UiButton>
+          <UiButton variant="primary" @click="downloadFile">下载文档</UiButton>
           <UiButton @click="openInNewTab">在新窗口打开</UiButton>
         </UiEmptyState>
         <p class="unsupported-tip" v-if="unsupportedTip">{{ unsupportedTip }}</p>

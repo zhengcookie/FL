@@ -120,8 +120,7 @@
 
       <div class="chapter-navigation flex items-center justify-between border-t border-line py-4">
         <div class="nav-prev max-w-[45%]">
-          <UiButton variant="text" :disabled="!chapterDetail.previous_chapter_id" @click="navigateToChapter(chapterDetail.previous_chapter_id ?? 0)">
-            <UiIcon name="arrow-left" />
+          <UiButton variant="ghost" :disabled="!chapterDetail.previous_chapter_id" @click="navigateToChapter(chapterDetail.previous_chapter_id ?? 0)">
             <div class="nav-btn-content flex flex-col gap-0.5" v-if="chapterDetail.previous_chapter_id">
               <span class="nav-label text-xs text-ink-3">上一章节</span>
               <span class="nav-title max-w-[200px] truncate text-sm text-ink max-md:max-w-[120px]">{{ getPrevChapterTitle }}</span>
@@ -130,13 +129,12 @@
           </UiButton>
         </div>
         <div class="nav-next max-w-[45%]">
-          <UiButton variant="text" :disabled="!chapterDetail.next_chapter_id" @click="navigateToChapter(chapterDetail.next_chapter_id ?? 0)">
+          <UiButton variant="ghost" :disabled="!chapterDetail.next_chapter_id" @click="navigateToChapter(chapterDetail.next_chapter_id ?? 0)">
             <div class="nav-btn-content flex flex-col items-end gap-0.5" v-if="chapterDetail.next_chapter_id">
               <span class="nav-label text-xs text-ink-3">下一章节</span>
               <span class="nav-title max-w-[200px] truncate text-sm text-ink max-md:max-w-[120px]">{{ getNextChapterTitle }}</span>
             </div>
             <span v-else class="nav-label text-xs text-ink-3">没有下一章节</span>
-            <UiIcon name="arrow-right" />
           </UiButton>
         </div>
       </div>

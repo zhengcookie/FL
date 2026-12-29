@@ -1,7 +1,7 @@
 <template>
   <UiPageShell title="职位详情">
     <template #actions>
-      <UiButton variant="text" size="small" icon="arrow-left" @click="router.push(href('JobPlaza'))">返回职位广场</UiButton>
+      <UiIconButton icon="arrow-left" label="返回职位广场" size="sm" variant="text" @click="router.push(href('JobPlaza'))" />
     </template>
     <UiAsyncSection
       :error="loadError"
@@ -75,6 +75,7 @@ import { href } from '@/config/pages'
 import { jobApi, type JobPosting } from '@/api/job'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'

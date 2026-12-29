@@ -24,6 +24,7 @@ import UiRadioGroup from '@/components/ui/UiRadioGroup.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import UiMoreMenu from '@/components/ui/UiMoreMenu.vue'
 
 const activeView = ref<'plaza' | 'mine'>('plaza')
 const sort = ref<'latest' | 'hot'>('latest')
@@ -266,6 +267,10 @@ function onReport(item: ContributionItem) {
   reportVisible.value = true
 }
 
+function onItemMoreSelect(item: ContributionItem, key: string) {
+  if (key === 'report') onReport(item)
+}
+
 async function submitReport() {
   if (!reportTarget.value) return
   reportSubmitting.value = true
@@ -319,7 +324,6 @@ defineExpose({ loadMine })
       />
       <UiSelect v-model="browseCategoryId" aria-label="投稿分类" class="w-[160px]" :options="browseOptions" />
       <UiButton v-if="activeView === 'plaza'" variant="primary" size="small" @click="openUpload">
-        <UiIcon name="plus" />
         上传资料
       </UiButton>
     </div>
@@ -363,15 +367,12 @@ defineExpose({ loadMine })
                   <span>{{ formatLocaleDateTime(item.created_at) }}</span>
                 </div>
               </div>
-              <div class="flex shrink-0 flex-col items-end gap-1.5">
-                <UiButton variant="primary" link size="small" @click="openDetail(item)">
-                  <UiIcon name="eye" />
-                  查看
-                </UiButton>
-                <UiButton link size="small" @click="onReport(item)">
-                  <UiIcon name="triangle-alert" />
-                  举报
-                </UiButton>
+              <div class="flex shrink-0 items-center gap-1">
+                <UiButton size="small" @click="openDetail(item)">查看</UiButton>
+                <UiMoreMenu
+                  :items="[{ key: 'report', label: '举报' }]"
+                  @select="(key: string) => onItemMoreSelect(item, key)"
+                />
               </div>
             </div>
           </div>
@@ -406,7 +407,7 @@ defineExpose({ loadMine })
               </div>
               <div class="flex shrink-0 items-center gap-2">
                 <UiButton v-if="item.status === 'pending'" size="small" @click="onWithdraw(item)">撤回</UiButton>
-                <UiButton v-else link size="small" @click="openDetail(item)">查看</UiButton>
+                <UiButton v-else size="small" @click="openDetail(item)">查看</UiButton>
               </div>
             </div>
           </div>
@@ -477,10 +478,7 @@ defineExpose({ loadMine })
                 <span class="truncate">{{ file.file_name }}</span>
                 <span class="shrink-0 text-xs text-ink-3">{{ formatSize(file.file_size) }}</span>
               </span>
-              <UiButton variant="primary" link size="small" @click="downloadFile(file)">
-                <UiIcon name="download" />
-                下载
-              </UiButton>
+              <UiButton size="small" @click="downloadFile(file)">下载</UiButton>
             </div>
           </div>
         </div>

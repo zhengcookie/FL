@@ -33,11 +33,14 @@
             <p class="m-0 min-w-0 break-words text-base font-semibold text-ink">{{ noteTitle(n.content) }}</p>
             <span class="text-xs text-ink-3">{{ formatDateTime(n.updated_at) }}</span>
           </div>
-          <RouterLink
+          <UiButton
             v-if="n.question_id"
+            tag="RouterLink"
             :to="href('StudentQuestionDetail', { id: String(n.question_id) })"
-            class="w-fit text-xs text-ui-soft-ink hover:underline"
-          >{{ questionLabel(n) }}</RouterLink>
+            variant="ghost"
+            size="small"
+            class="w-fit"
+          >{{ questionLabel(n) }}</UiButton>
           <p v-if="noteExcerpt(n.content)" class="m-0 text-xs leading-relaxed text-ink-2">
             {{ noteExcerpt(n.content) }}
           </p>

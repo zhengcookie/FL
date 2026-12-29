@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 /**
  * 页面大标题：路由级页面顶部。
  * `back` 为 true 时显示返回按钮，点击事件交给调用方决定（前进/后退/go(-1) 语义各异）。
@@ -20,16 +20,15 @@ const emit = defineEmits<{ back: [] }>()
 
 <template>
   <header class="mb-4">
-    <UiButton
+    <UiIconButton
       v-if="props.back"
-      variant="text"
-      size="small"
       icon="arrow-left"
+      label="返回"
+      size="sm"
+      variant="text"
       class="mb-1"
       @click="emit('back')"
-    >
-      返回
-    </UiButton>
+    />
 
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div class="min-w-0">

@@ -32,7 +32,6 @@
             class="mt-7 inline-flex items-center gap-3 rounded-ctl bg-ui-600 px-5 py-3 text-sm font-semibold text-white no-underline hover:bg-ui-700"
           >
             {{ continueLearning ? '继续学习' : '开始学习' }}
-            <UiIcon name="arrow-right" />
           </RouterLink>
         </div>
         <img src="@/assets/student-forklift.webp" width="900" height="600" alt=""
@@ -52,9 +51,7 @@
       <section v-if="activeCourses.length" aria-label="进行中的课程">
         <div class="mb-4 flex items-center justify-between">
           <h2 class="m-0 text-xl font-semibold text-ink">我的课程</h2>
-          <RouterLink :to="href('CourseList')" class="inline-flex items-center gap-1 text-sm text-ui-soft-ink hover:underline">
-            全部课程 <UiIcon name="arrow-right" />
-          </RouterLink>
+          <UiButton tag="RouterLink" :to="href('CourseList')" variant="ghost" size="small">全部课程</UiButton>
         </div>
         <div class="dashboard-list grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
           <RouterLink v-for="course in activeCourses" :key="course.course_id"
@@ -115,6 +112,7 @@ import { href } from '@/config/pages'
 import DashboardList from '@/components/dashboard/DashboardList.vue'
 import type { DashboardListItem } from '@/components/dashboard/DashboardList.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import UiStatStrip from '@/components/ui/UiStatStrip.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'

@@ -13,6 +13,8 @@ COMPOSE      ?= docker compose
 COMPOSE_FILE ?= $(BACKEND)/docker-compose.yml
 SIDECAR_DIR  ?= ../infra-gateway
 SIDECAR_COMPOSE = -f $(SIDECAR_DIR)/sidecar.yaml -f $(SIDECAR_DIR)/sidecar.local.yaml -p infra-libreoffice
+DEVDB_DATA_ROOT ?= $(CURDIR)/.local/devdb
+DEVDB_ARGS = -data-root "$(DEVDB_DATA_ROOT)"$(if $(DEVDB_PORT), -port $(DEVDB_PORT))$(if $(DEVDB_PG_VERSION), -pg-version $(DEVDB_PG_VERSION))$(if $(DEVDB_PG_BIN), -binaries-path "$(DEVDB_PG_BIN)")$(if $(DEVDB_PG_MIRROR), -mirror "$(DEVDB_PG_MIRROR)")
 GO           ?= go
 SWAG         ?= swag
 NPM          ?= npm
@@ -24,7 +26,7 @@ NPM          ?= npm
         frontend-install frontend-dev frontend-build frontend-preview \
         frontend-test frontend-test-watch frontend-coverage frontend-typecheck \
         frontend-check frontend-clean \
-        dev-up dev-down dev-reset dev \
+        dev-up dev-down dev-reset dev dev-db dev-db-reset dev-db-stop \
         migrate-up migrate-down migrate-version migrate-force migrate-check \
         clean
 
@@ -66,6 +68,9 @@ help: ## 显示可用命令
 	$(info   dev-down           停本地依赖)
 	$(info   dev-reset          清卷重建本地依赖（数据丢失）)
 	$(info   dev                dev-up + migrate-up + run)
+	$(info   dev-db             用 Go 起内嵌 PostgreSQL（免 Docker；前台，Ctrl+C 停）)
+	$(info   dev-db-reset       清空 devdb 数据后重启（数据丢失）)
+	$(info   dev-db-stop        停掉 devdb 残留的 PostgreSQL)
 	$(info )
 	$(info   migrate-up         执行迁移)
 	$(info   migrate-down       回滚最近一次迁移)
@@ -165,6 +170,15 @@ dev-down: ## 停本地依赖
 dev-reset: ## 清卷重建本地依赖（数据丢失）
 	$(COMPOSE) -f $(COMPOSE_FILE) down -v
 	$(MAKE) dev-up
+
+dev-db: ## 用 Go 起内嵌 PostgreSQL（免 Docker；前台，Ctrl+C 停）
+	cd $(BACKEND) && $(GO) run ./cmd/devdb $(DEVDB_ARGS)
+
+dev-db-reset: ## 清空 devdb 数据后重启（数据丢失）
+	cd $(BACKEND) && $(GO) run ./cmd/devdb $(DEVDB_ARGS) -reset
+
+dev-db-stop: ## 停掉 devdb 残留的 PostgreSQL
+	cd $(BACKEND) && $(GO) run ./cmd/devdb $(DEVDB_ARGS) -stop
 
 dev: ## dev-up + migrate-up + run（一步到位）
 	$(MAKE) dev-up

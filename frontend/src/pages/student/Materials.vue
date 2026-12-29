@@ -51,7 +51,7 @@
                 · {{ formatSize(item.file_size) }} · {{ formatLocaleDateTime(item.created_at || '') }}
               </span>
             </div>
-            <UiButton variant="secondary" size="small" icon="download" class="shrink-0" @click="download(item)">
+            <UiButton variant="secondary" size="small" class="shrink-0" @click="download(item)">
               下载
             </UiButton>
           </li>

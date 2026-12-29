@@ -39,39 +39,67 @@
           :key="item.favorite_id"
           class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
         >
-          <el-image
-            v-if="item.cover"
-            :src="resolveFileUrl(item.cover)"
-            fit="cover"
-            class="h-12 w-16 shrink-0 rounded-ctl object-cover"
+          <RouterLink
+            v-if="itemTarget(item)"
+            :to="itemTarget(item)!"
+            class="flex min-w-0 flex-1 items-center gap-3 rounded-ctl text-ink no-underline hover:text-ui-soft-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
           >
-            <template #error>
-              <div class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
-                {{ typeLabel(item.target_type).charAt(0) }}
-              </div>
-            </template>
-          </el-image>
-          <div v-else class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
-            {{ typeLabel(item.target_type).charAt(0) }}
-          </div>
-
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <div class="flex min-w-0 items-center gap-2">
-              <UiTag size="small" :tone="typeTagColor(item.target_type)" effect="plain">
-                {{ typeLabel(item.target_type) }}
-              </UiTag>
-              <RouterLink
-                v-if="itemTarget(item)"
-                :to="itemTarget(item)!"
-                class="truncate text-sm font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-              >
-                {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
-              </RouterLink>
-              <span v-else class="truncate text-sm font-medium text-ink">
-                {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
-              </span>
+            <el-image
+              v-if="item.cover"
+              :src="resolveFileUrl(item.cover)"
+              fit="cover"
+              class="h-12 w-16 shrink-0 rounded-ctl object-cover"
+            >
+              <template #error>
+                <div class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
+                  {{ typeLabel(item.target_type).charAt(0) }}
+                </div>
+              </template>
+            </el-image>
+            <div v-else class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
+              {{ typeLabel(item.target_type).charAt(0) }}
             </div>
-            <span v-if="item.created_at" class="text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }}</span>
+
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <div class="flex min-w-0 items-center gap-2">
+                <UiTag size="small" :tone="typeTagColor(item.target_type)" effect="plain">
+                  {{ typeLabel(item.target_type) }}
+                </UiTag>
+                <span class="truncate text-sm font-medium text-ink">
+                  {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
+                </span>
+              </div>
+              <span v-if="item.created_at" class="text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }}</span>
+            </div>
+          </RouterLink>
+          <div v-else class="flex min-w-0 flex-1 items-center gap-3">
+            <el-image
+              v-if="item.cover"
+              :src="resolveFileUrl(item.cover)"
+              fit="cover"
+              class="h-12 w-16 shrink-0 rounded-ctl object-cover"
+            >
+              <template #error>
+                <div class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
+                  {{ typeLabel(item.target_type).charAt(0) }}
+                </div>
+              </template>
+            </el-image>
+            <div v-else class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
+              {{ typeLabel(item.target_type).charAt(0) }}
+            </div>
+
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <div class="flex min-w-0 items-center gap-2">
+                <UiTag size="small" :tone="typeTagColor(item.target_type)" effect="plain">
+                  {{ typeLabel(item.target_type) }}
+                </UiTag>
+                <span class="truncate text-sm font-medium text-ink">
+                  {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
+                </span>
+              </div>
+              <span v-if="item.created_at" class="text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }}</span>
+            </div>
           </div>
 
           <UiButton variant="text" size="small" class="shrink-0" @click="removeFavorite(item)">移除</UiButton>

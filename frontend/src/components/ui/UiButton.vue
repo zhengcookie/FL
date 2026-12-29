@@ -15,6 +15,7 @@ export type UiButtonVariant =
 </script>
 
 <script setup lang="ts">
+import type { Component } from 'vue'
 import type { IconName } from '@/icons/registry'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { cn } from '@/utils/cn'
@@ -44,6 +45,11 @@ const props = withDefaults(
     /** 圆形图标按钮（EP 的 circle），仅图标、无文字时用 */
     circle?: boolean
     /**
+     * 渲染标签：默认 button；链接态传 'a' 或 'RouterLink'，保留真实链接语义。
+     * 仅改根元素，按钮外观与点击事件不变。
+     */
+    tag?: string | Component
+    /**
      * 链接态（EP 的 link）：无边框无背景、保留 variant 的色调。
      * 与 variant 组合使用：`<UiButton variant="primary" link>下载</UiButton>`。
      */
@@ -69,6 +75,7 @@ const props = withDefaults(
     loading: false,
     block: false,
     circle: false,
+    tag: 'button',
     link: false,
     plain: false,
     text: false
@@ -89,6 +96,7 @@ const EP_TYPE: Record<UiButtonVariant, 'primary' | 'default' | 'danger' | 'succe
 
 <template>
   <el-button
+    :tag="props.tag"
     :type="EP_TYPE[props.variant]"
     :size="props.size"
     :loading="props.loading"

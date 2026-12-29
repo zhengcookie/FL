@@ -13,7 +13,15 @@
         {{ resumeFileUrl ? '更换 PDF 附件' : '上传 PDF 附件' }}
       </UiButton>
       <UiButton v-if="resumeFileUrl" size="small" variant="text" :loading="deletingPdf" @click="deletePdf">删除 PDF 附件</UiButton>
-      <a v-if="resumeFileUrl" :href="resumeFileUrl" target="_blank" rel="noopener" class="text-sm text-ui-soft-ink hover:underline">查看上传简历</a>
+      <UiButton
+        v-if="resumeFileUrl"
+        tag="a"
+        :href="resumeFileUrl"
+        target="_blank"
+        rel="noopener"
+        variant="ghost"
+        size="small"
+      >查看上传简历</UiButton>
       <input ref="pdfInput" type="file" accept=".pdf" hidden @change="onPdfChange" />
     </template>
 

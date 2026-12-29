@@ -1,7 +1,7 @@
 <template>
   <div class="mx-auto w-full max-w-[760px]">
     <div class="mb-3">
-      <UiButton variant="text" size="small" icon="arrow-left" @click="goBack">返回</UiButton>
+      <UiIconButton icon="arrow-left" label="返回" size="sm" variant="text" @click="goBack" />
     </div>
 
     <!-- 三态收编（#1101）：404（已下架 / 不在当前证件题库内）= 空态，其余 = 错误态 + retry。
@@ -108,6 +108,7 @@ import CommentCard from '@/components/practice/CommentCard.vue'
 import NoteCard from '@/components/practice/NoteCard.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
