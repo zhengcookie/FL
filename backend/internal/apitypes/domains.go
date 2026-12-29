@@ -833,6 +833,7 @@ var Domains = []Domain{
 		Roots: []string{
 			"aiassistant.ModelOption",
 			"aiassistant.AIAssistantModeModels",
+			"aiassistant.AgentModelAvailability",
 			"aiassistant.UserModelDTO",
 			"aiassistant.AIChatSessionDTO",
 			"aiassistant.AIChatMessageDTO",
@@ -847,6 +848,7 @@ var Domains = []Domain{
 		Endpoints: []Endpoint{
 			{Method: "GET", Path: "/ai-assistant/models"},
 			{Method: "GET", Path: "/ai-assistant/modes"},
+			{Method: "GET", Path: "/ai-assistant/agents/availability"},
 			{Method: "GET", Path: "/ai-assistant/user-models"},
 			{Method: "POST", Path: "/ai-assistant/user-models", NoData: true},
 			{Method: "DELETE", Path: "/ai-assistant/user-models/{id}", NoData: true},

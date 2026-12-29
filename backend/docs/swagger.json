@@ -8457,6 +8457,41 @@
                 }
             }
         },
+        "/ai-assistant/agents/availability": {
+            "get": {
+                "description": "按智能体大厅顺序返回模型服务是否已配置；只含布尔状态，不探测上游、不返回模型名称或凭证",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "学员端-AI助手"
+                ],
+                "summary": "智能体模型服务配置状态（公开）",
+                "responses": {
+                    "200": {
+                        "description": "success",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.R"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/aiassistant.AgentModelAvailability"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/ai-assistant/chat": {
             "post": {
                 "description": "学员登录后的 SSE 流式响应（ADR-0048 决策 6：**不走统一 JSON 信封，不在契约生成面**）；事件 message/sources/usage/error/done",
@@ -29332,6 +29367,17 @@
             "properties": {
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "aiassistant.AgentModelAvailability": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "model_configured": {
+                    "type": "boolean"
                 }
             }
         },

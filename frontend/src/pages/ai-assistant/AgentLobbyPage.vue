@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { AI_AGENTS } from '@/config/aiFeatures'
 import { aiAgentUI } from '@/config/aiAgentUI'
 import { href } from '@/config/pages'
+import { aiAssistantApi } from '@/api/aiAssistant'
 import { useAuthStore } from '@/stores/auth'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import UiTag from '@/components/ui/UiTag.vue'
@@ -14,6 +15,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const agents = computed(() => AI_AGENTS.map(agent => ({ ...agent, ui: aiAgentUI[agent.key] })))
+/** 只收接口明确返回未配置的智能体；加载中、失败与缺行都按未知处理，不误报。 */
+const unconfiguredAgentKeys = ref(new Set<string>())
 const displayName = computed(() => authStore.userInfo?.username || '我的账号')
 /** 登录后回跳本大厅：路径由描述符表派生，不手拼绝对路径（routeHref 守卫） */
 const loginRedirect = router.resolve(href('AIAssistant')).fullPath
@@ -22,6 +25,17 @@ const loginRedirect = router.resolve(href('AIAssistant')).fullPath
 function askExample(routeName: (typeof AI_AGENTS)[number]['route_name'], example: string) {
   void router.push({ ...href(routeName), query: { prompt: example } })
 }
+
+onMounted(async () => {
+  try {
+    const rows = await aiAssistantApi.listAgentAvailability()
+    unconfiguredAgentKeys.value = new Set(
+      rows.filter(row => row.model_configured === false).map(row => row.key)
+    )
+  } catch {
+    // 入口提示是增强信息：探测失败不能让大厅不可用，也不能把未知当成未配置。
+  }
+})
 </script>
 
 <template>
@@ -71,6 +85,15 @@ function askExample(routeName: (typeof AI_AGENTS)[number]['route_name'], example
               <span class="mt-1 block text-sm leading-[1.6] text-ink-2">{{ agent.description }}</span>
             </span>
           </div>
+
+          <p
+            v-if="unconfiguredAgentKeys.has(agent.key)"
+            class="flex items-start gap-1.5 text-xs leading-[1.5] text-warn-strong"
+            role="status"
+          >
+            <UiIcon name="triangle-alert" :size="14" class="mt-0.5 shrink-0" />
+            <span>模型服务未配置，暂无法对话</span>
+          </p>
 
           <span v-if="agent.ui.examples.length" class="flex flex-col gap-2">
             <button

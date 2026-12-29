@@ -16,6 +16,7 @@ import { createHttpClient, createDefaultUnauthorizedPolicy, getValidAccessToken 
 import { getToken, removeToken, removeUserInfo } from '@/utils/storage'
 import type {
   AIAssistantModeModels,
+  AgentModelAvailability,
   AIChatMessageDTO,
   AIChatSessionDTO,
   AIImageUploadResultDTO,
@@ -50,6 +51,7 @@ const client = createHttpClient({
 // ===== 类型 re-export（响应形状唯一事实源 = 生成物）=====
 export type {
   AIAssistantModeModels,
+  AgentModelAvailability,
   DiagnosisCatalogItem,
   DiagnosisCatalogItems,
   DiagnosisCodeHint,
@@ -146,6 +148,11 @@ export const aiAssistantApi = {
   /** GET /api/ai-assistant/modes — 公开，返回普通/专家分别绑定的模型（新） */
   listAssistantModes() {
     return client.get<AIAssistantModeModels>('/modes')
+  },
+
+  /** GET /api/ai-assistant/agents/availability — 公开，按智能体返回模型服务是否已配置（只读静态配置，不探测上游） */
+  listAgentAvailability() {
+    return client.get<AgentModelAvailability[]>('/agents/availability', { headers: { 'X-Silent': '1' } })
   },
 
   /** GET /api/ai-assistant/user-models — 需登录，列出当前用户的自定义模型 */

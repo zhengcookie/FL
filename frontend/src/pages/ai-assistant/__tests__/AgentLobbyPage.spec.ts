@@ -17,6 +17,8 @@ vi.mock('element-plus', () => ({ ElMessage: elMessage }))
 
 const auth = vi.hoisted(() => ({ store: undefined as unknown }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth.store }))
+const aiApi = vi.hoisted(() => ({ listAgentAvailability: vi.fn() }))
+vi.mock('@/api/aiAssistant', () => ({ aiAssistantApi: aiApi }))
 vi.mock('@/stores/theme', () => ({
   useThemeStore: () => ({ mode: 'system', resolved: 'light', setMode: vi.fn(), cycle: vi.fn() })
 }))
@@ -26,12 +28,17 @@ import AgentLobbyPage from '../AgentLobbyPage.vue'
 
 const router = testRouter()
 
+function availabilityWith(overrides: Partial<Record<(typeof AI_AGENTS)[number]['key'], boolean>> = {}) {
+  return AI_AGENTS.map(agent => ({ key: agent.key, model_configured: overrides[agent.key] ?? true }))
+}
+
 function mountPage() {
   return mount(AgentLobbyPage, { global: { plugins: [epLite(), router] } })
 }
 
 beforeEach(async () => {
   auth.store = reactive({ isLoggedIn: false, userInfo: {} })
+  aiApi.listAgentAvailability.mockResolvedValue(availabilityWith())
   await router.push('/agents')
   await router.isReady()
 })
@@ -70,6 +77,55 @@ describe('智能体卡片', () => {
     expect(buttons).toHaveLength(expected.length)
     expect(buttons.map(b => b.attributes('title'))).toEqual(expected)
     expect(w.find('nav[aria-label="智能体"] a button').exists()).toBe(false)
+  })
+})
+
+describe('模型服务未配置提示', () => {
+  it('只有接口明确未配置的智能体卡片显示提示，入口与示例问句仍可用', async () => {
+    aiApi.listAgentAvailability.mockResolvedValue(availabilityWith({ general: false }))
+    const w = mountPage()
+    await flushPromises()
+    const cards = w.findAll('nav[aria-label="智能体"] article')
+    expect(cards).toHaveLength(AI_AGENTS.length)
+    const generalIndex = AI_AGENTS.findIndex(agent => agent.key === 'general')
+    for (const [i, card] of cards.entries()) {
+      if (i === generalIndex) expect(card.text()).toContain('模型服务未配置，暂无法对话')
+      else expect(card.text()).not.toContain('模型服务未配置')
+    }
+    const general = cards[generalIndex]
+    expect(general.find('a').attributes('href')).toBe('/agents/general')
+    for (const button of general.findAll('button')) expect(button.attributes('disabled')).toBeUndefined()
+    expect(aiApi.listAgentAvailability).toHaveBeenCalledTimes(1)
+  })
+
+  it('全部已配置时不显示提示', async () => {
+    const w = mountPage()
+    await flushPromises()
+    expect(w.find('nav[aria-label="智能体"]').text()).not.toContain('模型服务未配置')
+  })
+
+  it('请求未返回时不提前显示提示，返回后才更新', async () => {
+    let resolveRows!: (rows: ReturnType<typeof availabilityWith>) => void
+    aiApi.listAgentAvailability.mockReturnValue(new Promise(resolve => { resolveRows = resolve }))
+    const w = mountPage()
+    expect(w.find('nav[aria-label="智能体"]').text()).not.toContain('模型服务未配置')
+    resolveRows(availabilityWith({ valuation: false }))
+    await flushPromises()
+    const cards = w.findAll('nav[aria-label="智能体"] article')
+    expect(cards[0].text()).toContain('模型服务未配置，暂无法对话')
+    expect(cards[1].text()).not.toContain('模型服务未配置')
+  })
+
+  it('请求失败按未知处理：不误报、不阻断卡片与示例问句', async () => {
+    aiApi.listAgentAvailability.mockRejectedValue(new Error('network down'))
+    const w = mountPage()
+    await flushPromises()
+    expect(w.find('nav[aria-label="智能体"]').text()).not.toContain('模型服务未配置')
+    expect(w.findAll('nav[aria-label="智能体"] article')).toHaveLength(AI_AGENTS.length)
+    const push = vi.spyOn(router, 'push')
+    await w.findAll('nav[aria-label="智能体"] article button')[0].trigger('click')
+    expect(push).toHaveBeenCalledTimes(1)
+    push.mockRestore()
   })
 })
 

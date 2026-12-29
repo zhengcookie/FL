@@ -116,6 +116,12 @@ func NewDiagnosisCatalogService(baseURL, apiKey string, logger *zap.Logger) *Dia
 	}
 }
 
+// Configured 只表示本服务已注入上游 Base URL 与 API Key，不做任何网络探测。
+// 上游暂时不可达不应被当成“未配置”。
+func (s *DiagnosisCatalogService) Configured() bool {
+	return s != nil && s.baseURL != "" && s.apiKey != ""
+}
+
 // ErrDiagnosisNotConfigured 上游基址或 Key 未配置（部署态，不是故障）。
 var ErrDiagnosisNotConfigured = errors.New("智能维修诊断服务未配置，请联系管理员")
 

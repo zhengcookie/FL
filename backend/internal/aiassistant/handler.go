@@ -34,7 +34,7 @@ func newHandler(svc *Service) *handler {
 }
 
 // RegisterRoutes 注册 /api/ai-assistant 蓝图（公开面 + 登录面）与诊断只读子组。
-// 公开路由：GET /models、GET /modes。
+// 公开路由：GET /models、GET /modes、GET /agents/availability。
 // 登录路由：sessions CRUD、user-models CRUD（JWTAuth + CapabilityRequired(authz.CapAIAssistantUse)）。
 // 诊断子组（/diagnosis/*）沿用 OptionalAuth，见 handler_diagnosis.go。
 func RegisterRoutes(rg *gin.RouterGroup, session *security.Session, svc *Service, proxy *DiagnosisProxyService, catalog *DiagnosisCatalogService) {
@@ -45,6 +45,7 @@ func RegisterRoutes(rg *gin.RouterGroup, session *security.Session, svc *Service
 	// 公开路由：列出管理员配置的可用模型（未登录可访问）
 	g.GET("/models", h.ListPublicModels)
 	g.GET("/modes", h.ListAssistantModes)
+	g.GET("/agents/availability", func(c *gin.Context) { h.ListAgentModelAvailability(c, catalog) })
 	g.POST("/chat", middleware.JWTAuth(session), middleware.CapabilityRequired(authz.CapAIAssistantUse), h.StreamChat)
 	g.POST("/upload-image", middleware.JWTAuth(session), middleware.CapabilityRequired(authz.CapAIAssistantUse), h.UploadImage)
 

@@ -706,6 +706,7 @@ Query：`page`（默认 1）、`page_size`（默认 10）、`category` ∈ `comp
 | 方法 | 路径 | 鉴权 | 说明 |
 |---|---|---|---|
 | GET | `/api/ai-assistant/modes` | 无 | 双模式可用模型（普通/专家分别绑定，隐藏底层 model） |
+| GET | `/api/ai-assistant/agents/availability` | 无 | 智能体模型服务配置状态（仅每智能体布尔值，不探测上游） |
 | GET | `/api/ai-assistant/models` | 无 | 可用模型列表（兼容旧前端，聚合双模式） |
 | POST | `/api/ai-assistant/chat` | 可选 JWT | 流式对话（SSE；登录可保存会话，支持 mode 普通/专家） |
 | GET | `/api/ai-assistant/sessions` | JWT+hrwai_user | 会话列表 |
@@ -728,6 +729,16 @@ Query：`page`（默认 1）、`page_size`（默认 10）、`category` ∈ `comp
 ```
 
 `normal`/`expert` 为 null 表示该模式未绑定，前端对应禁用。管理端在 “AI 配置” 的 “AI助手模式绑定” 分别单绑定。
+
+**GET /api/ai-assistant/agents/availability**
+
+响应 200：
+
+```json
+{ "code": 200, "message": "success", "data": [ { "key": "valuation", "model_configured": true }, { "key": "general", "model_configured": false }, { "key": "diagnosis", "model_configured": true } ] }
+```
+
+按智能体大厅顺序返回。`model_configured=false` 表示平台未配置该智能体依赖的服务：`general` 看普通/专家模式绑定（含遗留回退），`valuation` 看 `valuation_draft_suggest` 单绑定，`diagnosis` 看诊断服务 Base URL 与 API Key 是否齐全。该接口只读取服务端配置，不探测上游可达性，也不返回模型名、地址或密钥。
 
 **GET /api/ai-assistant/models**（兼容旧）
 

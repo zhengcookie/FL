@@ -356,6 +356,13 @@ definitions:
       message:
         type: string
     type: object
+  aiassistant.AgentModelAvailability:
+    properties:
+      key:
+        type: string
+      model_configured:
+        type: boolean
+    type: object
   aiassistant.DiagnosisBadge:
     properties:
       cls:
@@ -11218,6 +11225,26 @@ paths:
       summary: 导师列表
       tags:
       - 管理端-导师
+  /ai-assistant/agents/availability:
+    get:
+      description: 按智能体大厅顺序返回模型服务是否已配置；只含布尔状态，不探测上游、不返回模型名称或凭证
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: success
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.R'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/aiassistant.AgentModelAvailability'
+                  type: array
+              type: object
+      summary: 智能体模型服务配置状态（公开）
+      tags:
+      - 学员端-AI助手
   /ai-assistant/chat:
     post:
       consumes:

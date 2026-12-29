@@ -76,4 +76,5 @@ func TestRouteRegistryCoverage(t *testing.T) {
 // 2026-11-22 #2760 公开题库目录 1 条（GET /api/public-school/question-banks）→ 397。
 // 管理端课程排序邻居新增 1 条（GET /api/admin/course/{course_id}/sort-neighbors），当前总数 → 400。
 // 2026-12-01 #2980 内容精选按 id 重转 1 条（POST /api/admin/featured-content/reconvert）→ 401。
-const expectedRouteCount = 392
+// 2026-12-29 智能体入口可用性 1 条（GET /api/ai-assistant/agents/availability）→ 393。
+const expectedRouteCount = 393
