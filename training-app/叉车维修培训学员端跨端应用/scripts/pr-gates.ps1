@@ -80,7 +80,7 @@
     只打印将要跑的命令行，**不取锁、不调 CLI、不写日志**（任何机器上都能跑）。
 
 .EXAMPLE
-    npm run gates:pr
+    pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pr-gates.ps1
     pwsh -NoProfile -File scripts/pr-gates.ps1 -DryRun
 #>
 [CmdletBinding()]

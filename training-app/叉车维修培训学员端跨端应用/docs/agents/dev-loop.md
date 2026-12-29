@@ -4,6 +4,19 @@
 
 # 开发内循环与工作树边界（按需层）
 
+## 日常只选这四个入口
+
+| 需要做什么 | 在移动端工程根执行 |
+| --- | --- |
+| 只看编译诊断，不部署 | `npm run hx:compile-only` |
+| 在设备上真运行 | `npm run hx:run` |
+| 本地验证改动（接线全量 + 受影响的行为套件） | `npm run test:unit:changed` |
+| 检查整个 Kotlin 模块（④c） | `npm run build:kotlin-all` |
+
+按任务选，不是每次跑四条。命中三份 JSON、新增页或模块手术仍须清缓存并追加 `npm run build:compile`。其他场景见[检查路线图](check-routing.md)。`npm test` 仍串行跑两腿全量，不是本地默认；PR 看 CI `ci-summary`。
+
+仅预览收口计划用 `npm run dev:finish -- -DryRun`。首次配置仿真机才用 `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/android-sdk-setup.ps1`。
+
 ## 什么时候读哪节（按票只读，别整读）
 
 | 你要做什么 | 读哪节 |
@@ -56,9 +69,9 @@
 
 **无变更重跑**：`Test-HxNoopRerun` 在上一轮已部署成功且 HEAD / 工作树都没变时秒级 `exit 2`，不白等一轮。确实要重跑（重启 App / 重拍截图）加 `-Force`；新增未跟踪文件、清空 `www` 后也走 `-Force`（ADR-0047）。
 
-## PR 面一次取锁串两门（#2112 落地；② 已于 #2320 退役）
+## PR 兼容读数（② 已于 #2320 退役）
 
-`npm run gates:pr` 现在只跑 ④c，`mp=skipped`；日常直接 `npm run build:kotlin-all`，不必为凑证据多跑一次门。结果行 `PR_GATES` 里的 `locks=1` 表示整轮只取一次锁，子步骤通过 `HX_LOCK_OWNER` 继承，不重复排队。
+④c 只跑一次。仅需兼容 `PR_GATES` 读数时，改用 `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pr-gates.ps1`，它也只跑 ④c，`mp=skipped`。`locks=1` 表示整轮只取一次锁，子步骤通过 `HX_LOCK_OWNER` 继承，不重复排队。
 
 ## 真运行会话常驻与收口（原文，2026-09-13 实测）
 

@@ -3,6 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "hx:compile-only": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/hx-run.ps1 -CompileOnly",
+    "hx:run": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/hx-run.ps1",
+    "test:unit:changed": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1 -Changed",
+    "build:kotlin-all": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/kotlin-all-check.ps1",
+
+    "build:compile": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/compile-check.ps1",
+    "build:mp-weixin-buildonly": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/mp-weixin-check.ps1 -BuildOnly",
+    "dev:finish": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1",
+
     "test": "npm run test:unit && npm run test:behavior",
     "test:unit": "jest --config jest.config.unit.js -i",
     "test:behavior": "jest --config jest.config.behavior.js -i",
@@ -10,24 +19,15 @@
     "test:behavior:local": "jest --config jest.config.behavior.js",
     "test:unit:gate": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1 -UnitGate",
     "test:unit:gate:local": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1 -UnitLocal",
-    "test:unit:changed": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1 -Changed",
-    "hx:run": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/hx-run.ps1",
-    "hx:compile-only": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/hx-run.ps1 -CompileOnly",
-    "build:compile": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/compile-check.ps1",
-    "build:kotlin-all": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/kotlin-all-check.ps1",
-    "build:mp-weixin-buildonly": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/mp-weixin-check.ps1 -BuildOnly",
-    "gates:pr": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/pr-gates.ps1",
+    "test:impact": "node scripts/test-impact-map.mjs",
+
     "smoke:emulator": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/emulator-smoke.ps1",
     "capture:device": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/device-capture.ps1",
     "connect:device": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/wireless-debug.ps1",
-    "setup:android-sdk": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/android-sdk-setup.ps1",
-    "dev:finish": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1",
-    "dev:finish:dry": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1 -DryRun",
-    "dev:finish:distribute": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-finish.ps1 -Distribute",
+
     "style:loop": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/style-loop.ps1",
     "audit:spacing": "node scripts/audit-spacing.mjs",
-    "audit:ui": "node scripts/audit-ui.mjs",
-    "test:impact": "node scripts/test-impact-map.mjs"
+    "audit:ui": "node scripts/audit-ui.mjs"
   },
   "devDependencies": {
     "jest": "^30.5.2",
