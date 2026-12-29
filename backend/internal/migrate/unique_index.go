@@ -99,8 +99,6 @@ var criticalUniqueIndexes = []UniqueIndexSpec{
 		DDL: "CREATE UNIQUE INDEX uq_valuation_trial_control_singleton ON valuation_trial_control (id)"},
 	{Name: "uq_ai_chat_valuation_operation", Table: "ai_chat_messages", Migration: "000092_ai_chat_workspace.up.sql",
 		DDL: "CREATE UNIQUE INDEX uq_ai_chat_valuation_operation ON ai_chat_messages (session_id, valuation_operation, role) WHERE valuation_operation <> ''"},
-	{Name: "portal_showcase_slug", Table: "portal_showcases", Migration: "000102_portal_showcases.up.sql",
-		DDL: "CREATE UNIQUE INDEX portal_showcase_slug ON portal_showcases(kind,(draft->>'slug'))"},
 }
 
 // CriticalUniqueIndexes 返回登记表副本（testutil 建库后补跑、check-columns 对账共用同一宿主）。
@@ -116,6 +114,8 @@ func CriticalUniqueIndexes() []UniqueIndexSpec {
 // (?s) 让正文跨行（000013 的两句就是三行写法）。局限（写在注释里而不是藏着）：
 // 正文里的分号若出现在字符串字面量中会被截断——当前 migrations 无此形态。
 var createUniqueIndexRe = regexp.MustCompile(`(?is)CREATE\s+UNIQUE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_."]+)(.*?);`)
+
+var dropIndexRe = regexp.MustCompile(`(?i)^DROP\s+INDEX\s+(?:IF\s+EXISTS\s+)?([A-Za-z0-9_."]+)\s*$`)
 
 // indexOnRe 从语句正文里取 ON <table>。
 var indexOnRe = regexp.MustCompile(`(?is)\bON\s+([A-Za-z0-9_."]+)`)
@@ -201,22 +201,28 @@ func UniqueIndexesFromMigrationsDir(dir string) ([]UniqueIndexSpec, error) {
 	sort.Strings(names)
 
 	var out []UniqueIndexSpec
-	positions := make(map[string]int)
+	active := make(map[string]UniqueIndexSpec)
 	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			return nil, fmt.Errorf("读迁移 %s 失败: %w", name, err)
 		}
-		for _, spec := range UniqueIndexesFromSQL(string(data)) {
-			spec.Migration = name
-			if pos, exists := positions[spec.Name]; exists {
-				out[pos] = spec
+		body := stripSQLLineComments(strings.ReplaceAll(string(data), "\r\n", "\n"))
+		for _, stmt := range strings.Split(body, ";") {
+			if match := dropIndexRe.FindStringSubmatch(strings.TrimSpace(stmt)); match != nil {
+				delete(active, strings.Trim(match[1], "\""))
 				continue
 			}
-			positions[spec.Name] = len(out)
-			out = append(out, spec)
+			for _, spec := range UniqueIndexesFromSQL(stmt + ";") {
+				spec.Migration = name
+				active[spec.Name] = spec
+			}
 		}
 	}
+	for _, spec := range active {
+		out = append(out, spec)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	if len(out) == 0 {
 		return nil, fmt.Errorf("migrations 目录 %s 未解析到任何 CREATE UNIQUE INDEX——解析器失守，拒绝在空集合上判「对账通过」", dir)
 	}

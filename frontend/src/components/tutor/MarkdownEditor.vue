@@ -55,7 +55,7 @@ const props = withDefaults(defineProps<{
    *
    * 默认关：这几个命令产出的是**内嵌 HTML**，而全站只有 Web 端会渲染它
    * （移动端解析器不认 HTML、论坛与 AI 面一律转义，见 ADR-0046）。
-   * 只有「Web 章节正文」与「内容精选」这两个读者面才给开。
+   * 用于 Web 章节正文。
    */
   contentStyles?: boolean
 }>(), {
@@ -134,7 +134,7 @@ function authHeaders(token: string): Record<string, string> {
 //
 // 令牌**按请求现取**（票 #1359 / spec #1345 真实缺陷 #11）：Vditor 走自己的 XHR，不经
 // `api/client.ts` 的拦截器 ⇒ 401 不会触发静默刷新。术前的写法是在「创建编辑器」那一刻抓一份
-// `authStore.token` 快照塞进 headers，而本组件常驻在章节编辑 / 精选正文编辑页里 —— 令牌一旦在
+// `authStore.token` 快照塞进 headers，而本组件常驻在章节编辑页里 —— 令牌一旦在
 // 别处被刷新（store 不再缓存后 storage 才是事实源），这份快照就是过期令牌，插图直接 401。
 // 现在两个钩子各管一半，且都不持有副本：
 //   upload.file —— Vditor 发 xhr 前会 await 它（vditor/src/ts/upload/index.ts:187），
@@ -353,7 +353,7 @@ defineExpose({
  * Vditor 把气泡定位在按钮**上方**（`__n` / `__ne` / `__nw` 三种都是 `bottom:100%`），
  * 而工具栏贴着 `.md-vditor-host` 的上边界、host 又是 `overflow:hidden`（要它裁掉编辑区
  * 溢出，见模板 :22）—— 气泡整块落在 host 之外，实测只剩 4px 边缘可见（页面
- * /admin/featured-content/edit/1，粗体按钮 top 725、气泡 top ≈ 694、host top 724）。
+ * 粗体按钮 top 725、气泡 top ≈ 694、host top 724）。
  * 于是「悬停看不到任何说明」直接退化成「这些按钮不知道怎么用」。
  *
  * 为什么不改成 `tipPosition: 's'`：那只能改我们自己的自定义项，Vditor 内置的 13 个

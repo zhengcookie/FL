@@ -136,7 +136,7 @@ function isAccessTokenExpired(token: string): boolean {
  * 获取当前有效的 access token：
  *  本地未过期 → 直接返回；已过期/缺失且存在 refresh → 静默刷新后返回新 token；
  *  刷新失败或未登录 → null。
- * 供绕过 client 拦截器的裸请求（featured 上传 / AI 助手 fetch 等）在发起前
+ * 供绕过 client 拦截器的裸请求（AI 助手 fetch 等）在发起前
  * 换取新鲜 token，避免 401 后因不经过拦截器而无法自动续期。
  */
 export async function getValidAccessToken(): Promise<string | null> {

@@ -299,3 +299,19 @@ func TestActualUniqueIndexesAgainstRealDatabase(t *testing.T) {
 // sqliteIndexesSQL 是本单测口径的「实际索引」查询，与生产的 pgIndexesSQL 同构
 // （换成 SQLite 的 sqlite_master，列序保持 tablename, indexname 与 actualIndexes 的 Scan 一致）。
 const sqliteIndexesSQL = `SELECT tbl_name, name FROM sqlite_master WHERE type = 'index'`
+
+func TestUniqueIndexDropAndRecreate(t *testing.T) {
+	dir := t.TempDir()
+	for file, stmt := range map[string]string{
+		"1.up.sql": "CREATE UNIQUE INDEX gone ON old_table(id); CREATE UNIQUE INDEX reused ON old_table(code);",
+		"2.up.sql": "DROP INDEX gone; DROP INDEX reused; CREATE UNIQUE INDEX reused ON current_table(code);",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(stmt), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := UniqueIndexesFromMigrationsDir(dir)
+	if err != nil || len(got) != 1 || got[0].Name != "reused" || got[0].Table != "current_table" {
+		t.Fatalf("indexes: %+v, %v", got, err)
+	}
+}

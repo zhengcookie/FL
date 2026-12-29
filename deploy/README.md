@@ -346,3 +346,9 @@ grep -a "\"path\": \"/api/valuation/auth/logout\"" "$F" | wc -l
 3. **计数不带方向，要回到行里看**。日志行由 `logger/access.go` 逐请求写一条 JSON：`{method, path, status, duration_ms, ip, user_id, user_role, request_id}`。判「是不是集成客户端在调」看 `user_id` / `user_role` 与同一 `ip` 前后的请求时序，而不是只看总数（2026-09-30 那次就是靠这个把「33 天 1 次」定性成人为试探而非使用）。
 
 留存边界：`app.log` 由 lumberjack 按 `LOG_DIR=/data/logs`、`LOG_MAX_SIZE_MB`（生产 100）、`LOG_MAX_BACKUPS`（7）、`LOG_MAX_AGE_DAYS`（30）、`LOG_COMPRESS` 轮转（实现 `backend/internal/logger/logger.go` 的 `newRotatingFile`），跨容器重建留存；实测窗口 33 天 / 13.5 万行。⚠️ 归档只在**越过大小阈值时**才产生，所以「卷里只有一个 app.log」不等于「没配轮转」。
+
+### 迁移 000104 与门户历史数据
+
+此版本删除 FL 中的官网产品、案例、素材及内容精选共 14 张旧表，并移除旧翻译功能绑定。门户数据库独立维护，不随 FL 回滚。升级仍存有旧数据的环境前，先与门户逐条核对、归档差异并验证备份可恢复。学员阅读、搜索和收藏使用门户公开接口，可通过 production.env.sh 的 `PORTAL_API_URL` 覆盖默认地址。
+
+000104 的 down 仅重建旧表结构。需要恢复数据时，回到 103 后使用升级前备份，先恢复产品、案例、媒体主表，再恢复关联表、其余数据及序列，最后核对行数、内容和旧翻译绑定。生产归档在 pve-02 的 `/opt/fl-portal-archive-20261229/`，其中 restore.list 用于指定数据恢复顺序，differences.json 含差异记录和原绑定。
