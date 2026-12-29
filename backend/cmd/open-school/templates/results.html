@@ -16,15 +16,12 @@ results.html：目录的**局部片段**。
     <li class="card">
       <a class="card-link" href="/courses/{{.CourseID}}?back={{urlquery $back}}">
         {{with .CoverImage}}<img class="card-cover" src="{{.}}" alt="" loading="lazy">{{end}}
-        <span class="card-line">
-          <svg class="format-icon tag-type-{{.CourseType}}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img">
-            <title>{{courseTypeLabel .CourseType}}{{if not (pointsOf .PointsPrice)}} 免费{{end}}</title>
-            {{if eq .CourseType "video"}}<path d="M3 5H16V19H3Z M16 10L22 6V18L16 14Z"/>
-            {{else}}<path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/>{{end}}
-          </svg>
-          <span class="card-title">{{.Name}}{{if pointsOf .PointsPrice}}<span class="price">{{pointsOf .PointsPrice}} 积分解锁</span>{{end}}</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-        </span>
+        <svg class="format-icon tag-type-{{.CourseType}}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img">
+          <title>{{courseTypeLabel .CourseType}}{{if not (pointsOf .PointsPrice)}} 免费{{end}}</title>
+          {{if eq .CourseType "video"}}<path d="M3 5H16V19H3Z M16 10L22 6V18L16 14Z"/>
+          {{else}}<path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/>{{end}}
+        </svg>
+        <span class="card-title" title="{{.Name}}">{{.Name}}</span>{{if pointsOf .PointsPrice}}<span class="price">{{pointsOf .PointsPrice}} 积分解锁</span>{{end}}
       </a>
     </li>
     {{end}}
