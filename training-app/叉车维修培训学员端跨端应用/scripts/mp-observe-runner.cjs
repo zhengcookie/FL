@@ -19,9 +19,8 @@
  *         result 必须可 JSON 序列化，会原样塞进 payload.probe。
  *   出口  一行 MP_OBSERVE_PAYLOAD {"ok":..,"reason":..,"page":..,"shot":..,"probe":..,"gate":..}
  *
- *   登录态 / 目标页闸：以探针结束后的 currentPage().path 为准。落到 pages/login/login
- *   或给了 --expect-page 却落在别的页 ⇒ ok=false、reason=AUTH_REQUIRED（不再 ok=true）。
- *   不给 --expect-page 时不比对目标页，但登录页仍照样判 AUTH_REQUIRED。
+ *   登录页仅在明确指定 --expect-page pages/login/login 时允许观测。
+ *   否则落到登录页，或最终页不符期望 ⇒ ok=false、reason=AUTH_REQUIRED。
  *
  *   内置探针（不给 --probe 时）除「现在停在哪个页面」外，还带两段公共读数：
  *     device = 会话当前设备档（windowWidth / pixelRatio / model）
@@ -56,7 +55,7 @@ function parseArgs(argv) {
   return out;
 }
 
-// 观测判据只认真的看着的那一页：登录页是准入页，不是任何票的观测目标。
+// 登录页必须显式指定为目标，否则按未进入目标页处理。
 const LOGIN_PAGE = 'pages/login/login';
 const AUTH_REQUIRED_REASON = 'AUTH_REQUIRED';
 
@@ -72,7 +71,7 @@ function evaluatePageGate(actualPage, expectedPage) {
   if (!actual) {
     return { ok: false, reason: AUTH_REQUIRED_REASON, kind: 'page-missing', actual: null, expected };
   }
-  if (actual === LOGIN_PAGE) {
+  if (actual === LOGIN_PAGE && expected !== LOGIN_PAGE) {
     return { ok: false, reason: AUTH_REQUIRED_REASON, kind: 'login-required', actual, expected };
   }
   if (expected && actual !== expected) {
@@ -296,8 +295,11 @@ async function main() {
 
     const readyPage = await waitForReady(mp, args.readyTimeout, log);
     payload.page = readyPage.path;
-    // 准入页一进来就能判：落到登录页说明 build 产物没有有效登录态，别再把探针跑在错页上。
-    const entryGate = evaluatePageGate(readyPage.path, null);
+    // 入口只拦非目标登录页，其他中转页留给探针导航。
+    const entryExpected = normalizePagePath(args.expectPage) === LOGIN_PAGE ? LOGIN_PAGE : null;
+    const entryGate = normalizePagePath(readyPage.path) === LOGIN_PAGE
+      ? evaluatePageGate(readyPage.path, entryExpected)
+      : evaluatePageGate(readyPage.path, null);
 
     // probe 段：任何异常都记录下来，但别毁掉整个会话的结论
     if (!entryGate.ok) {

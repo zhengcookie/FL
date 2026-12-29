@@ -67,7 +67,20 @@ function makeFakeAutomator(root, initialPath) {
 describe('小程序页面观测登录态 / 目标页闸（AUTH_REQUIRED）', () => {
   jest.setTimeout(120000);
 
-  it('判据纯函数：登录页必拒、无期望页不限制、目标页归一化后相等才放行', () => {
+  it('显式观测登录页时执行探针并成功返回', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-observe-login-target-'));
+    try {
+      const moduleDir = makeFakeAutomator(root, 'pages/login/login');
+      const probe = path.join(root, 'probe.cjs');
+      fs.writeFileSync(probe, 'module.exports = async () => ({ loginObserved: true });\n', 'utf8');
+      const { payload } = runRunner(moduleDir, ['--probe', probe, '--expect-page', '/pages/login/login?from=test']);
+      expect(payload).toMatchObject({ ok: true, reason: null, page: 'pages/login/login', probe: { loginObserved: true } });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('判据纯函数：非目标登录页拒绝、目标页归一化后相等才放行', () => {
     const { parseArgs, normalizePagePath, evaluatePageGate } = require(RUNNER);
     expect(normalizePagePath('/pages/forum/forum?tab=1#x')).toBe('pages/forum/forum');
     expect(normalizePagePath('  pages/login/login/ ')).toBe('pages/login/login');
@@ -117,6 +130,45 @@ describe('小程序页面观测登录态 / 目标页闸（AUTH_REQUIRED）', () 
       expect(stdout).toContain('[gate] AUTH_REQUIRED');
       expect(JSON.stringify(payload)).not.toContain('SECRET-TOKEN');
       expect(stdout).not.toContain('SECRET-TOKEN');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('未指定目标时登录页仍跳过探针', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-observe-no-target-'));
+    try {
+      const moduleDir = makeFakeAutomator(root, 'pages/login/login');
+      const probe = path.join(root, 'probe.cjs');
+      fs.writeFileSync(probe, 'module.exports = async () => ({ ran: true });\n', 'utf8');
+      const { payload } = runRunner(moduleDir, ['--probe', probe]);
+      expect(payload).toMatchObject({ ok: false, reason: 'AUTH_REQUIRED', probe: null });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('登录页探针离开目标页后不能判成功', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-observe-login-leave-'));
+    try {
+      const moduleDir = makeFakeAutomator(root, 'pages/login/login');
+      const probe = path.join(root, 'probe.cjs');
+      fs.writeFileSync(probe, 'module.exports = async (mp) => { mp.__setPath("pages/index/index"); return { ran: true }; };\n', 'utf8');
+      const { payload } = runRunner(moduleDir, ['--probe', probe, '--expect-page', 'pages/login/login']);
+      expect(payload).toMatchObject({ ok: false, reason: 'AUTH_REQUIRED', page: 'pages/index/index', probe: { ran: true } });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('登录页探针抛错时不能判成功', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-observe-login-error-'));
+    try {
+      const moduleDir = makeFakeAutomator(root, 'pages/login/login');
+      const probe = path.join(root, 'probe.cjs');
+      fs.writeFileSync(probe, 'module.exports = async () => { throw new Error("boom"); };\n', 'utf8');
+      const { payload } = runRunner(moduleDir, ['--probe', probe, '--expect-page', 'pages/login/login']);
+      expect(payload).toMatchObject({ ok: false, reason: 'probe-failed', probe: { error: 'boom' } });
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

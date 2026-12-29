@@ -148,6 +148,12 @@ describe('小程序页面观测闸：ps1 端到端', () => {
       expect(matched.result).toMatchObject({ ok: '1', errors: '0', reason: '-', page: 'pages/forum/forum' });
       expect(matched.stdout).not.toContain('[gate] AUTH_REQUIRED');
       expect(fs.existsSync(marker)).toBe(true);
+
+      fs.rmSync(marker, { force: true });
+      const loginTarget = runPs1('pages/login/login', ['  -ExpectedPage "/pages/login/login?from=test"']);
+      expect(loginTarget.status).toBe(0);
+      expect(loginTarget.result).toMatchObject({ ok: '1', errors: '0', reason: '-', page: 'pages/login/login' });
+      expect(fs.existsSync(marker)).toBe(true);
     } finally {
       if (fakeDevtools && fakeDevtools.exitCode === null) {
         fakeDevtools.kill();

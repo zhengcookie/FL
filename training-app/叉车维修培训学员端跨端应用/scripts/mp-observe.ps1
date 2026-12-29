@@ -15,7 +15,7 @@
     6) disconnect ->（可选）cli close
 
     登录态 / 目标页判据：build 产物 storage 为空或登录态失效时，页面会落在 pages/login/login。
-    落到登录页（探针前后任一时刻）或探针结束后停在非 ExpectedPage 页面 ⇒
+    未明确以登录页为目标而落到登录页，或探针结束后停在非 ExpectedPage 页面 ⇒
     MP_OBSERVE_RESULT ok=0 errors=observe reason=AUTH_REQUIRED page=<实际页>，退出码 1，
     不再报 ok=1。ExpectedPage 缺省不比对目标页，但登录页仍照样判 AUTH_REQUIRED。
     只读探测：本脚本不写 storage、不注入 token、不改业务代码；登录态准备另见方法文档「登录态」段。
@@ -50,8 +50,8 @@
 .PARAMETER ExpectedPage
     期望观测结束停在的页面路径，如 pages/forum/forum。给了就传给 runner 的 --expect-page；
     初始落页允许是启动/中转页，探针可以自己导航，但最终 currentPage().path 必须等于它，
-    否则 reason=AUTH_REQUIRED（gate kind=page-mismatch）。缺省不比对该项；pages/login/login
-    在任何情况下都判 AUTH_REQUIRED。带前导 / 或查询串的形式比较前会归一化。
+    否则 reason=AUTH_REQUIRED（gate kind=page-mismatch）。显式指定 pages/login/login 可观测登录页；
+    缺省不比对目标页，但登录页仍判 AUTH_REQUIRED。带前导 / 或查询串的形式比较前会归一化。
 
 .PARAMETER Port
     期望自动化端口，默认 9420。实际端口以真实监听为准（--auto-port 未必生效）。
@@ -211,7 +211,7 @@ function Stop-Product([string]$Reason, [string]$Detail) {
 
 # 登录态 / 目标页判据（与 mp-observe-runner.cjs 的 evaluatePageGate 同口径）：
 # runner 已经按最终页判过一次；这里再判一次，保证即便 runner 是旧版/自写探针报了 ok=true，
-# ps1 也不会把登录页或非期望页报成 ok=1。只读，不碰 storage。
+# ps1 也不会把非目标登录页或非期望页报成 ok=1。只读，不碰 storage。
 function ConvertTo-ObservedPagePath([string]$Value) {
     if (-not $Value) { return $null }
     $s = $Value.Trim()
@@ -226,7 +226,7 @@ function Get-ObservedPageGate([string]$ActualPage, [string]$ExpectedPage) {
     if (-not $actual) {
         return [pscustomobject]@{ Ok = $false; Kind = 'page-missing'; Reason = 'AUTH_REQUIRED'; Actual = $null; Expected = $expected }
     }
-    if ($actual -eq 'pages/login/login') {
+    if ($actual -eq 'pages/login/login' -and $expected -ne 'pages/login/login') {
         return [pscustomobject]@{ Ok = $false; Kind = 'login-required'; Reason = 'AUTH_REQUIRED'; Actual = $actual; Expected = $expected }
     }
     if ($expected -and $actual -ne $expected) {
@@ -639,7 +639,7 @@ try {
     }
     if ($payload.page) { $script:Fields['page'] = [string]$payload.page }
     if ($script:PortReused -and $payload.page) { Assert-PageBelongsToProject -Page $payload.page -Project $Project }
-    # 判据在 runner 之后、判 ok 之前：登录页 / 非期望页一律 ok=0 reason=AUTH_REQUIRED。
+    # 判据在 runner 之后、判 ok 之前：非目标登录页 / 非期望页判 AUTH_REQUIRED。
     $gate = Get-ObservedPageGate -ActualPage ([string]$payload.page) -ExpectedPage $ExpectedPage
     if (-not $gate.Ok) {
         $why = if ($gate.Kind -eq 'login-required') { '落在登录页 pages/login/login：build 产物 storage 为空或登录态已失效（先按方法文档「登录态」段准备，本轮不算通过）' }
