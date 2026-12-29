@@ -11,18 +11,18 @@
       </RouterLink>
     </div>
 
-    <!-- 概览：连击 / 累计 / 今日得分 -->
-    <div class="mb-4 grid grid-cols-3 gap-3">
-      <div class="rounded-card border border-line bg-panel px-4 py-3 text-center shadow-card">
-        <div class="text-xs tracking-[0.04em] text-ink-3">连续打卡</div>
-        <div class="font-heading text-2xl font-extrabold text-ui-soft-ink">{{ calendar.streak }}<span class="ml-1 text-xs font-semibold text-ink-3">天</span></div>
+    <!-- 概览：同一表面内用竖线分组，主指标（连续）字号更大 -->
+    <div class="mb-4 grid grid-cols-3 rounded-card border border-line bg-panel px-2 py-3 text-center sm:px-4">
+      <div class="px-2">
+        <div class="text-xs text-ink-3">连续打卡</div>
+        <div class="font-heading text-3xl font-extrabold text-ui-soft-ink">{{ calendar.streak }}<span class="ml-1 text-xs font-semibold text-ink-3">天</span></div>
       </div>
-      <div class="rounded-card border border-line bg-panel px-4 py-3 text-center shadow-card">
-        <div class="text-xs tracking-[0.04em] text-ink-3">累计打卡</div>
+      <div class="border-l border-line px-2">
+        <div class="text-xs text-ink-3">累计打卡</div>
         <div class="font-heading text-2xl font-extrabold text-ink">{{ calendar.total }}<span class="ml-1 text-xs font-semibold text-ink-3">天</span></div>
       </div>
-      <div class="rounded-card border border-line bg-panel px-4 py-3 text-center shadow-card">
-        <div class="text-xs tracking-[0.04em] text-ink-3">今日得分</div>
+      <div class="border-l border-line px-2">
+        <div class="text-xs text-ink-3">今日得分</div>
         <div class="font-heading text-2xl font-extrabold text-warn-strong">{{ todayPointsText }}</div>
       </div>
     </div>
@@ -39,7 +39,7 @@
         <UiSkeleton variant="card" :count="3"  />
       </template>
 
-      <div class="rounded-card border border-line bg-panel p-4 shadow-card">
+      <div class="rounded-card border border-line bg-panel p-4 ">
         <!-- 月份切换 + 打卡按钮 -->
         <div class="mb-3 flex items-center justify-between gap-3">
           <div class="flex items-center gap-1">
@@ -60,14 +60,11 @@
           </div>
         </div>
 
-        <div class="mb-3 flex items-center gap-3 text-sm text-ink">
-          每日 <span class="font-semibold text-ui-soft-ink">+5</span>
-          <span class="text-line-strong">|</span>
-          连续满
-          <span class="font-semibold">3</span> 天 +5
-          <span class="font-semibold">7</span> 天 +10
-          <span class="font-semibold">30</span> 天 +50
-          <span class="text-xs text-ink-3">（断签重新起算，跨档当日随打卡到账）</span>
+        <div class="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-ink">
+          <span>每日 <span class="font-semibold text-ui-soft-ink">+5</span></span>
+          <span>连续 3 天 <span class="font-semibold">+5</span></span>
+          <span>7 天 <span class="font-semibold">+10</span></span>
+          <span>30 天 <span class="font-semibold">+50</span></span>
         </div>
 
         <div class="overflow-hidden rounded-ctl border border-line">
@@ -94,7 +91,6 @@
       <div class="mt-5">
         <div class="mb-2.5 flex items-center gap-2">
           <span class="text-base font-bold text-ink">打卡排行</span>
-          <span class="ml-auto text-xs text-ink-3">按累计天数排序</span>
         </div>
         <div v-if="rankMe" class="mb-3 rounded-ctl border border-ui-100 bg-[color-mix(in_srgb,var(--color-ui-500)_12%,var(--color-panel))] px-3 py-2.5 text-center text-sm text-ink">
           我的排名：<span class="font-bold text-ui-soft-ink">NO.{{ rankMe.rank }}</span>
@@ -103,7 +99,7 @@
           <span class="mx-1.5 text-line-strong">|</span>
           连续 <span class="font-semibold">{{ rankMe.streak }}</span> 天
         </div>
-        <div class="overflow-hidden rounded-card border border-line bg-panel shadow-card">
+        <div class="overflow-hidden rounded-card border border-line bg-panel ">
           <div v-if="rankLoading" class="p-6 text-center text-sm text-ink-3">加载中…</div>
           <el-table v-else :data="rankItems" stripe size="small" max-height="360">
             <el-table-column label="排名" width="80">

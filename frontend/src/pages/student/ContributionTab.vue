@@ -333,7 +333,7 @@ defineExpose({ loadMine })
           @update:model-value="(v: string) => { sort = v as 'latest' | 'hot' }"
         />
       </div>
-      <div class="min-h-[200px] rounded-card bg-panel shadow-card">
+      <div class="min-h-[200px] rounded-card border border-line bg-panel ">
         <UiAsyncSection
           :error="loadError"
           :loading="loading"
@@ -393,7 +393,7 @@ defineExpose({ loadMine })
 
     <!-- 我的投稿 -->
     <template v-else>
-      <div class="min-h-[200px] rounded-card bg-panel shadow-card">
+      <div class="min-h-[200px] rounded-card border border-line bg-panel ">
         <template v-if="mine.length > 0">
           <div v-for="item in mine" :key="item.id" class="border-b border-line px-5 py-3.5 last:border-b-0">
             <div class="flex items-center gap-3">

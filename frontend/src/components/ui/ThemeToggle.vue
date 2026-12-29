@@ -80,7 +80,7 @@ const themeIcon = computed<IconName>(() => {
 
 // 三种触发器外观（类串集中定义，色值全走 token）
 const cardClass =
-  'h-9 w-9 rounded-pill border border-line bg-panel text-ink shadow-card hover:bg-canvas'
+      'h-9 w-9 rounded-pill border border-line bg-panel text-ink hover:bg-canvas'
 const ghostClass =
   'h-8 w-8 rounded-pill border-0 bg-transparent text-ink-3 hover:bg-canvas hover:text-ink'
 // 顶栏工具位：与 NotificationPanel 的 .icon-btn 同款（36×36 / 控件圆角 / 透明底 / hover 同色）

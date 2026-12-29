@@ -132,7 +132,7 @@
               <!-- 认定轴（管理端授予）：经验蕴含精选，故经验帖两个标签同时出现，
                    不合并、也绝不出现「经验但非精选」的误导态 -->
               <UiTag v-if="row.is_experience" size="small" tone="warning" effect="dark" class="font-semibold">备考经验</UiTag>
-              <UiTag v-if="row.is_featured" size="small" effect="dark" class="font-semibold">★ 精选</UiTag>
+              <UiTag v-if="row.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
               <button type="button" class="title-text cursor-pointer border-0 bg-transparent p-0 text-left underline-offset-2 hover:underline" @click="openTopic(row, $event)">
                 {{ row.title }}
               </button>

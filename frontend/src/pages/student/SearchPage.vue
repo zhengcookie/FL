@@ -1,64 +1,75 @@
 <template>
-  <div class="mx-auto max-w-[960px] p-5">
-    <div class="mb-4">
-      <h2 class="text-2xl text-ink">全局搜索</h2>
-    </div>
+  <div class="mx-auto max-w-[920px] px-4 py-6 sm:px-5 sm:py-8">
+    <h1 class="sr-only">全局搜索</h1>
 
-    <div class="mb-5 flex gap-3">
-      <UiInput
-        ref="inputRef"
-        v-model="keyword"
-        size="large"
-        placeholder="搜索课程 / 章节 / 题目 / 内容精选 / 帖子"
-        clearable
-        class="flex-1"
-        @keyup.enter="submitSearch"
-        @clear="resetSearch"
-      >
-        <template #prefix>
-          <UiIcon name="search" />
-        </template>
-      </UiInput>
-      <UiButton variant="primary" size="large" :loading="loading" @click="submitSearch">搜索</UiButton>
-    </div>
-    <UiSelect
-      :model-value="categoryId"
-      aria-label="搜索分类"
-      class="mb-4 w-[190px]"
-      :options="categoryOptions"
-      @update:model-value="onCategoryChange"
+    <UiSearchField
+      ref="inputRef"
+      v-model="keyword"
+      size="large"
+      :loading="loading"
+      aria-label="全局搜索"
+      placeholder="搜索课程、章节、题目、内容、帖子"
+      @submit="submitSearch"
+      @clear="resetSearch"
     />
 
-    <!-- 未搜索态（空态两级之一）：本地历史 + 输入提示；历史只在端上（ADR-0049 决策 7） -->
-    <div v-if="!searched" class="rounded-card bg-panel p-5 shadow-card">
+    <div v-if="categories.length > 0" class="mt-3">
+      <UiFilterChips
+        :model-value="String(categoryId)"
+        :options="categoryChipOptions"
+        label="搜索分类"
+        @update:model-value="onCategoryChipChange"
+      />
+    </div>
+
+    <div v-if="!searched" class="mt-8">
       <template v-if="history.length > 0">
-        <div class="mb-3 flex items-center justify-between">
-          <span class="text-base font-semibold text-ink">搜索历史</span>
-          <UiButton variant="text" size="small" @click="onClearHistory">清空</UiButton>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="kw in history"
-            :key="kw"
-            class="inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3 py-1 text-sm text-ink-2"
+        <div class="mb-2 flex items-center justify-between gap-3">
+          <h2 class="m-0 text-sm font-medium text-ink-2">最近搜索</h2>
+          <button
+            type="button"
+            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent text-ink-3 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+            aria-label="清空搜索历史"
+            title="清空搜索历史"
+            @click="onClearHistory"
           >
-            <span class="cursor-pointer" @click="searchWith(kw)">{{ kw }}</span>
-            <UiIcon name="x" class="cursor-pointer text-ink-3 hover:text-bad" @click="onRemoveHistory(kw)" />
-          </span>
+            <UiIcon name="trash-2" />
+          </button>
         </div>
+        <ul class="m-0 flex list-none flex-col p-0">
+          <li v-for="kw in history" :key="kw" class="flex items-center gap-1 border-b border-line last:border-b-0">
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent py-2.5 text-left text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+              @click="searchWith(kw)"
+            >
+              <UiIcon name="clock" class="shrink-0 text-ink-3" aria-hidden="true" />
+              <span class="truncate">{{ kw }}</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent text-ink-3 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+              :aria-label="'移除搜索历史 ' + kw"
+              :title="'移除 ' + kw"
+              @click="onRemoveHistory(kw)"
+            >
+              <UiIcon name="x" />
+            </button>
+          </li>
+        </ul>
       </template>
-      <p v-else class="text-sm text-ink-3">输入关键词，搜索课程、章节正文、题目、内容精选与帖子</p>
     </div>
 
     <template v-else>
       <UiSegmentTabs
+        class="mt-6 mb-4"
         :model-value="activeType"
         :options="typeTabOptions"
-        class="mb-3"
+        aria-label="结果类型"
         @update:model-value="onTypeChange"
       />
 
-      <div class="min-h-[200px] rounded-card bg-panel px-5 pb-4 shadow-card">
+      <div class="min-h-[200px]">
         <UiAsyncSection
           :error="loadError"
           :loading="loading"
@@ -68,76 +79,91 @@
           error-description="网络或服务端异常，可重试"
           @retry="retry"
         >
-          <!-- 首屏才骨架（有结果后翻页/追加不闪——原 loading && !hasAnyResult 口径）；
-               空态展示（全部模式/单模式）留在内容区内部，口径与原实现一致 -->
           <UiSkeleton v-if="loading && !hasAnyResult" variant="list" :count="6" />
 
           <template v-else>
-          <!-- 全部模式：分区并列（ADR-0049 决策 5），区内已由后端排好 -->
-          <template v-if="activeType === 'all' && allResult">
-            <template v-if="!isAllEmpty">
-            <div v-for="section in sections" :key="section.key" class="border-b border-line py-3.5 last:border-b-0">
-              <div class="mb-2 flex items-baseline gap-2.5">
-                <span class="text-base font-semibold text-ink">{{ section.label }}</span>
-                <span class="text-xs text-ink-3">{{ section.data.total }} 条</span>
-                <span
-                  v-if="section.data.total > section.data.items.length"
-                  class="ml-auto cursor-pointer text-sm text-ui-soft-ink"
-                  @click="onTypeChange(section.key)"
-                >查看全部</span>
-              </div>
-              <template v-if="section.data.items.length > 0">
-                <div
-                  v-for="item in section.data.items"
-                  :key="item.type + '-' + item.id"
-                  class="rounded-ctl px-2.5 py-2 transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)]"
-                  :class="itemTarget(item) ? 'cursor-pointer hover:bg-canvas' : ''"
-                  @click="goItem(item)"
+            <template v-if="activeType === 'all' && allResult">
+              <template v-if="!isAllEmpty">
+                <section
+                  v-for="section in visibleSections"
+                  :key="section.key"
+                  class="border-b border-line py-4 first:pt-1 last:border-b-0 last:pb-0"
                 >
-                  <SearchResultRow :item="item" :keyword="keyword" />
+                  <div class="mb-1 flex items-baseline gap-2.5">
+                    <h2 class="m-0 text-base font-semibold text-ink">{{ section.label }}</h2>
+                    <span class="text-xs text-ink-3">{{ section.data.total }} 条</span>
+                    <button
+                      v-if="section.data.total > section.data.items.length"
+                      type="button"
+                      class="ml-auto inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-sm text-ui-soft-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+                      @click="onTypeChange(section.key)"
+                    >
+                      查看全部
+                      <UiIcon name="arrow-right" />
+                    </button>
+                  </div>
+                  <div class="flex flex-col">
+                    <div v-for="item in section.data.items" :key="item.type + '-' + item.id">
+                      <button
+                        v-if="itemTarget(item)"
+                        type="button"
+                        :aria-label="itemAriaLabel(item)"
+                        class="block w-full cursor-pointer rounded-ctl border-0 bg-transparent px-2 py-2.5 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+                        @click="goItem(item)"
+                      >
+                        <SearchResultRow :item="item" :keyword="keyword" />
+                      </button>
+                      <div v-else class="px-2 py-2.5">
+                        <SearchResultRow :item="item" :keyword="keyword" />
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </template>
+              <UiEmptyState v-else icon="search" title="没有找到相关内容">
+                <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
+                  <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
+                  <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
+                </div>
+              </UiEmptyState>
+            </template>
+
+            <template v-else-if="pageResult">
+              <template v-if="pageResult.items.length > 0">
+                <div class="flex flex-col">
+                  <div v-for="item in pageResult.items" :key="item.type + '-' + item.id">
+                    <button
+                      v-if="itemTarget(item)"
+                      type="button"
+                      :aria-label="itemAriaLabel(item)"
+                      class="block w-full cursor-pointer rounded-ctl border-0 bg-transparent px-2 py-2.5 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
+                      @click="goItem(item)"
+                    >
+                      <SearchResultRow :item="item" :keyword="keyword" />
+                    </button>
+                    <div v-else class="px-2 py-2.5">
+                      <SearchResultRow :item="item" :keyword="keyword" />
+                    </div>
+                  </div>
                 </div>
               </template>
-              <div v-else class="py-1 text-sm text-ink-3">无匹配结果</div>
-            </div>
-            </template>
-            <UiEmptyState v-else description="没有找到相关内容">
-              <div class="mt-2 flex gap-2">
-                <UiButton size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
-                <UiButton size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
-              </div>
-            </UiEmptyState>
-          </template>
+              <UiEmptyState v-else icon="search" title="没有找到相关内容">
+                <div class="mt-1 flex flex-wrap items-center justify-center gap-3">
+                  <UiButton variant="primary" size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
+                  <UiButton variant="text" size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
+                </div>
+              </UiEmptyState>
 
-          <!-- 指定类型：分页列表 -->
-          <template v-else-if="pageResult">
-            <template v-if="pageResult.items.length > 0">
-              <div
-                v-for="item in pageResult.items"
-                :key="item.type + '-' + item.id"
-                class="rounded-ctl px-2.5 py-2 transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)]"
-                :class="itemTarget(item) ? 'cursor-pointer hover:bg-canvas' : ''"
-                @click="goItem(item)"
-              >
-                <SearchResultRow :item="item" :keyword="keyword" />
+              <div v-if="total > pageSize" class="mt-4 flex justify-center">
+                <UiPagination
+                  :current-page="currentPage"
+                  :page-size="pageSize"
+                  :total="total"
+                  @current-change="onPageChange"
+                />
               </div>
             </template>
-            <UiEmptyState v-else description="没有找到相关内容">
-              <div class="mt-2 flex gap-2">
-                <UiButton size="small" @click="goPath('/training/question-bank')">去题库练习</UiButton>
-                <UiButton size="small" @click="goPath('/training/forum')">去论坛提问</UiButton>
-              </div>
-            </UiEmptyState>
-
-            <div v-if="total > pageSize" class="mt-4 flex justify-center">
-              <UiPagination
-                :current-page="currentPage"
-                :page-size="pageSize"
-                :total="total"
-                @current-change="onPageChange"
-              />
-            </div>
           </template>
-        </template>
         </UiAsyncSection>
       </div>
     </template>
@@ -161,8 +187,8 @@ import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
-import UiInput from '@/components/ui/UiInput.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import UiSearchField from '@/components/ui/UiSearchField.vue'
+import UiFilterChips from '@/components/ui/UiFilterChips.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -173,9 +199,9 @@ const VALID_TYPES: SearchType[] = ['course', 'chapter', 'question', 'content', '
 const keyword = ref('')
 const categoryId = ref<number | 'all'>('all')
 const categories = ref<TrainingCategoryDTO[]>([])
-const categoryOptions = computed(() => [
+const categoryChipOptions = computed(() => [
   { label: '全部分类', value: 'all' },
-  ...categories.value.map(category => ({ label: category.name, value: category.id }))
+  ...categories.value.map(category => ({ label: category.name, value: String(category.id) }))
 ])
 const searched = ref(false)
 /** 输入框 ref：供 ⌘/Ctrl+K 跳到本页后聚焦（#984） */
@@ -246,6 +272,9 @@ const sections = computed(() => {
   }))
 })
 
+/** 全部模式只展示有命中的分区，避免零结果分区与真实结果抢注意力 */
+const visibleSections = computed(() => sections.value.filter(section => section.data.items.length > 0))
+
 // 类型 tab 计数：聚合响应本来就带每分区 total（候选 W5），不必额外请求。
 const typeTabOptions = computed(() => {
   const hasCounts = searched.value && Object.keys(sectionTotals.value).length > 0
@@ -273,6 +302,13 @@ function itemTarget(item: SearchItem): ContentObjectTarget | null {
 function goItem(item: SearchItem) {
   const target = itemTarget(item)
   if (target) void router.push(target)
+}
+
+/** 结果行只渲染子组件，给触发按钮一个稳定可访问名（保留类型与完整标题） */
+function itemAriaLabel(item: SearchItem) {
+  const label = contentObjectBySearchType(item.type as SearchType)?.label ?? '搜索结果'
+  const title = (item.title ?? '').trim()
+  return title ? `打开${label}：${title}` : `打开${label}`
 }
 
 function goPath(path: string) {
@@ -317,6 +353,10 @@ function onTypeChange(value: string) {
   currentPage.value = 1
   syncUrl()
   void run()
+}
+
+function onCategoryChipChange(value: string) {
+  onCategoryChange(value === 'all' ? 'all' : Number(value))
 }
 
 function onCategoryChange(value: unknown) {

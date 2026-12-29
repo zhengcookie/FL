@@ -1,13 +1,9 @@
 <template>
   <AuthPageShell
     title="创建账户"
-    subtitle="填写以下信息完成注册"
-    badge-text="学员端"
-    badge-tone="student"
+    main-label="手机号"
     :alt-modes="altModes"
     :active-alt="activeAlt"
-    back-label="返回手机号注册"
-    divider-text="或使用以下方式注册"
     @select-alt="onSelectAlt"
   >
     <template #main>
@@ -20,34 +16,29 @@
         @submit.prevent
       >
         <el-form-item prop="nickname">
-          <UiInput v-model="formData.nickname" placeholder="昵称（1-30字，展示用）" size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.nickname" placeholder="昵称（1-30字，展示用）" size="large" class="form-input" aria-label="昵称" autocomplete="nickname" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="id-card" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="phone">
-          <UiInput v-model="formData.phone" placeholder="请输入手机号" size="large" class="form-input" :maxlength="11" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.phone" placeholder="请输入手机号" size="large" class="form-input" :maxlength="11" aria-label="手机号" autocomplete="tel" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="phone" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <div class="captcha-row">
-            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" @keyup.enter="handleSendCode"  />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              class="captcha-img"
-              alt="验证码"
-              title="看不清？点击刷新"
-              @click="refreshCaptcha"
-            />
+            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" aria-label="图形验证码" @keyup.enter="handleSendCode" />
+            <button v-if="captchaImage" type="button" class="captcha-refresh" aria-label="刷新图形验证码" title="刷新验证码" @click="refreshCaptcha">
+              <img :src="captchaImage" class="captcha-img" alt="验证码" />
+            </button>
           </div>
         </el-form-item>
 
         <el-form-item prop="code">
           <div class="code-row">
-            <UiInput v-model="formData.code" placeholder="6位手机验证码" size="large" class="form-input code-input" :maxlength="6" @keyup.enter="handleRegister">
+            <UiInput v-model="formData.code" placeholder="6位手机验证码" size="large" class="form-input code-input" :maxlength="6" aria-label="手机验证码" autocomplete="one-time-code" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
             <UiButton :disabled="countdown > 0 || codeSending" size="large" class="code-btn" @click="handleSendCode">
@@ -57,26 +48,26 @@
         </el-form-item>
 
         <el-form-item prop="password">
-          <UiInput v-model="formData.password" type="password" placeholder="设置密码（6-20位，用于账号密码登录）" show-password size="large" class="form-input">
+          <UiInput v-model="formData.password" type="password" placeholder="设置密码（6-20位，用于账号密码登录）" show-password size="large" class="form-input" aria-label="密码" autocomplete="new-password">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="confirmPassword">
-          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认密码" show-password size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认密码" show-password size="large" class="form-input" aria-label="确认密码" autocomplete="new-password" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="company">
-          <UiInput v-model="formData.company" placeholder="您的公司（选填）" size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.company" placeholder="您的公司（选填）" size="large" class="form-input" aria-label="公司（选填）" autocomplete="organization" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="building-2" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <UiButton variant="primary" :loading="flow.loading" class="auth-btn" size="large" @click="handleRegister">
-            {{ flow.loading ? '注册中...' : '注 册' }}
+            {{ flow.loading ? '注册中...' : '注册' }}
           </UiButton>
         </el-form-item>
       </el-form>
@@ -92,34 +83,29 @@
         @submit.prevent
       >
         <el-form-item prop="nickname">
-          <UiInput v-model="formData.nickname" placeholder="昵称（1-30字，展示用）" size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.nickname" placeholder="昵称（1-30字，展示用）" size="large" class="form-input" aria-label="昵称" autocomplete="nickname" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="id-card" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="email">
-          <UiInput v-model="formData.email" placeholder="请输入邮箱" size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.email" placeholder="请输入邮箱" size="large" class="form-input" aria-label="邮箱" autocomplete="email" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <div class="captcha-row">
-            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" @keyup.enter="handleSendCode"  />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              class="captcha-img"
-              alt="验证码"
-              title="看不清？点击刷新"
-              @click="refreshCaptcha"
-            />
+            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" aria-label="图形验证码" @keyup.enter="handleSendCode" />
+            <button v-if="captchaImage" type="button" class="captcha-refresh" aria-label="刷新图形验证码" title="刷新验证码" @click="refreshCaptcha">
+              <img :src="captchaImage" class="captcha-img" alt="验证码" />
+            </button>
           </div>
         </el-form-item>
 
         <el-form-item prop="code">
           <div class="code-row">
-            <UiInput v-model="formData.code" placeholder="6位邮箱验证码" size="large" class="form-input code-input" :maxlength="6" @keyup.enter="handleRegister">
+            <UiInput v-model="formData.code" placeholder="6位邮箱验证码" size="large" class="form-input code-input" :maxlength="6" aria-label="邮箱验证码" autocomplete="one-time-code" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
             <UiButton :disabled="countdown > 0 || codeSending" size="large" class="code-btn" @click="handleSendCode">
@@ -129,26 +115,26 @@
         </el-form-item>
 
         <el-form-item prop="password">
-          <UiInput v-model="formData.password" type="password" placeholder="设置密码（6-20位，用于账号密码登录）" show-password size="large" class="form-input">
+          <UiInput v-model="formData.password" type="password" placeholder="设置密码（6-20位，用于账号密码登录）" show-password size="large" class="form-input" aria-label="密码" autocomplete="new-password">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="confirmPassword">
-          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认密码" show-password size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认密码" show-password size="large" class="form-input" aria-label="确认密码" autocomplete="new-password" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="company">
-          <UiInput v-model="formData.company" placeholder="您的公司（选填）" size="large" class="form-input" @keyup.enter="handleRegister">
+          <UiInput v-model="formData.company" placeholder="您的公司（选填）" size="large" class="form-input" aria-label="公司（选填）" autocomplete="organization" @keyup.enter="handleRegister">
             <template #prefix><UiIcon name="building-2" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <UiButton variant="primary" :loading="flow.loading" class="auth-btn" size="large" @click="handleRegister">
-            {{ flow.loading ? '注册中...' : '注 册' }}
+            {{ flow.loading ? '注册中...' : '注册' }}
           </UiButton>
         </el-form-item>
       </el-form>
@@ -156,7 +142,6 @@
 
     <template #footer>
       <div class="form-footer">
-        <span class="footer-text">已有账号？</span>
         <router-link :to="{ ...href('Login'), query: courseAuthQuery }" class="footer-link">返回登录</router-link>
       </div>
     </template>
@@ -257,7 +242,7 @@ const formData = reactive({
   code: ''
 })
 
-const altModes: AltMode[] = [{ key: 'email', label: '邮箱注册', icon: 'message-square' }]
+const altModes: AltMode[] = [{ key: 'email', label: '邮箱', icon: 'message-square' }]
 
 function onSelectAlt(key: AltModeKey | null) {
   flow.setMode((key === 'email' ? 'email' : 'phone') as RegisterMode)

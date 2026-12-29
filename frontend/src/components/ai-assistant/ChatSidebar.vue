@@ -16,7 +16,7 @@
     :aria-hidden="!isMobile && !collapsed ? 'true' : undefined"
   >
     <!-- 胶囊容器：logo + 侧栏开关 + 新建 + 主题（对齐 DeepSeek 收起态） -->
-    <div class="flex items-center gap-1 rounded-pill border border-line bg-panel p-1 shadow-card">
+    <div class="flex items-center gap-1 rounded-pill border border-line bg-panel p-1 ">
       <a :href="homeUrl" class="ml-0.5 mr-0.5 flex h-8 w-8 shrink-0 items-center justify-center" title="和润天下">
         <img :src="logoSrc" alt="和润天下" class="h-7 w-7 rounded-ctl object-cover" />
       </a>
@@ -52,7 +52,7 @@
     class="session-sidebar flex shrink-0 flex-col bg-canvas"
     :class="[
       isMobile
-        ? ['fixed inset-y-0 left-0 z-40 w-[260px] border-r border-line shadow-lg transition-transform duration-[var(--duration-normal)] ease-[var(--ease-default)]', mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full']
+        ? ['fixed inset-y-0 left-0 z-40 w-[260px] border-r border-line shadow-overlay transition-transform duration-[var(--duration-normal)] ease-[var(--ease-default)]', mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full']
         : ['relative h-full w-[260px] border-r border-line transition-[margin-left] duration-[var(--duration-normal)] ease-[var(--ease-default)]', collapsed ? '-ml-[260px] pointer-events-none' : 'ml-0']
     ]"
     :inert="isMobile ? !mobileDrawerOpen : collapsed"
@@ -96,7 +96,7 @@
     <!-- 新建会话（登录可见，DeepSeek 胶囊样式） -->
     <div v-if="store.isLoggedIn" class="px-3 pt-1">
       <button
-        class="new-chat-btn flex w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-line bg-panel px-4 py-2.5 text-sm font-medium text-ink shadow-card transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40"
+        class="new-chat-btn flex w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-line bg-panel px-4 py-2.5 text-sm font-medium text-ink  transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="store.streaming"
         :title="newSessionTitle"
         @click="emit('new-session')"

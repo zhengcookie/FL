@@ -187,7 +187,7 @@ async function onCommand(command: string) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gradient-brand);
+  background: var(--color-primary-600);
   color: white;
   font-size: var(--text-sm);
   font-weight: var(--font-bold);

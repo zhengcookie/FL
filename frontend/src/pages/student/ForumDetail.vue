@@ -32,7 +32,7 @@
       </template>
 
     <template v-if="topic">
-      <div class="topic-card mb-4 rounded-card bg-panel p-5 shadow-card">
+      <div class="topic-card mb-4 rounded-card border border-line bg-panel p-5 ">
         <div class="topic-header flex items-center gap-3">
           <el-avatar :size="46" :src="topic.author.avatar_url || undefined">
             {{ authorLetter(topic.author) }}
@@ -55,7 +55,7 @@
               {{ topic.chapter_title || '章节讨论' }}
             </UiTag>
             <UiTag v-else tone="neutral">综合</UiTag>
-            <UiTag v-if="topic.category === 'question' && (topic.accepted_reply_id || topic.solved_at)" tone="success" effect="dark">✓ 已解决</UiTag>
+            <UiTag v-if="topic.category === 'question' && (topic.accepted_reply_id || topic.solved_at)" tone="success" effect="dark"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
             <UiTag v-else-if="topic.category === 'question'" tone="neutral" effect="plain">求助</UiTag>
             <h1 class="topic-title m-0 text-xl font-semibold text-ink">{{ topic.title }}</h1>
           </div>
@@ -101,7 +101,7 @@
         </div>
       </div>
 
-      <div class="replies-card mb-4 rounded-card bg-panel p-5 shadow-card">
+      <div class="replies-card mb-4 rounded-card border border-line bg-panel p-5 ">
         <div class="replies-header mb-2 flex items-center justify-between">
           <h3 class="replies-title m-0 text-base font-semibold text-ink">全部回复（{{ replies.length }}）</h3>
           <div class="flex items-center gap-2">

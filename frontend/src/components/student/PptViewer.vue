@@ -322,7 +322,6 @@ onBeforeUnmount(() => {
   max-height: 100%;
   object-fit: contain;
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
   cursor: pointer;
 }
 

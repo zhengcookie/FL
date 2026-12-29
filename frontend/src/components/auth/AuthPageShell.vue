@@ -1,84 +1,10 @@
 <!--
-  AuthPageShell：认证页公共外壳（方案 D「主次分离」视觉底座）。
-  主次分离：白底极简卡片 + 角色 badge + 主表单（密码为主）+「或使用以下方式登录」分隔线 + 图标按钮切换。
-  切换方式：点击图标按钮/返回链接更新 activeAlt，当前为空(null)=主方式，非空=对应 alt 方式视图。
-  slot：main（主表单）、#alt-key（各 alt 方式表单）、footer（页脚链接区）。
-  样式：模板走原子类（R1），scoped 仅保留局部变量、badge 动态分类色、divider 伪元素。
+  AuthPageShell：认证页公共外壳。
+  桌面为「左侧产品示意 + 右侧表单」双栏；移动端表单优先，只保留顶部品牌与主题入口。
+  认证方式用表单顶部的 UiSegmentTabs 表达；不再使用底部图标行、分隔说明与装饰光晕。
 -->
-<template>
-  <div class="auth-page flex min-h-screen flex-col bg-panel">
-    <div class="flex flex-1 items-center justify-center p-6 max-[480px]:p-4">
-    <div
-      class="auth-card w-full max-w-[420px] rounded-card border border-line bg-panel px-10 pt-11 pb-7 shadow-card max-[480px]:px-[22px] max-[480px]:pt-8 max-[480px]:pb-[22px]"
-    >
-      <!-- 明暗模式切换（三态下拉菜单）。认证页是独立布局、不走 SidebarLayout，
-           曾漏装导致深色偏好用户在登录页看到崩坏画面且无法切回（#554），故补于此。 -->
-      <ThemeToggle fixed />
-
-      <header class="card-header mb-5 text-center">
-        <h1 class="title m-0 mb-2 text-2xl font-bold tracking-[-0.02em] text-ink">{{ title }}</h1>
-        <p class="subtitle m-0 text-sm leading-normal text-ink-3">{{ subtitle }}</p>
-      </header>
-
-      <main v-show="activeAlt === null" class="view mt-1">
-        <slot name="main" />
-      </main>
-
-      <main
-        v-for="m in altModes"
-        :key="m.key"
-        v-show="activeAlt === m.key"
-        class="view alt-view mt-1 w-full"
-      >
-        <button
-          type="button"
-          class="back inline-block cursor-pointer border-0 bg-transparent p-0 pb-4 text-sm text-ui-soft-ink transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:underline"
-          @click="goMain"
-        >← {{ backLabel }}</button>
-        <slot :name="`alt-${m.key}`" />
-      </main>
-
-      <section v-if="altModes.length" class="alt-area mt-[22px]">
-        <div class="divider mb-4 flex items-center gap-2.5 text-xs text-ink-3">{{ dividerText }}</div>
-        <div class="alt-row flex justify-center gap-[22px]">
-          <button
-            v-for="m in altModes"
-            :key="m.key"
-            type="button"
-            class="alt group flex cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent p-1 text-xs transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] aria-pressed:font-semibold"
-            :class="m.key === 'wechat' ? 'aria-pressed:text-[var(--wechat-green)]' : 'aria-pressed:text-ui-soft-ink'"
-            :aria-pressed="activeAlt === m.key"
-            @click="selectAlt(m.key)"
-          >
-            <span
-              class="ic flex h-11 w-11 items-center justify-center rounded-card border border-line bg-panel text-ink-3 transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] group-hover:border-ui-300 group-hover:underline"
-              :class="m.key === 'wechat'
-                ? 'group-aria-pressed:border-[var(--wechat-green)] group-aria-pressed:bg-[var(--wechat-green)] group-aria-pressed:text-white group-aria-pressed:shadow-[0_4px_10px_rgba(7,193,96,0.28)]'
-                : 'group-aria-pressed:border-ui-500 group-aria-pressed:bg-ui-600 group-aria-pressed:text-white group-aria-pressed:shadow-[0_4px_10px_rgba(13,148,136,0.28)]'"
-            >
-              <UiIcon :name="m.icon" :size="19" />
-            </span>
-            <span>{{ m.label }}</span>
-          </button>
-        </div>
-      </section>
-
-      <footer v-if="$slots.footer" class="card-footer mt-6 text-center">
-        <slot name="footer" />
-      </footer>
-    </div>
-    </div>
-
-    <!-- 站点页脚（#1756 第一批）：认证页是最该看到运营主体的地方，不能只有卡片 -->
-    <SiteFooter />
-  </div>
-</template>
-
-<script setup lang="ts">
+<script lang="ts">
 import type { IconName } from '@/icons/registry'
-import UiIcon from '@/components/ui/UiIcon.vue'
-import ThemeToggle from '@/components/ui/ThemeToggle.vue'
-import SiteFooter from '@/components/layout/SiteFooter.vue'
 
 export type AltModeKey = 'email' | 'phone' | 'wechat'
 
@@ -87,25 +13,29 @@ export interface AltMode {
   label: string
   icon: IconName
 }
+</script>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { getSubdomain } from '@/utils/subdomain'
+import AuthVisual from '@/components/auth/AuthVisual.vue'
+import ThemeToggle from '@/components/ui/ThemeToggle.vue'
+import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
+import SiteFooter from '@/components/layout/SiteFooter.vue'
 
 const props = withDefaults(
   defineProps<{
     title: string
-    subtitle: string
-    /** alt 方式图标按钮列表；空数组则不渲染分隔线与图标按钮区 */
     altModes?: AltMode[]
     /** 当前激活的 alt 方式；null = 主方式 */
     activeAlt?: AltModeKey | null
-    /** alt 视图顶部「← 返回 xxx」文案（默认「返回密码登录」） */
-    backLabel?: string
-    /** 分隔线文案（默认「或使用以下方式登录」） */
-    dividerText?: string
+    /** 主方式的短标签（登录=密码；注册/找回=手机号） */
+    mainLabel?: string
   }>(),
   {
     altModes: () => [],
     activeAlt: null,
-    backLabel: '返回密码登录',
-    dividerText: '或使用以下方式登录'
+    mainLabel: '密码'
   }
 )
 
@@ -113,51 +43,80 @@ const emit = defineEmits<{
   (e: 'select-alt', key: AltModeKey | null): void
 }>()
 
-const altModes = props.altModes
+const logoSrc = '/images/HRWAIlogo.jpg'
+const subdomain = getSubdomain()
 
-function selectAlt(key: AltModeKey) {
-  emit('select-alt', key)
-}
+const modes = computed(() => props.altModes ?? [])
+const activeKey = computed(() => props.activeAlt ?? 'password')
+const modeOptions = computed(() => [
+  { label: props.mainLabel, value: 'password' },
+  ...modes.value.map((m) => ({ label: m.label, value: m.key }))
+])
 
-function goMain() {
-  emit('select-alt', null)
+function onModeChange(value: string) {
+  emit('select-alt', value === 'password' ? null : (value as AltModeKey))
 }
 </script>
 
-<style scoped>
-/* R1 允许保留的三类：组件局部变量、动态分类色、伪元素。其余样式已全部原子化。 */
-.auth-page {
-  /* 微信品牌绿：品牌恒定色，深浅底上都成立、不随主题翻转。
-     用组件局部变量承载，供模板 bg-[var(--wechat-green)] 引用。 */
-  --wechat-green: #07c160;
-}
+<template>
+  <div class="auth-page flex min-h-dvh flex-col bg-panel">
+    <div class="auth-grid grid flex-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+      <aside class="auth-visual-pane hidden border-r border-[var(--color-border-seam)] bg-canvas lg:flex lg:items-start">
+        <div class="sticky top-0 flex h-dvh w-full items-center">
+          <AuthVisual :subdomain="subdomain" />
+        </div>
+      </aside>
 
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--color-border);
-}
-</style>
+      <div class="flex min-w-0 flex-col px-5 py-5 sm:px-8 lg:px-12 lg:py-8">
+        <div class="flex items-center justify-between gap-3 lg:justify-end">
+          <div class="flex items-center gap-2 lg:hidden">
+            <img :src="logoSrc" alt="" class="size-6 rounded-ctl object-cover" />
+            <span class="text-sm font-semibold tracking-[0.02em] text-ink-2">HRWAI</span>
+          </div>
+          <ThemeToggle variant="ghost" />
+        </div>
 
-<!--
-  ===== 认证表单共享样式（非 scoped，#569）=====
-  slot 注入内容携带的是页面自己的 scopeId，外壳的 scoped 规则永远命不中
-  （这正是 #569 的根因：这批规则自 2026 年迁移时起从未生效，#568 已删除死代码）。
-  因此这里用「非 scoped + .auth-page 根前缀」：既穿透 slot，又不会泄漏到其他页面
-  （类名 code-row/captcha-img/footer-link 等在 profile 弹窗等处也有同名，但都不在
-  .auth-page 内，天然隔离）。
+        <div class="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-7 lg:py-10">
+          <header class="mb-6">
+            <h1 class="m-0 text-2xl font-bold tracking-[-0.02em] text-ink">{{ props.title }}</h1>
+          </header>
 
-  与旧死代码的三处刻意差异：
-  1. 色值全部走 design-tokens token（#554 原则），深浅主题自动跟随
-  2. 不再覆盖 .auth-btn 的 --el-button-* 颜色变量 —— 主按钮由 UiButton primary
-     走全站统一的品牌渐变（element-overrides），覆盖回纯色反而是倒退
-  3. 输入框焦点环用 color-mix 品牌色，替代旧的 rgba(37,99,235) 蓝色残留
--->
+          <UiSegmentTabs
+            v-if="modes.length > 0"
+            class="mb-5 w-full"
+            :model-value="activeKey"
+            :options="modeOptions"
+            :equal="true"
+            aria-label="认证方式"
+            @update:model-value="onModeChange"
+          />
+
+          <main v-show="props.activeAlt === null">
+            <slot name="main" />
+          </main>
+
+          <main
+            v-for="m in modes"
+            v-show="props.activeAlt === m.key"
+            :key="m.key"
+          >
+            <slot :name="`alt-${m.key}`" />
+          </main>
+
+          <footer v-if="$slots.footer" class="mt-6">
+            <slot name="footer" />
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <SiteFooter />
+  </div>
+</template>
+
 <style>
-.auth-page .auth-form {
-  margin-top: 4px;
+.auth-page .auth-form .el-form-item {
+  margin-bottom: 16px;
 }
 
 .auth-page .code-row {
@@ -166,12 +125,15 @@ function goMain() {
   width: 100%;
 }
 
-.auth-page .code-input {
+.auth-page .code-input,
+.auth-page .captcha-input {
   flex: 1;
+  min-width: 0;
 }
 
 .auth-page .code-btn {
   min-width: 124px;
+  flex-shrink: 0;
 }
 
 .auth-page .captcha-row {
@@ -181,12 +143,8 @@ function goMain() {
   align-items: center;
 }
 
-.auth-page .captcha-input {
-  flex: 1;
-}
-
 .auth-page .captcha-img {
-  height: 40px;
+  height: 44px;
   width: 110px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
@@ -195,46 +153,36 @@ function goMain() {
   flex-shrink: 0;
 }
 
-/* 主按钮：仅布局形态；颜色走 UiButton primary 的全站品牌渐变 */
+.auth-page .captcha-refresh {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.auth-page .captcha-refresh:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+
 .auth-page .auth-btn {
   width: 100%;
   height: 48px;
+  margin-top: 8px;
   font-size: var(--text-base);
   font-weight: 600;
-  border-radius: var(--radius-lg);
-  letter-spacing: 0.08em;
-  margin-top: 8px;
-}
-
-.auth-page .form-input .el-input__wrapper {
-  border-radius: var(--radius-lg);
-  padding: 4px 14px;
-  box-shadow: 0 0 0 1px var(--color-border) inset;
-  transition: all var(--duration-base) var(--ease-default);
-  background: var(--color-bg-page);
-}
-
-.auth-page .form-input .el-input__wrapper:hover {
-  box-shadow: 0 0 0 1px var(--color-border-dark) inset;
-  background: var(--color-bg-card);
-}
-
-.auth-page .form-input .el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 20%, transparent) inset;
-  background: var(--color-bg-card);
-}
-
-.auth-page .form-input .el-input__prefix-inner {
-  color: var(--color-text-tertiary);
+  letter-spacing: 0.02em;
 }
 
 .auth-page .form-footer {
-  text-align: center;
-}
-
-.auth-page .footer-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
   font-size: var(--text-sm);
-  color: var(--color-text-tertiary);
 }
 
 .auth-page .footer-link {
@@ -242,11 +190,9 @@ function goMain() {
   font-weight: 600;
   color: var(--color-primary-soft-ink);
   text-decoration: none;
-  margin-left: 4px;
-  transition: color var(--duration-fast) var(--ease-default);
 }
 
 .auth-page .footer-link:hover {
-  color: var(--color-primary-soft-ink);
+  text-decoration: underline;
 }
 </style>

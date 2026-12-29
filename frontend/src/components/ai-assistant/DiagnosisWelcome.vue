@@ -36,7 +36,7 @@
         class="scenario-card flex cursor-pointer flex-col items-center gap-1 rounded-ctl border border-line bg-panel px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft"
         @click="emit('pick-scene', s.fault)"
       >
-        <span class="text-base leading-none" aria-hidden="true">{{ s.icon }}</span>
+        <UiIcon :name="s.icon" :size="18" aria-hidden="true" />
         <span class="text-xs leading-[1.4] text-ink-2">{{ s.name }}</span>
       </button>
     </div>
@@ -52,7 +52,7 @@
       :title="f.a"
       @click="emit('ask', f.q)"
     >
-      <span class="shrink-0 text-ink-3" aria-hidden="true">❓</span>
+      <UiIcon name="circle-question" :size="16" class="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
       <span class="min-w-0 flex-1">{{ f.q }}</span>
     </button>
   </div>
@@ -62,6 +62,8 @@
 // 欢迎区三件套：品牌卡（intents.brands）/ 六张诉求卡（硬编码）/ FAQ（intents.faq）。
 // 组件只渲染与发事件，取数与面板状态都在页面（FeatureChatPage），因为它要跨三块共享。
 import type { DiagnosisFAQ, DiagnosisIntentBrand } from '@/api/aiAssistant'
+import type { IconName } from '@/icons/registry'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 withDefaults(
   defineProps<{
@@ -86,11 +88,11 @@ const emit = defineEmits<{
  * 不从上文推导的理由见模板注释。
  */
 const SCENES = [
-  { icon: '🚨', name: '仪表报警亮了', fault: '仪表报故障码' },
-  { icon: '🔋', name: '整车没电', fault: '整车无法启动' },
-  { icon: '🛢️', name: '举升无力', fault: '举升无力 / 不能起升' },
-  { icon: '🔌', name: '充电异常', fault: '不能充电 / 充电异常' },
-  { icon: '🚛', name: '不能行走', fault: '不行走 / 无法行走' },
-  { icon: '🛞', name: '转向失灵', fault: '转向失灵 / 无转向' }
-] as const
+  { icon: 'triangle-alert', name: '仪表报警亮了', fault: '仪表报故障码' },
+  { icon: 'chip-like', name: '整车没电', fault: '整车无法启动' },
+  { icon: 'arrow-up-down', name: '举升无力', fault: '举升无力 / 不能起升' },
+  { icon: 'circle-alert', name: '充电异常', fault: '不能充电 / 充电异常' },
+  { icon: 'arrow-right', name: '不能行走', fault: '不行走 / 无法行走' },
+  { icon: 'rotate-ccw', name: '转向失灵', fault: '转向失灵 / 无转向' }
+] as const satisfies ReadonlyArray<{ icon: IconName; name: string; fault: string }>
 </script>

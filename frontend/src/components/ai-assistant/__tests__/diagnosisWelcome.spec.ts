@@ -57,13 +57,14 @@ describe('六张诉求卡（硬编码）', () => {
     const cards = w.findAll('.scenario-card')
     expect(cards).toHaveLength(6)
     expect(cards.map((c) => c.text().replace(/\s+/g, ''))).toEqual([
-      '🚨仪表报警亮了',
-      '🔋整车没电',
-      '🛢️举升无力',
-      '🔌充电异常',
-      '🚛不能行走',
-      '🛞转向失灵'
+      '仪表报警亮了',
+      '整车没电',
+      '举升无力',
+      '充电异常',
+      '不能行走',
+      '转向失灵'
     ])
+    expect(cards.every((c) => c.find('svg').exists())).toBe(true)
   })
 
   it('点了发出的是**语料原话**而不是短标签（这句话会进检索）', async () => {

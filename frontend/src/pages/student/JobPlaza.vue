@@ -36,7 +36,7 @@
         v-for="item in items"
         :key="String(item.id)"
         :to="href('JobDetail', { id: String(item.id) })"
-        class="flex aspect-[4/3] flex-col rounded-card border border-line bg-panel p-4 hover:border-ui-200 hover:shadow-card transition-colors"
+        class="flex aspect-[4/3] flex-col rounded-card border border-line bg-panel p-4 hover:border-ui-200  transition-colors"
       >
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0 flex-1 text-sm font-semibold text-ink line-clamp-1">{{ item.title }}</div>

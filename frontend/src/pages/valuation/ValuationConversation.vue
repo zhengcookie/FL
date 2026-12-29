@@ -298,7 +298,7 @@ function patchKeys(result: ValuationSuggestionResult) {
   margin-block: min(var(--sp-6), 4cqh) max(min(var(--sp-6), 4cqh), env(safe-area-inset-bottom));
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 .workspace-grid { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) clamp(19rem, 31%, 23rem); grid-template-rows: minmax(0, 1fr); min-height: 0; }
@@ -321,10 +321,10 @@ function patchKeys(result: ValuationSuggestionResult) {
 .examples svg { flex: none; color: var(--color-accent); }
 .conversation-log, .review-card { display: grid; gap: var(--sp-4); min-width: 0; }
 .conversation-log:empty { display: none; }
-.user-message, .reply { padding: var(--sp-3) var(--sp-4); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--radius-lg); }
+.user-message, .reply { padding: var(--sp-3) var(--sp-4); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--radius-md); }
 .user-message { justify-self: end; max-width: 90%; background: var(--color-accent-light); }
 .reply { justify-self: start; max-width: 100%; background: var(--color-bg-secondary); }
-.review-card { padding: var(--sp-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow-wrap: anywhere; }
+.review-card { padding: var(--sp-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow-wrap: anywhere; }
 .review-card h3 { font-weight: 700; }
 .review-card p, .questions { color: var(--color-text-secondary); font-size: var(--text-sm); }
 .questions { list-style: disc; padding-inline-start: var(--sp-4); }

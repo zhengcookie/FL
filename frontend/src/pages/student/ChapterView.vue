@@ -49,7 +49,7 @@
         </div>
       </div>
 
-      <div class="chapter-content-area mb-5 min-h-[300px] rounded-card bg-panel p-6 shadow-card max-md:p-4">
+      <div class="chapter-content-area mb-5 min-h-[300px] rounded-card border border-line bg-panel p-6  max-md:p-4">
         <UiSegmentTabs
           v-if="chapterDetail.content || chapterFiles.length > 0"
           v-model="activeTab"

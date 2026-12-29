@@ -89,7 +89,7 @@ function onPopoverShow() {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-bg-card);
   padding: var(--space-4);
 }

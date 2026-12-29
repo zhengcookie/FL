@@ -18,21 +18,21 @@
         <UiSkeleton variant="card" :count="3"  />
       </template>
 
-      <!-- 账户四格卡 -->
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-card border border-line bg-panel p-4">
+      <!-- 账户概览：同一表面内按主次排数值，不再用四张等权卡片 -->
+      <div class="grid gap-4 rounded-card border border-line bg-panel p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
           <div class="text-xs text-ink-3">当前积分</div>
-          <div class="mt-1 font-heading text-2xl font-extrabold tabular-nums text-ink">{{ balance.balance }}</div>
+          <div class="mt-1 font-heading text-3xl font-extrabold tabular-nums text-ink">{{ balance.balance }}</div>
         </div>
-        <div class="rounded-card border border-line bg-panel p-4">
+        <div class="sm:border-l sm:border-line sm:pl-4">
           <div class="text-xs text-ink-3">累计收入</div>
-          <div class="mt-1 font-heading text-xl font-extrabold tabular-nums text-ok-strong">+{{ balance.total_earned }}</div>
+          <div class="mt-1 font-heading text-2xl font-extrabold tabular-nums text-ok-strong">+{{ balance.total_earned }}</div>
         </div>
-        <div class="rounded-card border border-line bg-panel p-4">
+        <div class="lg:border-l lg:border-line lg:pl-4">
           <div class="text-xs text-ink-3">累计支出</div>
-          <div class="mt-1 font-heading text-xl font-extrabold tabular-nums text-bad-strong">−{{ balance.total_spent }}</div>
+          <div class="mt-1 font-heading text-2xl font-extrabold tabular-nums text-bad-strong">−{{ balance.total_spent }}</div>
         </div>
-        <div class="rounded-card border border-line bg-panel p-4">
+        <div class="sm:border-l sm:border-line sm:pl-4">
           <div class="text-xs text-ink-3">积分有效期</div>
           <div class="mt-1 inline-flex items-center gap-1.5 rounded-pill bg-ok-soft px-2.5 py-1 text-xs font-semibold text-ok-strong">
             <UiIcon name="circle-check-filled" />当前永久有效

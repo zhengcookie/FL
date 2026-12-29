@@ -35,16 +35,16 @@
       <DocxDocument
         v-if="isDocx"
         :src="detail.docx_url"
-        class="mt-4 rounded-card bg-panel p-5 shadow-card"
+        class="mt-4 rounded-card border border-line bg-panel p-5 "
       />
       <PublishMarkdown
         v-else
         :content="detail.content"
         subset="featured"
-        class="mt-4 rounded-card bg-panel p-5 shadow-card"
+        class="mt-4 rounded-card border border-line bg-panel p-5 "
       />
 
-      <section v-if="detail.related.length > 0" class="mt-4 rounded-card bg-panel p-5 shadow-card">
+      <section v-if="detail.related.length > 0" class="mt-4 rounded-card border border-line bg-panel p-5 ">
         <h2 class="mb-2 text-base font-semibold text-ink">相关阅读</h2>
         <div
           v-for="rel in detail.related"

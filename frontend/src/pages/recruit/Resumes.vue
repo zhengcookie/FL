@@ -86,7 +86,7 @@
       <div
         v-for="{ item, badge, avail } in cards"
         :key="String(item.user_id)"
-        class="flex aspect-[4/3] flex-col rounded-card border border-line bg-panel p-4 transition-colors hover:border-ui-200 hover:shadow-card"
+        class="flex aspect-[4/3] flex-col rounded-card border border-line bg-panel p-4 transition-colors hover:border-ui-200 "
       >
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ item.real_name || item.real_name_masked || '匿名学员' }}</div>

@@ -15,7 +15,7 @@
       <UiSelect v-model="courseFilter" placeholder="全部课程" clearable filterable class="w-[280px]" @change="handleFilterChange" :options="(courses).map((course) => ({ label: course.name, value: course.course_id }))" />
     </div>
 
-    <div class="min-h-[200px] rounded-card bg-panel shadow-card">
+    <div class="min-h-[200px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
         :loading="loading"

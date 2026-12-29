@@ -68,7 +68,7 @@
  * ⚠️ 命名约束（改动前必读）：
  * 1. @theme 的键不能与源变量同名，否则 --x: var(--x) 构成自引用循环、值失效。
  *    本项目 token 恰好占用了 Tailwind 的 --radius-* / --shadow-* / --text-* / --font-*
- *    命名空间，所以这里一律用**语义别名**绕开（--radius-card / --shadow-card /
+ *    命名空间，所以这里一律用**语义别名**绕开（--radius-card / --shadow-overlay /
  *    --font-sans 等），绝不写 --radius-lg: var(--radius-lg)。
  * 2. 品牌色必须用 ui-* 命名空间，不能叫 brand-*。
  *    --color-brand-* 已被 valuation-tokens.css 在 .valuation-root 内用作残值域品牌色
@@ -91,7 +91,7 @@
   --color-ui-800: var(--color-primary-800);
   --color-ui-900: var(--color-primary-900);
 
-  /* 强调色（晴空蓝）：渐变右端、次要强调 */
+  /* 强调色（晴空蓝）：次要强调 */
   --color-ui-accent-400: var(--color-accent-400);
   --color-ui-accent-500: var(--color-accent-500);
   --color-ui-accent-600: var(--color-accent-600);
@@ -109,13 +109,13 @@
   --font-code: var(--font-mono);
 
   /* 圆角：rounded-card / rounded-ctl / rounded-pill */
-  --radius-card: var(--radius-lg);
+  /* 卡片只取 8px 档；12px 留给弹层/抽屉，避免全站过度圆润 */
+  --radius-card: var(--radius-md);
   --radius-ctl: var(--radius-md);
   --radius-pill: var(--radius-full);
 
-  /* 阴影：shadow-card / shadow-raised */
-  --shadow-card: var(--shadow-xs);
-  --shadow-raised: var(--shadow-md);
+  /* 阴影只服务浮层；静态表面不投影 */
+  --shadow-overlay: var(--shadow-md);
 
   /*
    * 表面与文字色。

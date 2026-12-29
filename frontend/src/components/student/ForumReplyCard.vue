@@ -120,7 +120,7 @@ function onMoreSelect(key: string) {
           <span class="truncate">{{ reply.parent_name }}</span>
         </span>
         <UiTag v-if="isTopicAuthor" tone="neutral" effect="plain">楼主</UiTag>
-        <UiTag v-if="reply.is_accepted" tone="success" effect="dark" class="font-semibold">✓ 已采纳</UiTag>
+        <UiTag v-if="reply.is_accepted" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已采纳</span></UiTag>
         <UiMoreMenu class="ml-auto" :items="moreItems" @select="onMoreSelect" />
       </div>
 

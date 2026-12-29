@@ -456,7 +456,7 @@ function actionItems(_row: AdminRow): UiMoreMenuItem[] {
 <template>
   <div class="config-manage valuation-root">
     <div class="app-container">
-      <PageHeader title="残值评估配置" subtitle="valuation config">
+      <PageHeader title="残值评估配置">
         <template #actions>
           <UiButton :icon="'rotate-cw'" @click="onRefresh">刷新当前</UiButton>
         </template>

@@ -107,7 +107,7 @@
         <button
           v-if="!atBottom"
           type="button"
-          class="scroll-to-bottom cursor-pointer rounded-pill border border-line bg-panel px-3 py-1.5 text-xs text-ink-2 shadow-card transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:text-ink"
+          class="scroll-to-bottom cursor-pointer rounded-pill border border-line bg-panel px-3 py-1.5 text-xs text-ink-2  transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:text-ink"
           @click="emit('resume-follow')"
         >
           {{ store.streaming ? '有新回复 ↓' : '回到底部 ↓' }}

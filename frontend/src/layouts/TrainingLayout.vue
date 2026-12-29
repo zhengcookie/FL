@@ -6,36 +6,17 @@
     content-width="narrow"
   >
     <template #top="{ collapsed }">
-      <div class="flex flex-col gap-2">
-        <!-- 布局级搜索入口（#984）：侧栏顶部一处 + ⌘/Ctrl+K 全工作区可达。
-             浅底上必须**显式给底色**：本仓有意不引入 Tailwind preflight（见 tailwind.css 注释），
-             裸 <button> 会保留浏览器默认样式。配色走语义色 token（bg-panel / border-line / text-ink-2），
-             不再硬写「暗底专用」的白 8% 与浅色文字（#1619 侧栏改浅底后那套配色失效）。 -->
-        <button
-          type="button"
-          class="relative flex items-center gap-2 overflow-hidden rounded-ctl border border-line bg-panel px-2.5 py-1.5 text-sm text-ink-2 transition-colors hover:text-ink"
-          :class="collapsed ? 'justify-center' : ''"
-          aria-label="全局搜索"
-          title="全局搜索"
-          @click="openSearch"
-        >
-          <UiIcon name="search" />
-          <!-- 侧栏收起时文字与快捷键移出流再淡出（不再 v-if 瞬间消失） -->
-          <span
-            class="flex min-w-0 flex-1 items-center gap-2 transition-opacity duration-[var(--duration-fast)] ease-[var(--ease-default)]"
-            :class="collapsed ? 'pointer-events-none absolute opacity-0' : ''"
-          >
-            <span>搜索</span>
-            <span class="ml-auto rounded-ctl border border-line px-1 text-xs text-ink-3">⌘K</span>
-          </span>
-        </button>
-      </div>
+      <UiSearchTrigger
+        :collapsed="collapsed"
+        :shortcut="shortcutLabel"
+        @open="openSearch"
+      />
     </template>
   </SidebarLayout>
 </template>
 
 <script setup lang="ts">
-import UiIcon from '@/components/ui/UiIcon.vue'
+import UiSearchTrigger from '@/components/ui/UiSearchTrigger.vue'
 import { computed, h, onBeforeUnmount, onMounted, watch } from 'vue'
 import type { Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -49,6 +30,9 @@ const studentNav = roleNavigation.student
 const route = useRoute()
 const router = useRouter()
 const courseStore = useCourseStore()
+
+/** 平台对应的搜索快捷键提示；不影响实际的 Ctrl/Cmd+K 监听 */
+const shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
 /** 布局级搜索入口（#984）：已在搜索页则直接聚焦（自定义事件），否则带 focus=1 跳过去。 */
 function openSearch(): void {

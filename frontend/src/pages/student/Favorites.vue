@@ -13,7 +13,7 @@
       class="mb-3"
     />
 
-    <div class="min-h-[200px] rounded-card bg-panel shadow-card">
+    <div class="min-h-[200px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
         :loading="loading"

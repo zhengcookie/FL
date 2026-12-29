@@ -46,7 +46,7 @@ function goBack() {
     <!-- 独立页壳：自己撑满视口并居中，不依赖任何布局组件。
          ⚠️ 模板只允许这一个根节点：根之上再放注释或兄弟节点会让组件变成 fragment
          （attrs 透传与 w.element 都会静默错位，ForumContent 已踩过一次）。 -->
-    <div class="w-full max-w-[520px] rounded-card border border-line bg-panel p-6 text-center shadow-card">
+    <div class="w-full max-w-[520px] rounded-card border border-line bg-panel p-6 text-center ">
       <h1 class="m-0 text-lg font-semibold text-ink">即将离开本站</h1>
 
       <template v-if="targetUrl">
@@ -63,7 +63,7 @@ function goBack() {
             :href="targetUrl"
             target="_blank"
             rel="noopener noreferrer nofollow"
-            class="inline-flex items-center rounded-ctl bg-ui-600 px-4 py-2 text-sm text-white no-underline hover:bg-ui-600"
+            class="inline-flex items-center rounded-ctl bg-ui-600 px-4 py-2 text-sm text-white no-underline hover:bg-ui-700"
           >
             继续访问
           </a>

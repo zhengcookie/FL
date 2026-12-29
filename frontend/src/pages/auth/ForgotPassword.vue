@@ -1,13 +1,9 @@
 <template>
   <AuthPageShell
     title="找回密码"
-    subtitle="通过验证码重置登录密码"
-    badge-text="学员端"
-    badge-tone="student"
+    main-label="手机号"
     :alt-modes="altModes"
     :active-alt="activeAlt"
-    back-label="返回手机号找回"
-    divider-text="或使用以下方式重置"
     @select-alt="onSelectAlt"
   >
     <template #main>
@@ -20,28 +16,23 @@
         @submit.prevent
       >
         <el-form-item prop="phone">
-          <UiInput v-model="formData.phone" placeholder="请输入注册手机号" size="large" class="form-input" :maxlength="11" @keyup.enter="handleSubmit">
+          <UiInput v-model="formData.phone" placeholder="请输入注册手机号" size="large" class="form-input" :maxlength="11" aria-label="手机号" autocomplete="tel" @keyup.enter="handleSubmit">
             <template #prefix><UiIcon name="phone" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <div class="captcha-row">
-            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" @keyup.enter="handleSendCode"  />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              class="captcha-img"
-              alt="验证码"
-              title="看不清？点击刷新"
-              @click="refreshCaptcha"
-            />
+            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" aria-label="图形验证码" @keyup.enter="handleSendCode" />
+            <button v-if="captchaImage" type="button" class="captcha-refresh" aria-label="刷新图形验证码" title="刷新验证码" @click="refreshCaptcha">
+              <img :src="captchaImage" class="captcha-img" alt="验证码" />
+            </button>
           </div>
         </el-form-item>
 
         <el-form-item prop="code">
           <div class="code-row">
-            <UiInput v-model="formData.code" placeholder="6位手机验证码" size="large" class="form-input code-input" :maxlength="6" @keyup.enter="handleSubmit">
+            <UiInput v-model="formData.code" placeholder="6位手机验证码" size="large" class="form-input code-input" :maxlength="6" aria-label="手机验证码" autocomplete="one-time-code" @keyup.enter="handleSubmit">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
             <UiButton :disabled="countdown > 0 || codeSending" size="large" class="code-btn" @click="handleSendCode">
@@ -51,13 +42,13 @@
         </el-form-item>
 
         <el-form-item prop="password">
-          <UiInput v-model="formData.password" type="password" placeholder="新密码（6-20位）" show-password size="large" class="form-input">
+          <UiInput v-model="formData.password" type="password" placeholder="新密码（6-20位）" show-password size="large" class="form-input" aria-label="新密码" autocomplete="new-password">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="confirmPassword">
-          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认新密码" show-password size="large" class="form-input" @keyup.enter="handleSubmit">
+          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认新密码" show-password size="large" class="form-input" aria-label="确认新密码" autocomplete="new-password" @keyup.enter="handleSubmit">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
@@ -80,28 +71,23 @@
         @submit.prevent
       >
         <el-form-item prop="email">
-          <UiInput v-model="formData.email" placeholder="请输入注册邮箱" size="large" class="form-input" @keyup.enter="handleSubmit">
+          <UiInput v-model="formData.email" placeholder="请输入注册邮箱" size="large" class="form-input" aria-label="邮箱" autocomplete="email" @keyup.enter="handleSubmit">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <div class="captcha-row">
-            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" @keyup.enter="handleSendCode"  />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              class="captcha-img"
-              alt="验证码"
-              title="看不清？点击刷新"
-              @click="refreshCaptcha"
-            />
+            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" aria-label="图形验证码" @keyup.enter="handleSendCode" />
+            <button v-if="captchaImage" type="button" class="captcha-refresh" aria-label="刷新图形验证码" title="刷新验证码" @click="refreshCaptcha">
+              <img :src="captchaImage" class="captcha-img" alt="验证码" />
+            </button>
           </div>
         </el-form-item>
 
         <el-form-item prop="code">
           <div class="code-row">
-            <UiInput v-model="formData.code" placeholder="6位邮箱验证码" size="large" class="form-input code-input" :maxlength="6" @keyup.enter="handleSubmit">
+            <UiInput v-model="formData.code" placeholder="6位邮箱验证码" size="large" class="form-input code-input" :maxlength="6" aria-label="邮箱验证码" autocomplete="one-time-code" @keyup.enter="handleSubmit">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
             <UiButton :disabled="countdown > 0 || codeSending" size="large" class="code-btn" @click="handleSendCode">
@@ -111,13 +97,13 @@
         </el-form-item>
 
         <el-form-item prop="password">
-          <UiInput v-model="formData.password" type="password" placeholder="新密码（6-20位）" show-password size="large" class="form-input">
+          <UiInput v-model="formData.password" type="password" placeholder="新密码（6-20位）" show-password size="large" class="form-input" aria-label="新密码" autocomplete="new-password">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="confirmPassword">
-          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认新密码" show-password size="large" class="form-input" @keyup.enter="handleSubmit">
+          <UiInput v-model="formData.confirmPassword" type="password" placeholder="确认新密码" show-password size="large" class="form-input" aria-label="确认新密码" autocomplete="new-password" @keyup.enter="handleSubmit">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
@@ -132,7 +118,6 @@
 
     <template #footer>
       <div class="form-footer">
-        <span class="footer-text">想起密码了？</span>
         <router-link :to="href('Login')" class="footer-link">返回登录</router-link>
       </div>
     </template>
@@ -207,7 +192,7 @@ const formData = reactive({
   confirmPassword: ''
 })
 
-const altModes: AltMode[] = [{ key: 'email', label: '邮箱找回', icon: 'message-square' }]
+const altModes: AltMode[] = [{ key: 'email', label: '邮箱', icon: 'message-square' }]
 
 function onSelectAlt(key: AltModeKey | null) {
   flow.setMode((key === 'email' ? 'email' : 'phone') as ResetMode)

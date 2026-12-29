@@ -37,6 +37,9 @@ import UiRadioGroup from '../UiRadioGroup.vue'
 import UiTooltip from '../UiTooltip.vue'
 import UiUpload from '../UiUpload.vue'
 import UiMoreMenu from '../UiMoreMenu.vue'
+import UiSearchField from '../UiSearchField.vue'
+import UiSearchTrigger from '../UiSearchTrigger.vue'
+import UiFilterChips from '../UiFilterChips.vue'
 
 const OPTIONS = [
   { label: '全部', value: 'all' },
@@ -66,6 +69,22 @@ describe('UiCard', () => {
   it('padding=none 时不加内边距类', () => {
     const w = mountWith(UiCard, { padding: 'none' })
     expect(w.classes().some((c) => /^p-\d/.test(c))).toBe(false)
+  })
+
+  it('flat 卡片无投影，plain 卡片无边框/底色', () => {
+    const flat = mountWith(UiCard, {})
+    expect(flat.classes()).not.toContain('shadow-overlay')
+    expect(flat.classes()).toContain('border-line')
+    const plain = mountWith(UiCard, { variant: 'plain' })
+    expect(plain.classes()).not.toContain('border-line')
+    expect(plain.classes()).not.toContain('bg-panel')
+  })
+
+  it('interactive 只用边界变化，不做位移/投影', () => {
+    const w = mountWith(UiCard, { variant: 'interactive' })
+    expect(w.classes()).toContain('ui-card-interactive')
+    expect(w.classes().join(' ')).not.toContain('translate')
+    expect(w.classes().join(' ')).not.toContain('shadow')
   })
 })
 
@@ -157,11 +176,11 @@ describe('UiStatCard', () => {
     expect(w.find('.absolute').classes()).toContain('bg-ok')
   })
 
-  it('hoverable 打开悬停抬升', () => {
-    expect(mountWith(UiStatCard, { label: 'a' }).classes().join(' ')).not.toContain('hover:-translate-y-0.5')
-    expect(mountWith(UiStatCard, { label: 'a', hoverable: true }).classes().join(' ')).toContain(
-      'hover:-translate-y-0.5'
-    )
+  it('hoverable 只改变边界，不做抬升或投影', () => {
+    expect(mountWith(UiStatCard, { label: 'a' }).classes().join(' ')).not.toContain('hover:border-line-strong')
+    const interactive = mountWith(UiStatCard, { label: 'a', hoverable: true })
+    expect(interactive.classes().join(' ')).toContain('hover:border-line-strong')
+    expect(interactive.classes().join(' ')).not.toContain('hover:-translate-y-0.5')
   })
 })
 
@@ -310,6 +329,80 @@ describe('UiInput / UiSelect', () => {
     const select = w.findComponent({ name: 'ElSelect' })
     expect(select.props('multiple')).toBe(true)
     expect(select.props('filterable')).toBe(true)
+  })
+})
+
+describe('UiSearchField / UiSearchTrigger', () => {
+  it('原生 input 有可访问名；Enter/提交触发 submit', async () => {
+    const w = mount(UiSearchField, { props: { modelValue: '', ariaLabel: '全局搜索' } })
+    const input = w.find('input[aria-label="全局搜索"]')
+    expect(input.exists()).toBe(true)
+    await w.find('form').trigger('submit')
+    expect(w.emitted('submit')).toHaveLength(1)
+  })
+
+  it('输入同步 modelValue；清空按钮收回输入并聚焦', async () => {
+    const w = mount(UiSearchField, {
+      props: { modelValue: '液压' },
+      attachTo: document.body
+    })
+    const input = w.find('input')
+    await input.setValue('叉车')
+    expect(w.emitted('update:modelValue')?.[0]).toEqual(['叉车'])
+    await w.find('button[aria-label="清空搜索"]').trigger('click')
+    expect(w.emitted('clear')).toHaveLength(1)
+    expect(w.emitted('update:modelValue')?.[1]).toEqual([''])
+    expect((input.element as HTMLInputElement).value).toBe('')
+    w.unmount()
+  })
+
+  it('loading 时提交按钮禁用并带 aria-busy', async () => {
+    const w = mount(UiSearchField, { props: { modelValue: '', loading: true } })
+    expect(w.find('form').attributes('aria-busy')).toBeUndefined()
+    expect(w.find('input').attributes('aria-busy')).toBe('true')
+    expect(w.find('button[aria-label="搜索中"]').attributes('disabled')).toBeDefined()
+    await w.find('form').trigger('submit')
+    expect(w.emitted('submit')).toBeFalsy()
+  })
+
+  it('侧栏触发按钮折叠时只留图标与可访问名', async () => {
+    const open = mount(UiSearchTrigger, { props: { shortcut: '⌘K' } })
+    expect(open.attributes('aria-label')).toBe('全局搜索')
+    expect(open.text()).toContain('搜索')
+    expect(open.text()).toContain('⌘K')
+    const collapsed = mount(UiSearchTrigger, { props: { collapsed: true } })
+    expect(collapsed.attributes('aria-label')).toBe('全局搜索')
+    expect(collapsed.text()).not.toContain('搜索')
+    await collapsed.trigger('click')
+    expect(collapsed.emitted('open')).toHaveLength(1)
+  })
+})
+
+describe('UiFilterChips', () => {
+  const options = [
+    { label: '全部分类', value: 'all' },
+    { label: '维修', value: 'repair', icon: 'wrench' as const }
+  ]
+
+  it('radiogroup/radio + aria-checked 与 roving tabindex', () => {
+    const w = mount(UiFilterChips, { props: { modelValue: 'all', options, label: '搜索分类' } })
+    expect(w.attributes('role')).toBe('radiogroup')
+    expect(w.attributes('aria-label')).toBe('搜索分类')
+    const btns = w.findAll('button')
+    expect(btns[0].attributes('role')).toBe('radio')
+    expect(btns[0].attributes('aria-checked')).toBe('true')
+    expect(btns[0].attributes('tabindex')).toBe('0')
+    expect(btns[1].attributes('tabindex')).toBe('-1')
+  })
+
+  it('点击与方向键都通过 update:modelValue/change 写回', async () => {
+    const w = mount(UiFilterChips, { props: { modelValue: 'all', options, label: '搜索分类' } })
+    await w.findAll('button')[1].trigger('click')
+    expect(w.emitted('update:modelValue')?.[0]).toEqual(['repair'])
+    expect(w.emitted('change')?.[0]).toEqual(['repair'])
+    await w.setProps({ modelValue: 'repair' })
+    await w.findAll('button')[1].trigger('keydown', { key: 'ArrowLeft' })
+    expect(w.emitted('update:modelValue')?.[1]).toEqual(['all'])
   })
 })
 
@@ -890,4 +983,3 @@ describe('UiMoreMenu（溢出菜单）', () => {
     w.unmount()
   })
 })
-

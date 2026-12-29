@@ -14,7 +14,7 @@
       <span class="turn-error-text min-w-0 flex-1 truncate">{{ turnErrorText }}</span>
       <UiButton v-if="!external || external.retry" variant="primary" @click="handleRetry">重试</UiButton>
     </div>
-    <div class="input-wrap flex flex-col gap-2 rounded-card border border-line bg-panel p-3 shadow-card transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] focus-within:border-ui-400" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd">
+    <div class="input-wrap flex flex-col gap-2 rounded-card border border-line bg-panel p-3  transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] focus-within:border-ui-400" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd">
       <UiInput :model-value="inputText" type="textarea" :rows="2" :autosize="{ minRows: 2, maxRows: 6 }" :placeholder="composerPlaceholder" resize="none" @keydown.enter="handleEnter" @update:model-value="emit('update:inputText', $event as string)" :disabled="sending" />
       <div class="input-footer flex items-center justify-between gap-3">
         <div class="input-tools flex min-w-0 items-center gap-2">

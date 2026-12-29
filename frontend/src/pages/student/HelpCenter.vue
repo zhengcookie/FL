@@ -1,9 +1,8 @@
 <template>
   <div class="mx-auto max-w-[960px]">
     <h2 class="mb-1 mt-0 text-2xl font-semibold text-ink">帮助中心</h2>
-    <p class="mb-4 mt-0 text-sm text-ink-3">先搜关键词，或从左侧分类里找。</p>
 
-    <UiInput v-model="keyword" class="mb-4" placeholder="搜索问题关键词" clearable />
+    <UiInput v-model="keyword" class="mt-4 mb-4" placeholder="搜索问题关键词" aria-label="搜索问题关键词" clearable />
 
     <UiAsyncSection
       :error="loadError"

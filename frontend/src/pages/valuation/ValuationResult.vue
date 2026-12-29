@@ -59,7 +59,7 @@ async function download() {
 </template>
 
 <style scoped>
-.result { display: grid; gap: var(--sp-4); min-width: 0; padding: var(--sp-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow-wrap: anywhere; }
+.result { display: grid; gap: var(--sp-4); min-width: 0; padding: var(--sp-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow-wrap: anywhere; }
 header, .actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 header { font-weight: 700; }
 header svg { color: var(--color-accent); }

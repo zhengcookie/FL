@@ -133,14 +133,6 @@ for (const [theme, tokens] of [
       })
     }
 
-    it('主按钮渐变两端白字都 ≥ 4.5:1', () => {
-      const stops = (tokens['gradient-brand'] ?? '').match(/#[0-9a-f]{6}/gi) ?? []
-      expect(stops.length, '--gradient-brand 必须有两个色标，否则本锁形同虚设').toBe(2)
-      for (const stop of stops) {
-        const ratio = contrast('#FFFFFF', stop)
-        expect(ratio, `渐变端点 ${stop} 白字 ${ratio.toFixed(2)}:1（${theme}）`).toBeGreaterThanOrEqual(4.5)
-      }
-    })
   })
 }
 

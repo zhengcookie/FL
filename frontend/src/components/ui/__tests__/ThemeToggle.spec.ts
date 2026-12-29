@@ -59,7 +59,7 @@ describe('主题切换按钮', () => {
     const w = mountToggle('topbar')
     const cls = w.find('button').classes()
     expect(cls).toContain('border-0')
-    expect(cls).not.toContain('shadow-card')
+    expect(cls).not.toContain('shadow-overlay')
     expect(cls).not.toContain('border')
   })
 

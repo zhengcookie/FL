@@ -303,7 +303,7 @@ function closeTab(tab: AdminTab): void {
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md);
   background: var(--color-bg-card);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-overlay);
 }
 
 .admin-tabbar-menu-item {

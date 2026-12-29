@@ -41,14 +41,6 @@
   --color-primary-active: var(--color-accent-active);
   --color-primary-light: var(--color-brand-100);
 
-  /* ===== 品牌渐变（官网对齐） ===== */
-  --gradient-brand: linear-gradient(135deg, #0EA5E9 0%, #14B8A6 100%);
-  --gradient-brand-soft: linear-gradient(135deg, rgba(14, 165, 233, 0.08) 0%, rgba(20, 184, 166, 0.06) 100%);
-  --gradient-hero: linear-gradient(135deg, #0F172A 0%, #075985 50%, #0EA5E9 100%);
-  --gradient-cta: linear-gradient(135deg, #0EA5E9 0%, #14B8A6 60%, #0D9488 100%);
-  --gradient-card: linear-gradient(180deg, rgba(14, 165, 233, 0.05) 0%, rgba(255, 255, 255, 0) 100%);
-  --gradient-dark: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
-
   /* ===== 表面与背景 ===== */
   --color-bg: #F8FAFC;
   --color-bg-secondary: #F1F5F9;
@@ -137,7 +129,6 @@
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
   --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  --shadow-glow: 0 0 20px rgba(14, 165, 233, 0.3);
 
   /* ===== 过渡 ===== */
   --t-base: 0.25s;
@@ -199,16 +190,16 @@
   padding: 0 28px;
 }
 
-/* ===== 卡片基类（白底细边框 + 弱阴影） ===== */
+/* ===== 卡片基类（白底细边框，无阴影） ===== */
 .card-surface {
   background: var(--color-surface, #FFFFFF);
   border: 1px solid var(--color-border, #E2E8F0);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-md, 8px);
   padding: var(--sp-6, 24px) var(--sp-7, 28px);
-  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+  transition: border-color var(--t-base) var(--ease);
 }
 
-/* ===== 章节标题（与官网一致：font-medium + 渐变下划线） ===== */
+/* ===== 章节标题 ===== */
 .section-title {
   font-size: var(--fs-lg, 18px);
   font-weight: var(--fw-semibold, 600);
@@ -217,16 +208,12 @@
   display: inline-block;
 }
 
-/* ===== 残值主数字（蓝绿渐变文字） ===== */
+/* ===== 残值主数字（实色墨字，不用渐变裁切） ===== */
 .num-hero {
   font-family: var(--font-mono);
   font-size: 64px;
   font-weight: var(--fw-semibold);
-  background: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: var(--color-text);
   letter-spacing: -0.02em;
   line-height: 1.05;
   font-feature-settings: 'tnum' 1;
@@ -261,13 +248,13 @@
   color: var(--color-text-on-dark);
 }
 
-/* ===== section 标题通用：下方 3px 渐变下划线（与官网一致） ===== */
+/* ===== section 标题通用：下方 3px 品牌实色短线 ===== */
 .title-underline {
   display: block;
   width: 40px;
   height: 3px;
   margin: var(--sp-3) auto 0;
-  background: var(--gradient-brand);
+  background: var(--color-brand-600, #0284C7);
   border-radius: 2px;
 }
 
@@ -276,11 +263,11 @@
   width: 40px;
   height: 3px;
   margin: var(--sp-3) 0 0;
-  background: var(--gradient-brand);
+  background: var(--color-brand-600, #0284C7);
   border-radius: 2px;
 }
 
-/* ===== Element Plus 主按钮：蓝绿渐变覆盖 ===== */
+/* ===== Element Plus 主按钮：品牌实色覆盖 ===== */
 .valuation-root .el-button--primary,
 .valuation-root .el-button.btn-primary {
   --el-button-bg-color: transparent;
@@ -295,23 +282,19 @@
   --el-button-disabled-bg-color: var(--color-bg-muted, #F4F4F4);
   --el-button-disabled-border-color: var(--color-border, #E2E8F0);
   --el-button-disabled-text-color: var(--color-text-muted, #94A3B8);
-  background: var(--gradient-brand, linear-gradient(135deg, #0EA5E9 0%, #14B8A6 100%));
+  background: var(--color-brand-700, #0369A1);
   border-color: transparent;
   color: #ffffff;
 }
 .valuation-root .el-button--primary:hover:not(:disabled),
 .valuation-root .el-button.btn-primary:hover:not(:disabled) {
-  background: var(--gradient-brand, linear-gradient(135deg, #0EA5E9 0%, #14B8A6 100%));
-  filter: brightness(1.05) saturate(1.05);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
+  background: var(--color-brand-800, #075985);
   color: #ffffff;
   border-color: transparent;
 }
 .valuation-root .el-button--primary:active:not(:disabled),
 .valuation-root .el-button.btn-primary:active:not(:disabled) {
-  filter: brightness(0.95) saturate(1);
-  transform: translateY(0);
+  background: var(--color-brand-800, #075985);
 }
 .valuation-root .el-button--primary.is-link,
 .valuation-root .el-button--primary.is-link:hover {
@@ -335,7 +318,7 @@
 /* ===== Element Plus radio 选中态：跟随品牌色 ===== */
 .valuation-root .el-radio-button__original-radio:checked + .el-radio-button__inner,
 .valuation-root .el-radio-button.is-active .el-radio-button__inner {
-  background: var(--gradient-brand, linear-gradient(135deg, #0EA5E9 0%, #14B8A6 100%)) !important;
+  background: var(--color-brand-600, #0284C7) !important;
   border-color: transparent !important;
   color: #ffffff !important;
   box-shadow: -1px 0 0 0 transparent !important;
@@ -343,7 +326,7 @@
 
 /* ===== Element Plus 复选框 / 开关：跟随品牌色 ===== */
 .valuation-root .el-switch.is-checked .el-switch__core {
-  background: var(--gradient-brand, linear-gradient(135deg, #0EA5E9 0%, #14B8A6 100%)) !important;
+  background: var(--color-brand-600, #0284C7) !important;
   border-color: transparent !important;
 }
 .valuation-root .el-checkbox__input.is-checked .el-checkbox__inner {
@@ -397,7 +380,7 @@
  *   -200 在深色下既作「深底上的浅蓝文字」又作浅底，折中取中间亮度
  * - surface/bg/border/text 五组翻成 slate 深色阶（与培训域 [data-theme=dark] 同体系）
  * - 功能色 -light 浅底翻成深底（作为状态背景仍可辨识）
- * - 渐变：--gradient-hero 原本就是深色系保持；--gradient-card 的白色渐变翻深
+ * - 已移除装饰渐变：品牌色与表面靠实色 token 区分
  */
 html[data-theme="dark"] .valuation-root {
   /* 品牌浅阶翻深（深底上作为浅底/描边仍可辨识） */
@@ -438,7 +421,4 @@ html[data-theme="dark"] .valuation-root {
   --color-danger-light: #7F1D1D;
   --color-warning-light: #78350F;
 
-  /* 渐变：card 的白色渐变翻深，hero 深色系保持 */
-  --gradient-card: linear-gradient(180deg, rgba(56, 189, 248, 0.10) 0%, rgba(15, 23, 42, 0) 100%);
 }
-

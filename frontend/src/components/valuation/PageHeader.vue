@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// 统一页头：eyebrow + 主标题 + 右侧操作 + 底部渐变下划线（与官网风格一致）
+// 统一页头：主标题 + 右侧操作 + 底部接缝，不再放标题上方的小标签
 defineProps<{
   title: string
-  subtitle?: string
   icon?: unknown
 }>()
 </script>
@@ -12,7 +11,6 @@ defineProps<{
     <div class="page-header-left">
       <component v-if="icon" :is="icon" class="page-header-icon" />
       <div>
-        <p v-if="subtitle" class="page-header-eyebrow">{{ subtitle }}</p>
         <h1 class="page-header-title">{{ title }}</h1>
       </div>
     </div>
@@ -39,12 +37,7 @@ defineProps<{
   right: 0;
   bottom: 0;
   height: 1px;
-  background: linear-gradient(
-    90deg,
-    var(--color-brand-200, #BAE6FD) 0%,
-    var(--color-border, #E2E8F0) 30%,
-    var(--color-border, #E2E8F0) 100%
-  );
+  background: var(--color-border, #E2E8F0);
 }
 .page-header-left {
   display: flex;
@@ -55,15 +48,6 @@ defineProps<{
   font-size: var(--fs-2xl, 24px);
   color: var(--color-text, #0F172A);
   line-height: 1;
-}
-.page-header-eyebrow {
-  font-family: var(--font-display, 'DM Sans', sans-serif);
-  font-size: var(--text-sm, 14px);
-  font-weight: var(--fw-medium, 500);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary, #64748B);
-  margin: 0 0 var(--sp-1, 4px);
 }
 .page-header-title {
   font-family: var(--font-text, 'Noto Sans SC', sans-serif);

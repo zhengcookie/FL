@@ -78,7 +78,7 @@
 [data-theme="dark"] .vditor-hint {
   background-color: var(--color-bg-card);
   color: var(--color-text-primary);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-overlay);
 }
 
 [data-theme="dark"] .vditor-counter {

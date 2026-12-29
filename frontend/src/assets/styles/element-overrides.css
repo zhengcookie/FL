@@ -89,10 +89,10 @@
   --el-fill-color-lighter: var(--color-bg-card);
   --el-fill-color-blank: var(--color-bg-card);
 
-  --el-box-shadow: var(--shadow-sm);
-  --el-box-shadow-light: var(--shadow-xs);
-  --el-box-shadow-lighter: var(--shadow-xs);
-  --el-box-shadow-dark: var(--shadow-md);
+  --el-box-shadow: var(--shadow-overlay);
+  --el-box-shadow-light: var(--shadow-overlay);
+  --el-box-shadow-lighter: var(--shadow-overlay);
+  --el-box-shadow-dark: var(--shadow-overlay);
 
   --el-transition-duration: 0.25s;
   --el-transition-duration-fast: 0.15s;
@@ -151,15 +151,15 @@
   --el-color-info-light-9: #1F2937;
   --el-color-info-dark-2: #D1D5DB;
 
-  /* 固定列阴影：浅色的淡阴影在深色下几乎不可见，横向滚动时看不出列被固定 */
-  --el-table-fixed-box-shadow: 0 0 10px rgb(0 0 0 / 45%);
-  --el-table-fixed-left-column: inset 10px 0 10px -10px rgb(0 0 0 / 45%);
-  --el-table-fixed-right-column: inset -10px 0 10px -10px rgb(0 0 0 / 45%);
+  /* 固定列不再用投影表达遮挡，保留列自身的边界与底色 */
+  --el-table-fixed-box-shadow: none;
+  --el-table-fixed-left-column: none;
+  --el-table-fixed-right-column: none;
 }
 
-/* 合并自原文件两处 .el-button：radius-lg / font-semibold 为原生效值（后者覆盖前者） */
+/* 按钮圆角取控件 8px 档，文字 weight 统一 semibold */
 .el-button {
-  --el-button-border-radius: var(--radius-lg);
+  --el-button-border-radius: var(--radius-md);
   /*
    * 焦点环颜色。EP 默认是 --el-color-primary-light-5（#5EEAD4），对白底对比度仅 1.48:1，
    * 远低于 WCAG 非文本对比度 3:1 的下限，等于「有环但看不清」。
@@ -172,18 +172,18 @@
   transition: all var(--duration-fast) var(--ease-default);
 }
 
-/* 合并自原文件两处 .el-button--primary：变量色阶 + 渐变底 + 白字 */
+/* 主按钮：实色品牌 600 + 白字（不再使用渐变） */
 .el-button--primary {
-  --el-button-bg-color: var(--color-primary-500);
-  --el-button-border-color: var(--color-primary-500);
-  --el-button-hover-bg-color: var(--color-primary-600);
-  --el-button-hover-border-color: var(--color-primary-600);
-  --el-button-active-bg-color: var(--color-primary-700);
-  --el-button-active-border-color: var(--color-primary-700);
+  --el-button-bg-color: var(--color-primary-600);
+  --el-button-border-color: var(--color-primary-600);
+  --el-button-hover-bg-color: var(--color-primary-700);
+  --el-button-hover-border-color: var(--color-primary-700);
+  --el-button-active-bg-color: var(--color-primary-800);
+  --el-button-active-border-color: var(--color-primary-800);
   --el-button-text-color: #ffffff;
   --el-button-hover-text-color: #ffffff;
   --el-button-active-text-color: #ffffff;
-  background: var(--gradient-brand);
+  background: var(--color-primary-600);
   border: none;
   color: #ffffff;
 }
@@ -191,12 +191,8 @@
 /*
  * is-link / is-text 必须真的「没有底」。
  *
- * 上面 .el-button--primary 用的是 background 简写，会把品牌渐变一并写进 background-image；
- * 而 EP 的 .el-button.is-link 只清 background-color —— 渐变留下、白字压在上面，于是
- * variant="primary" link 渲染成「实心渐变药丸」，与作者写的意图正相反（#1995 实测：
- * computed bgColor 透明、bgImage 仍是 linear-gradient，而同一格里的 danger link 是纯红字）。
- *
- * 这里按同色系的墨色重设前景，并显式 background: none 连渐变一起清掉。别删。
+ * 上面 .el-button--primary 的实色底不能泄漏到 link/text 形态；
+ * 显式 background: none 清掉底色，并按同色系重设前景。别删。
  */
 .el-button--primary.is-link,
 .el-button--primary.is-text {
@@ -209,14 +205,6 @@
 .el-button--primary.is-text:hover {
   background: none;
   color: var(--color-primary-700);
-}
-
-.el-button:hover {
-  transform: translateY(-1px);
-}
-
-.el-button:active {
-  transform: translateY(0);
 }
 
 /* 焦点环 offset 对齐 global.css 中原生元素规则的 2px（EP 默认 1px，贴边不易辨认） */
@@ -238,7 +226,7 @@
 }
 
 .el-dialog {
-  --el-dialog-border-radius: var(--radius-xl);
+  --el-dialog-border-radius: var(--radius-lg);
 }
 
 .el-table {
@@ -257,11 +245,11 @@
 }
 
 .el-message-box {
-  --el-messagebox-border-radius: var(--radius-xl);
+  --el-messagebox-border-radius: var(--radius-lg);
 }
 
 .el-drawer {
-  --el-drawer-border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  --el-drawer-border-radius: var(--radius-lg) 0 0 var(--radius-lg);
 }
 
 .el-dropdown__popper {
@@ -276,7 +264,7 @@
   background: var(--color-bg-card);
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-overlay);
   padding: var(--space-1);
 }
 
@@ -326,10 +314,22 @@
   border-color: var(--color-border);
 }
 
-.el-button--primary:hover,
-.el-button--primary:focus {
-  opacity: 0.92;
+.el-button--primary:not(.is-link):not(.is-text):not(.is-disabled):hover,
+.el-button--primary:not(.is-link):not(.is-text):not(.is-disabled):focus {
+  background: var(--color-primary-700);
+  opacity: 1;
   color: #ffffff;
+}
+
+.el-button--primary:not(.is-link):not(.is-text):not(.is-disabled):active {
+  background: var(--color-primary-800);
+}
+
+.el-button--primary.is-link:hover,
+.el-button--primary.is-link:focus,
+.el-button--primary.is-text:hover,
+.el-button--primary.is-text:focus {
+  opacity: 1;
 }
 
 .el-button--primary.is-disabled,

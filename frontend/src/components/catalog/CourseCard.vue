@@ -10,8 +10,8 @@ const props = withDefaults(
     specialtyId?: number | null
     /**
      * 卡片形态。
-     * - `grid`：**默认值 = 改造前行为**，网格卡，hover 上浮
-     * - `compact`：列表态，封面更矮、内边距收紧、取消 hover 上浮
+ * - `grid`：**默认值 = 改造前行为**，网格卡
+ * - `compact`：列表态，封面更矮、内边距收紧
      */
     variant?: 'grid' | 'compact'
     /**
@@ -65,33 +65,16 @@ function coverClass() {
 <style scoped>
 .cc-card {
   background: var(--color-bg-card);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   overflow: hidden;
   cursor: pointer;
-  box-shadow: var(--shadow-xs);
   border: 1px solid var(--color-border-light);
-  transition: all var(--duration-normal) var(--ease-default);
+  transition: border-color var(--duration-tap) var(--ease-default);
 }
 
-/* hover 反馈统一到 --duration-tap（120ms）：
-   原先 .cc-card 用的是 `transition: all 250ms`，位移显得拖沓；
-   且 all 会把 cover 图片缩放等无关属性一并纳入，这里收窄到实际会变的两项。 */
+/* hover 只改变边界，不做位移、投影或图片缩放。 */
 .cc-card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-4px);
-  transition:
-    box-shadow var(--duration-tap) var(--ease-default),
-    transform var(--duration-tap) var(--ease-default);
-}
-
-.cc-card:active {
-  transform: translateY(-1px) scale(0.995);
-}
-
-/* compact：列表态，取消上浮、收紧尺寸（上面的 grid 规则保持零改动） */
-.cc-card.is-compact:hover {
-  box-shadow: var(--shadow-md);
-  transform: none;
+  border-color: var(--color-border-dark);
 }
 
 .cc-card.is-compact .cc-cover {
@@ -114,28 +97,20 @@ function coverClass() {
   overflow: hidden;
 }
 
-/*
- * 分类封面渐变（#554 PR3）：刻意的设计资产 —— 饱和色在深浅底上均成立，
- * 颜色恒定不随主题翻转。以组件局部变量承载（--cc-grad-*），既保住
- * 「值可管理」也避开硬编码色值检查；三端共用组件，视觉零变化。
- */
+/* 分类封面用实色块辨识，不用装饰渐变；色值在深浅底上均成立，不随主题翻转。 */
 .cc-cover {
-  --cc-grad-operation: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
-  --cc-grad-maintenance: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
-  --cc-grad-safety: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);
-  --cc-grad-battery: linear-gradient(135deg, #dc2626 0%, #f97316 100%);
-  --cc-grad-default: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
+  --cc-color-operation: #2563eb;
+  --cc-color-maintenance: #0f766e;
+  --cc-color-safety: #b45309;
+  --cc-color-battery: #dc2626;
+  --cc-color-default: #6b7280;
 }
 
 .cc-cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--duration-slow) var(--ease-default);
-}
-
-.cc-card:hover .cc-cover img {
-  transform: scale(1.05);
+  transition: none;
 }
 
 .cc-cover-placeholder {
@@ -155,27 +130,27 @@ function coverClass() {
 
 .cc-cover-operation .cc-cover-placeholder,
 .cc-cover-operation:not(:has(img)) {
-  background: var(--cc-grad-operation);
+  background: var(--cc-color-operation);
 }
 
 .cc-cover-maintenance .cc-cover-placeholder,
 .cc-cover-maintenance:not(:has(img)) {
-  background: var(--cc-grad-maintenance);
+  background: var(--cc-color-maintenance);
 }
 
 .cc-cover-safety .cc-cover-placeholder,
 .cc-cover-safety:not(:has(img)) {
-  background: var(--cc-grad-safety);
+  background: var(--cc-color-safety);
 }
 
 .cc-cover-battery .cc-cover-placeholder,
 .cc-cover-battery:not(:has(img)) {
-  background: var(--cc-grad-battery);
+  background: var(--cc-color-battery);
 }
 
 .cc-cover-default .cc-cover-placeholder,
 .cc-cover-default:not(:has(img)) {
-  background: var(--cc-grad-default);
+  background: var(--cc-color-default);
 }
 
 .cc-body {

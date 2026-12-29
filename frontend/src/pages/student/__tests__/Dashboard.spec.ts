@@ -22,6 +22,7 @@ import type { StudentCourseItem, StudyRecordItem, StudyStats } from '@/api/stude
 const getStudentCourses = vi.fn()
 const getRecords = vi.fn()
 const getStudyStats = vi.fn()
+const initChart = vi.fn()
 
 vi.mock('@/api/student', () => ({
   studentApi: {
@@ -33,7 +34,7 @@ vi.mock('@/api/student', () => ({
 
 // 图表装配与本票无关（且 echarts 在 jsdom 下需要真实容器尺寸）：按 useRoleDashboard.spec.ts 的口径 mock 掉
 vi.mock('@/composables/useECharts', () => ({
-  useECharts: vi.fn(() => ({ init: vi.fn() }))
+  useECharts: vi.fn(() => ({ init: (...args: unknown[]) => initChart(...args) }))
 }))
 
 import Dashboard from '../Dashboard.vue'
@@ -125,9 +126,9 @@ describe('Dashboard 首屏三路装载（#1355 写回槽）', () => {
     const w = mountPage()
     await flushPromises()
 
-    const cards = w.findAll('.quick-card')
-    expect(cards).toHaveLength(2)
-    const [active, recent] = cards
+    const lists = w.findAll('.dashboard-list')
+    expect(lists).toHaveLength(2)
+    const [active, recent] = lists
     expect(active.text()).toContain('液压系统检修')
     expect(active.text()).toContain('发动机异响排查')
     // 100% 与 0% 都不进「进行中的课程」
@@ -145,8 +146,19 @@ describe('Dashboard 首屏三路装载（#1355 写回槽）', () => {
 
     // 180 分钟 / 活跃 6 天 → 日均 30
     expect(api(w).overviewStats).toEqual({ minutes: 180, activeDays: 6, perDay: 30 })
+    expect(api(w).activeCourseCount).toBe(2)
     expect(api(w).continueLearning.course_id).toBe(1)
-    expect(w.text()).toContain('继续学习：液压泵拆解')
+    expect(w.text()).toContain('上次学到：液压泵拆解')
+    expect(w.text()).toContain('继续学习')
+  })
+
+  it('统计图绑定的 ref 交给 useRoleDashboard，在数据落地后以真实序列初始化', async () => {
+    const w = mountPage()
+    await flushPromises()
+    expect(api(w).chartRef).toBeTruthy()
+    expect(initChart).toHaveBeenCalled()
+    const option = initChart.mock.calls.at(-1)?.[0] as { series: Array<{ data: number[] }> }
+    expect(option.series[0].data).toEqual([180, 0, 0])
   })
 
   it('连发两轮（第一轮慢、第二轮快）：三份状态都停在最新一轮（写回全在 apply、代数校验之后）', async () => {
@@ -178,7 +190,7 @@ describe('Dashboard 首屏三路装载（#1355 写回槽）', () => {
     await api(w).loadAll()
     await flushPromises()
 
-    const [active, recent] = w.findAll('.quick-card')
+    const [active, recent] = w.findAll('.dashboard-list')
     expect(active.text()).toContain('第二轮的课程')
     expect(recent.text()).toContain('第二轮的最近学习')
     expect(api(w).overviewStats.minutes).toBe(180)
@@ -186,9 +198,10 @@ describe('Dashboard 首屏三路装载（#1355 写回槽）', () => {
     // 第一轮此刻才落地：本轮已作废，三份状态都不被旧读数改写
     releaseSlow(coursesPayload([courseOf(1, '液压系统检修', 40)], courseOf(1, '液压系统检修', 40)))
     await flushPromises()
-    expect(active.text()).toContain('第二轮的课程')
-    expect(active.text()).not.toContain('液压系统检修')
-    expect(recent.text()).not.toContain('第一轮最近学习')
+    const [activeAfter, recentAfter] = w.findAll('.dashboard-list')
+    expect(activeAfter.text()).toContain('第二轮的课程')
+    expect(activeAfter.text()).not.toContain('液压系统检修')
+    expect(recentAfter.text()).not.toContain('第一轮最近学习')
     expect(api(w).continueLearning).toBe(null)
   })
 
@@ -207,6 +220,6 @@ describe('Dashboard 首屏三路装载（#1355 写回槽）', () => {
     await flushPromises()
 
     expect(api(w).pageError).toBe(false)
-    expect(w.findAll('.quick-card')[0].text()).toContain('液压系统检修')
+    expect(w.findAll('.dashboard-list')[0].text()).toContain('液压系统检修')
   })
 })

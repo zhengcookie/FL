@@ -23,7 +23,7 @@
           type="button"
           class="cursor-pointer border-0 bg-transparent p-0 text-xs text-ink-3 hover:text-ink"
           @click="reset"
-        >↺ 重置</button>
+        ><span class="inline-flex items-center gap-1"><UiIcon name="rotate-ccw" :size="14" aria-hidden="true" />重置</span></button>
       </span>
     </div>
 
@@ -64,7 +64,9 @@
           :class="chipClass(secondId === it.id)"
           @click="selectSecond(it)"
         >
-          <span aria-hidden="true">{{ it.icon || '📦' }}</span>{{ it.name }}
+          <span v-if="it.icon" aria-hidden="true">{{ it.icon }}</span>
+          <UiIcon v-else name="folder-open" :size="16" aria-hidden="true" />
+          {{ it.name }}
         </button>
         <span v-if="!filteredSecondItems.length" class="py-2 text-xs text-ink-3">
           {{ secondLoading ? '加载中…' : '没有匹配项' }}
@@ -90,7 +92,9 @@
           :class="chipClass(faultName === it.name)"
           @click="selectFault(it.name)"
         >
-          <span aria-hidden="true">{{ it.icon || '🔧' }}</span>{{ it.name }}
+          <span v-if="it.icon" aria-hidden="true">{{ it.icon }}</span>
+          <UiIcon v-else name="wrench" :size="16" aria-hidden="true" />
+          {{ it.name }}
         </button>
         <span v-if="!faultItems.length" class="py-2 text-xs leading-[1.6] text-ink-3">
           {{ faultLoading ? '加载中…' : '这个词表里没有匹配项。' }}
@@ -143,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/ui/UiIcon.vue'
 // 引导向导：四步点选 → 前端组句（v2 没有 compose 端点，品牌/型号只能进正文）。
 // 取数走我方后端代理（`/api/ai-assistant/diagnosis/*`），浏览器不直连对方域名。
 import { computed, ref, watch } from 'vue'

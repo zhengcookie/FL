@@ -132,7 +132,7 @@ describe('问答状态可见 #367', () => {
     catGroup.vm.$emit('update:modelValue', 'question')
     await flushPromises()
     // 列表应含两种标记
-    expect(wrapper.text()).toContain('✓ 已解决')
+    expect(wrapper.text()).toContain('已解决')
     expect(wrapper.text()).toContain('求助')
     // 回答数（reply_count）在 meta-right 中
     expect(wrapper.text()).toMatch(/2/)

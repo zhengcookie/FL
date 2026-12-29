@@ -4,19 +4,19 @@
       <h1 class="m-0 text-2xl font-semibold text-ink">任务中心</h1>
     </div>
 
-    <div class="mb-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-panel px-4 py-3.5 shadow-card">
+    <div class="mb-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-panel px-4 py-3.5 ">
       <div class="flex min-w-[90px] flex-col gap-0.5">
-        <span class="text-xs tracking-[0.04em] text-ink-3">当前积分</span>
+        <span class="text-xs text-ink-3">当前积分</span>
         <span class="font-heading text-xl font-extrabold text-ink">{{ points.balance }}</span>
       </div>
       <div class="h-8 w-px bg-line"></div>
       <div class="flex min-w-[90px] flex-col gap-0.5">
-        <span class="text-xs tracking-[0.04em] text-ink-3">今日可得</span>
+        <span class="text-xs text-ink-3">今日可得</span>
         <span class="font-heading text-base font-extrabold text-ink">+{{ todayEarnable }}</span>
       </div>
       <div class="h-8 w-px bg-line"></div>
       <div class="flex min-w-[90px] flex-col gap-0.5">
-        <span class="text-xs tracking-[0.04em] text-ink-3">累计获得</span>
+        <span class="text-xs text-ink-3">累计获得</span>
         <span class="font-heading text-base font-extrabold text-ink">{{ points.totalEarned }}</span>
       </div>
       <RouterLink

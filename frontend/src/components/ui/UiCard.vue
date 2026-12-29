@@ -5,19 +5,22 @@
  * 自写而非包 `el-card`：el-card 的圆角与内边距和视觉规范冲突（见方案第 9 节）。
  *
  * 约定（R1）：模板只用 Tailwind 原子类，不硬编码色值。
- * 颜色 / 圆角 / 阴影一律走 tailwind.css 的 @theme 别名（panel / line / ink / rounded-card /
- * shadow-card），最终解析到 design-tokens.css 的 token，改 token 即可整体换肤。
+ * 颜色 / 圆角走 tailwind.css 的 @theme 别名；静态表面不加阴影。
  */
+import { computed } from 'vue'
+import { cn } from '@/utils/cn'
+
 const props = withDefaults(
   defineProps<{
     /**
-     * flat 描边卡片；raised 带投影；interactive 带 hover / tap 反馈。
+     * flat 描边卡片；plain 无边框（用于已有面板内部，避免框套框）；
+     * interactive 只给边界/底色变化，不做位移或投影。
      *
      * ⚠️ interactive **只给视觉反馈**，不自任按钮（#2156）：改前它挂 `role="button"` 与
      * `tabindex="0"` 却没有 Enter/Space 处理，读屏播报「按钮」而键盘按不动。可点由**调用方**用
      * 真实的 `<button>` / `<a>` 包住本卡片承担；卡片自己始终是容器语义。
      */
-    variant?: 'flat' | 'raised' | 'interactive'
+    variant?: 'flat' | 'plain' | 'interactive'
     padding?: 'none' | 'sm' | 'base' | 'md' | 'lg'
     /**
      * 头部下的分隔线。开着时 header 行下方补一条 `border-line` + 内缩的下内边距，
@@ -43,19 +46,23 @@ const PADDING: Record<string, string> = {
 }
 
 const VARIANT: Record<string, string> = {
-  flat: 'shadow-card',
-  raised: 'shadow-raised',
-  // ui-card-interactive 是语义钩子：global.css 的移动端 44px 触控规则靠它选中可点卡片，
-  // 纯原子类组合无法被外部规则稳定命中。时长对齐 --duration-tap（120ms）。
+  flat: 'border border-line bg-panel',
+  plain: '',
+  // ui-card-interactive 是语义钩子：global.css 的移动端触控规则靠它选中可点卡片。
   interactive:
-    'ui-card-interactive shadow-card cursor-pointer transition-[box-shadow,transform] duration-[120ms] ease-[var(--ease-default)] hover:-translate-y-px hover:shadow-raised active:translate-y-0'
+    'ui-card-interactive cursor-pointer border border-line bg-panel transition-colors duration-[var(--duration-tap)] ease-[var(--ease-default)] hover:border-line-strong'
 }
+
+const cardClass = computed(() =>
+  cn('rounded-card', VARIANT[props.variant] ?? VARIANT.flat, PADDING[props.padding])
+)
 </script>
 
 <template>
   <section
-    class="rounded-card border border-line bg-panel"
-    :class="[VARIANT[props.variant], PADDING[props.padding]]"
+    :class="cardClass"
+    data-slot="card"
+    :data-variant="props.variant"
   >
     <header
       v-if="$slots.header || $slots.actions"

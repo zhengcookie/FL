@@ -36,7 +36,7 @@ const props = withDefaults(
     layout?: 'icon-right' | 'icon-left' | 'plain'
     /** 左侧 4px 色条（仪表盘现状）；颜色跟 tone 走，不另传色值 */
     accent?: boolean
-    /** 悬停抬升：阴影 xs→md + 上浮 2px（仪表盘现状） */
+    /** 悬停只改变边界，不抬升、不加阴影 */
     hoverable?: boolean
   }>(),
   {
@@ -85,10 +85,10 @@ const TONE_BAR: Record<string, string> = {
 
 <template>
   <div
-    class="relative overflow-hidden rounded-card border border-line bg-panel shadow-card"
+    class="relative overflow-hidden rounded-card border border-line bg-panel"
     :class="[
       props.hoverable
-        ? 'transition-[box-shadow,transform] duration-[var(--duration-normal)] ease-[var(--ease-default)] hover:-translate-y-0.5 hover:shadow-raised'
+        ? 'transition-colors duration-[var(--duration-tap)] ease-[var(--ease-default)] hover:border-line-strong'
         : '',
       props.layout === 'plain' ? 'text-center' : ''
     ]"

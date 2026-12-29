@@ -50,7 +50,7 @@ function askExample(routeName: (typeof AI_AGENTS)[number]['route_name'], example
         <article
           v-for="agent in agents"
           :key="agent.key"
-          class="relative flex flex-col gap-3 rounded-card border border-line bg-panel p-5 shadow-card transition-[box-shadow,border-color] duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:shadow-raised focus-within:border-ui-400"
+          class="relative flex flex-col gap-3 rounded-card border border-line bg-panel p-5 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 focus-within:border-ui-400"
         >
           <div class="flex items-start gap-3">
             <span

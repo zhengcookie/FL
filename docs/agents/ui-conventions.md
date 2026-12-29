@@ -7,7 +7,8 @@
 > 本节回答「我们看起来像什么、为什么」，**不是规则** —— 规则在下面各节，禁令在文末「不得触碰的边界」。加这一节的原因：2026-10-26 实测全库 `grep -r "设计语言\|视觉方向" docs/` **零命中**，而本文件此前全是「必须 / 不得」。只有禁令没有主张的后果是：界面**合规，但没人判断它该不该存在** —— 守卫拦得住「用错了色」，拦不住「这块卡片本来就是多余的」。
 
 - **一色一意**：培训域唯一品牌色是石墨青（`--color-primary-500 #0D9488`）；晴空蓝 `--color-accent-*` 是强调档，不与主色抢主按钮；残值域的 `--color-brand-*` 是另一套，只在 `.valuation-root` 内活着（禁止提升为全局，见文末）。
-- **渐变是品牌动作，不是待优化的瑕疵**：主按钮 `--gradient-brand`（`#0F766E → #0369A1`，135°），两端白字实测 5.47 / 5.93（#1892），判据锁在 `contrast.spec.ts`，改色标会红。培训域里它出现的面只有两类：主 CTA（`element-overrides.css`）与头像/首字母块（`AppTopBar` / `Profile`）。外部工具会把青蓝渐变判成「AI 味」—— 那是工具的口径，**不改实底、不扩散到第三类面**（不用于正文、边框、大面积背景）。残值域另有独立用法（含 64px 指标数字的渐变文字，`valuation-tokens.css:225`），属该域既有形态，不在本条射程。
+- **克制、平面、靠布局表达关系**：禁止在界面壳层使用装饰渐变、发光、静态卡片阴影与装饰 Emoji。主 CTA 使用实色 `--color-primary-600`（白字 5.47:1，hover 走 700 档）；残值域同样使用实色品牌色。数据文档预览与图表数据编码可保留必要纹理/渐变，不属于装饰；焦点环、校验反馈等功能性阴影保留。详见 ADR-0117。
+- **层级靠间距、字重与尺寸，不靠框和阴影**：卡片圆角 `rounded-card` 为 8px，`rounded-pill` 只给状态/标签/头像；静态表面不加阴影，只有弹窗/下拉/Popover/Toast 使用 `--shadow-overlay`。一个区块只保留一层有边界表面，禁止框套框；页面区块 32（窄屏 24）、分组 16–20、字段/行内 8–12，按信息层级取值，不把全页间距铺成同一档。每页只保留一个核心焦点与主要 CTA；仪表盘/大厅的主任务跨列或更大，次级入口降为平面行。优先删除标题上方的装饰性小标签、空泛副标题与说明段；不新增无依据的人数、热度、评分或推荐词，真实计数保留。
 - **表面靠同色消融，边界靠一条缝**：外壳三面同用 `--color-bg-page`，层次由卡片承担；边界只有十字细线 `--color-border-seam`（ADR-0072 / #1629）。不叠第二档底色、不加外壳阴影。
 - **字体三分工**：正文 Noto Sans SC、西文与数字 DM Sans、等宽 JetBrains Mono 只给代码与需要对齐的数字。字号只有七档（ADR-0080），展示级 28 / 40 / 44 / 64 是单独登记的例外。
 - **动效只报状态，不做编排**：`--duration-tap 120ms` 给点击反馈，过渡走 150 / 200 / 250ms；弹簧与 `reducedMotion` 在 `config/motion.ts`。不加入场编排、不做装饰性循环动画。**主题切换**走 View Transitions 的圆形揭示（`utils/themeReveal.ts`，圈心 = 触发图标中心，时长/缓动单点在 `config/motion.ts`）；浏览器不支持或 `prefers-reduced-motion: reduce` 时保持瞬时切换。**外壳宽度过渡期间，被它改变几何的子树不得同时跑高度过渡**（先例 #2840 的侧栏收起：`UiCollapse` 的 `open` 被 OR 上「侧栏已收起」后，一次收起要跑 N 组子项的 `grid-template-rows` 过渡，宽度过渡期间整棵子树逐帧重排 = 现场卡顿；落点 `UiCollapse` 的 `transition="shell"`：祖先在过渡几何时，折叠容器只让位、不跑过渡）。
@@ -28,6 +29,8 @@
 | **筛选栏** | `UiFilterBar`，只提供容器与 `#filters` / `#actions` 两个插槽，字段由各页自写；**不做 prop 化** —— 各页字段数与按钮语义不一致，prop 化会让组件持续膨胀。 |
 | **表格** | `<el-table>` 走 `element-overrides.css` 的 `--el-table-*` 全局变量（ADR-0037），**不封装 UiTable**。两条硬边界：**不动行高与单元格内边距**；**禁用 `primary-*`/`accent-*` 做表格底色**（深色块未重定义这两个色阶，会出「暗底亮块」）。表格显式空态用 `UiEmptyState`，默认空态走全局文字色。 |
 | **剩余控件** | 标签一律 `UiTag` 的 `tone`（**不写 `type`**；新值 `brand/primary/success/info/warning/danger/neutral`，映射表用导出的 `UiTagTone` 类型收窄）；开关/多选/单选组/上传/提示气泡对应 `UiSwitch` / `UiCheckbox`（+`UiCheckboxGroup`）/ `UiRadioGroup` / `UiUpload` / `UiTooltip`。全部薄封装（attrs/事件/slot 全透传、**不设默认值**，ADR-0038）；`el-radio` / `el-radio-button` 保持原生（组内内容项）。 |
+| **搜索框 / 搜索入口** | `UiSearchField`（原生 input + 清除 + 内嵌提交，带 loading 与可访问名）；`UiSearchTrigger` 用于侧栏入口。两者共用 `searchFieldVariants` 配方；搜索页只保留一个搜索焦点，不再另放外部「搜索」按钮。 |
+| **分类筛选 chips** | `UiFilterChips`，可见单选标签组（`radiogroup` + roving tabindex），用于全局搜索分类；`UiSelect` 不再承担该搜索分类选择。选中态同时用底色/字重表达，不只靠颜色。 |
 | **溢出菜单** | `UiMoreMenu`，**治理动作收纳**（举报 / 删除等低频、破坏性、非互动类操作）。**互动动作不进菜单**——回复 / 点赞这类高频社交动作留在卡片底部主操作行，两者不可混放（ADR-0042 的回复区形态）。菜单项由调用方提供，**可见性判定也在调用方**（如自己的回复不出现「举报」；`items` 为空时连触发按钮都不渲染）。**两档触发**（#1978 裁定 B）：`trigger="icon"`（默认，卡片/列表项右上角的 `⋯`，靠 `label` 给读屏名）/ `trigger="text"`（表格「操作」列的「操作 ▾」，管理端 10 个列表页的既有形态）。**档不是新组件**（ADR-0083）；两档的菜单内容规则完全一致，`divided` 只承接删除项前的分隔线。 |
 | **管理端列表状态机** | admin **列表页**一律 `useAdminTable`（页面只声明 `fetch` adapter 与 `actions` adapter，内置三态 / 分页 / 搜索 / 行操作分发 / 删除确认；ADR-0015 + ADR-0039）。**`fetch` 的出口形状是 api 侧的 `Page<T>`（`api/page.ts`，ADR-0060 决策 6 / 票 6），页面不自搭分页容器**——见下「分页容器归 api 侧」。**非列表页不套**（详情/仪表盘/配置页用 `useAsyncPage` 的三态即可）。`useAsyncPage` 是服务全站 34 处的通用三态件，**不要为 admin 改它**。**同一页面里的第二档要写明归属**（第十一波）：分页列表 → `useAdminTable`；只读/计数 section（巡检计数、汇总卡）→ `useAsyncPage` + `UiAsyncSection`。两档都不得 `catch {}` 静默吞错，档位在文件顶部注释里登记——判定口径与登记格式见下「管理端列表两档归属」。 |
 | **状态词表** | 同一业务状态（联络授权 / 投递 / 题目状态…）的 **label 与 tone 各只有一个 descriptor**：输入 status，输出 `{ label, tone }`，列表、抽屉、角标、admin 留痕只消费它；status 收成 union（取值集合与后端常量表对齐），**模板里不得内联状态文案裸串**（第十一波）。已落地的两个域见下「状态词表（联络授权 / 投递）」——**状态词按「描述状态事实」取词**，同一个取值不得有两种文案。 |
@@ -93,6 +96,9 @@
 | 页签 | `AdminTabBar` | — |
 | 页面标题 | `UiPageHeader` | 5 |
 | 区块标题 | `UiSectionHeader` | 2 |
+| 仪表盘面板 | `DashboardPanel`（基于 `UiCard` 的扁平标题面板，标题/说明/操作/页脚插槽） | 4 个工作台 |
+| 仪表盘列表 | `DashboardList`（真实 `RouterLink` 行或只读行，图标/徽章/数值/空态内置） | 4 个工作台 |
+| 仪表盘条列表 | `DashboardBarList`（真实数值归一化的水平条，不依赖图表库） | 2 处 |
 | 表单字段壳 | `UiFormField` | 5 |
 | 筛选栏容器 | `UiFilterBar` | 13 |
 | 图标 | `UiIcon`（唯一入口，`check-icons` 守卫） | 194 |
@@ -162,14 +168,18 @@
 
 | 档 | 别名 / token | 值 | 用于 |
 | --- | --- | --- | --- |
-| 卡片 | `rounded-card` / `--radius-lg` | 12px | 卡片、面板、弹层、抽屉 |
+| 卡片 | `rounded-card` / `--radius-md` | 8px | 卡片、面板 |
 | 控件 | `rounded-ctl` / `--radius-md` | 8px | 输入、按钮、图标钮、小容器、内嵌块 |
 | 胶囊 | `rounded-pill` / `--radius-full` | 9999px | 胶囊、标签、头像、圆点（`50%` 真圆等价） |
 | 零 | `rounded-none` | 0 | 贴边、表格内、无缝拼接 |
 
+弹层/抽屉使用 `rounded-lg`（12px）或更低；任何容器圆角不超过 12px。
+
 **收敛完成（#1979）**，越档 0 处：16px / 10px / 6px / 4px / 3px / 2px 与裸 `rounded` 已全部归位（scoped 侧写 `var(--radius-*)`，模板侧写 `rounded-card` / `rounded-ctl` / `rounded-pill`，含方向变体 `rounded-bl-ctl`）。
 
 三种写法**不算越档**、保留原样：`border-radius: 50%`（真圆，与胶囊档等价）、`border-radius: 0 !important`（零档值，`!important` 是对抗 vditor 内联样式的）、以及模板里的 `rounded-none`。
+
+`UiCard` 默认 `flat`（描边、无阴影）；`plain` 用于已有面板内部的分组（无边框/底色）；`interactive` 只改变边界/底色，不做位移或阴影；旧的 `raised` 已退役。
 
 **唯一登记例外**：`0 var(--radius-full) var(--radius-full) 0`（`AppSidebarItem` 的侧栏项左贴边）。
 
@@ -186,23 +196,22 @@
 
 **描边（1 档）**：`1px solid var(--color-border-light)`（模板 `border-line`）。更强的 `--color-border`（`border-line-strong`）只允许用在「结果卡 / 选中态」这类**要压过同屏其它卡片**的地方，并且必须逐条登记（现存 1 处：`.result-card`）。
 
-**阴影（4 档）**
+**阴影（仅浮层）**
 
-| 档 | 别名 / token | 用于 |
+| 档 | token | 用于 |
 | --- | --- | --- |
-| 无 | `none` | 贴边容器、页内 section |
-| 卡片 | `shadow-card` / `--shadow-xs` | 默认卡片 |
-| 悬起 | `shadow-raised` / `--shadow-md` | 可点卡片 hover |
-| 弹层 | `--shadow-lg` | 对话框 / 抽屉 / popper（EP 自带，页面不写） |
+| 无 | `none` | 静态卡片、面板、按钮、输入框、页内 section |
+| 浮层 | `shadow-overlay` / `--shadow-overlay` | 对话框、下拉、Popover、Toast（页面不自行叠加） |
 
-**收敛完成（#1980）**：`--shadow-sm` 不再被页面引用。它原本是 `xs` 与 `md` 之间的第五档，而仅剩的 3 处全都落在 hover / elevated 态 —— 归到卡片档会与底座同档（hover 看不出变化），所以按档位表落到**悬起档**（`var(--shadow-md)`），卡片的高亮阶梯因此固定为 `xs`（静置）→ `md`（悬起）。
+`--shadow-card` / `--shadow-raised` 已退役；可点击卡片只用边界/底色变化表达 hover，不做位移或投影。
 
-**不是阴影的别写成阴影**：选中环用 `outline` 表达（`.credential-card.active` 的 `0 0 0 2px` 已改，#1980）。
+**不是阴影的别写成阴影**：选中环用 `outline` 表达（`.credential-card.active` 的 `0 0 0 2px` 已改，#1980）。焦点环、校验内阴影属于功能性反馈，保留；`AuthPageShell` / 搜索框不再用装饰光晕或输入框投影。
 
-两类**登记例外**（各自有理由，不是漏改）：
+### 仪表盘版式（ADR-0118）
 
-- **着色按下光晕**（2 处，`AuthPageShell` 的备用登录方式）：`group-aria-pressed:shadow-[0_4px_10px_rgba(…)]`。着色光晕用 4 档中性 token 表达不出来，去掉则按下态丢掉品牌色反馈。
-- **inset 描边环**（3 处，`AuthPageShell` 的 `.el-input__wrapper` 常态 / hover / 聚焦）：这是 Element Plus 给输入框画边框的固有手法（`border: none` + `0 0 0 1px … inset`），我们的代码只换颜色、不换机制。改成 `border` 要连带覆写 `box-shadow: none`，还会绕开 EP 自己的 `transition: box-shadow`，收益不抵风险。
+学员 / 讲师 / 管理员 / 招聘工作台统一使用：页头 `UiPageHeader`（只留标题与一个主操作）→ 4 列真实 KPI `UiStatCard`（移动端 2 列）→ `lg:grid-cols-7` 主次分栏（主面板 4 列 + 侧栏 3 列，移动端堆叠）→ 按需的全宽列表面板。面板统一用 `DashboardPanel`，行列表统一用 `DashboardList`，排名/热度统一用 `DashboardBarList`；不再在页面里重写一套卡片头与列表 CSS。
+
+仪表盘的数值、排名、状态只能来自现有真实 API 或真实字段的聚合；不得补占位 Tab、虚构环比/人数或空链接。加载/空/错误/重试继续使用 `UiAsyncSection` / `UiSkeleton` / `UiEmptyState` / `UiErrorState`；分页聚合被截断时用实际已载入数量说明，不冒充全量数据。快捷入口用真实 `RouterLink` 并按运行时能力过滤，不嵌套卡片边框或新增依赖。
 
 ### 状态词表（联络授权 / 投递）（第十一波 #1103 / ADR-0056 §8）
 

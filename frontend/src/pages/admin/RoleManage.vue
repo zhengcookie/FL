@@ -230,7 +230,7 @@ async function remove(role: AdminRoleDTO): Promise<void> {
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-bg-card);
 }
 

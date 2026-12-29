@@ -144,7 +144,7 @@ defineExpose({ begin })
 </script>
 
 <style scoped>
-.exam-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 10px 15px; background: var(--color-bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-xs); }
+.exam-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 10px 15px; background: var(--color-bg-card); border-radius: var(--radius-md); }
 .exam-title { font-size: var(--text-base); font-weight: bold; }
 .timer { font-size: var(--text-xl); font-weight: bold; display: flex; align-items: center; gap: 8px; }
 .timer.warning { color: var(--color-danger); }

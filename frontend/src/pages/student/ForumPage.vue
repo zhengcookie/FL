@@ -12,16 +12,9 @@
       </UiButton>
     </div>
 
-    <!-- 每日打卡入口（ADR-0028：打卡已迁独立页 /training/check-in，论坛只留跳转） -->
-    <router-link :to="{ name: 'CheckIn' }" class="mb-3 block no-underline">
-      <UiCard variant="interactive" padding="base" class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2 text-sm text-ink">
-          <UiIcon name="calendar" class="text-base text-ui-soft-ink" />
-          <span>每日打卡赚积分</span>
-        </div>
-        <!-- 整行是同一个动作：入口文字不再套按钮（链接里不能再放可交互元素），用品牌墨色保留动作感 -->
-        <span class="text-sm font-medium text-ui-soft-ink">去看看</span>
-      </UiCard>
+    <!-- 每日打卡入口（ADR-0028）：独立页入口保留为一行链接，不占一张卡片 -->
+    <router-link :to="{ name: 'CheckIn' }" class="mb-3 inline-flex items-center gap-1.5 text-sm text-ui-soft-ink hover:underline">
+      <UiIcon name="calendar" />每日打卡
     </router-link>
 
     <!-- 一级 Tab（解耦后的版本）：
@@ -57,7 +50,7 @@
           :model-value="featuredFilter"
           :options="[
             { label: '全部帖', value: '' },
-            { label: '★ 精选', value: 'true' }
+  { label: '精选', value: 'true' }
           ]"
           @update:model-value="(v: string) => { featuredFilter = v as '' | 'true'; handleFeaturedChange() }"
         />
@@ -94,7 +87,7 @@
 
     <!-- 我的帖子 / 赞过 / 围观 / 浏览记录共用主题列表渲染（仅我的回复走独立分支） -->
     <!-- 我的回复列表（条目带主题标题回填，点击跳对应帖子） -->
-    <div v-if="showReplies" class="min-h-[300px] rounded-card bg-panel shadow-card">
+    <div v-if="showReplies" class="min-h-[300px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
         :loading="loading"
@@ -131,7 +124,7 @@
       </UiAsyncSection>
     </div>
 
-    <div v-else class="min-h-[300px] rounded-card bg-panel shadow-card">
+    <div v-else class="min-h-[300px] rounded-card border border-line bg-panel ">
       <UiAsyncSection
         :error="loadError"
         :loading="loading"
@@ -159,7 +152,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <template v-if="topic.category === 'question'">
-                <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold">✓ 已解决</UiTag>
+                <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
                 <UiTag v-else size="small" tone="info" effect="plain" class="bg-canvas text-ink-2 border-[var(--color-border-dark)]">求助</UiTag>
               </template>
               <UiTag v-else-if="topic.chapter_id" size="small" tone="warning">
@@ -168,7 +161,7 @@
               <UiTag v-else size="small" tone="info">综合</UiTag>
               <!-- 认定两轴分开渲染（ADR-0040）：经验蕴含精选，故经验帖两个标签都在 -->
               <UiTag v-if="topic.is_experience" size="small" tone="warning" effect="dark" class="font-semibold">备考经验</UiTag>
-              <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold">★ 精选</UiTag>
+              <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
               <h3 class="m-0 truncate text-base font-semibold text-ink">{{ topic.title }}</h3>
             </div>
             <p class="mt-1.5 mb-2 line-clamp-2 text-sm text-ink-2">{{ summaryOf(topic) }}</p>
@@ -184,7 +177,7 @@
                 <UiIcon name="eye" />
                 {{ topic.view_count }}
                 <span class="ml-2.5 inline-flex items-center gap-0.5 text-bad">
-                  <span class="text-xs leading-none">{{ topic.liked_by_me ? '♥' : '♡' }}</span>
+                  <UiIcon :name="topic.liked_by_me ? 'chip-like-filled' : 'chip-like'" :size="14" aria-hidden="true" />
                   {{ topic.likes_count || 0 }}
                 </span>
                 <UiIcon name="message-circle" class="ml-2.5" />
@@ -247,7 +240,6 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
-import UiCard from '@/components/ui/UiCard.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiTag from '@/components/ui/UiTag.vue'

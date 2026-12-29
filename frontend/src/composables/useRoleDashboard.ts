@@ -1,7 +1,7 @@
 // useRoleDashboard：学员/导师工作台 time-series 统计 section 的唯一实现。
 // deep module：小 interface（statsFetcher/series/unit/yAxisName/summaryText/emptyText/timeTabs）
 // 藏大量 implementation（统计加载、空态、tab 切换、ECharts option 组装、倒计时重绘时序）。
-// banner 与 QuickCard 三列因角色语义差异留在各页面（薄 adapter 注入数据），QuickCard 组件复用不变。
+// 页头、KPI 与列表面板因角色语义差异留在各页面（薄 adapter 注入数据），本模块只负责统计取数与绘图。
 import { ref, computed, watch, nextTick } from 'vue'
 import { useECharts } from './useECharts'
 import { chartTheme } from '@/utils/chartTheme'

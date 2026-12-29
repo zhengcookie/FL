@@ -1,4 +1,4 @@
-// 登录页渲染回归测试：主登录按钮初始为「登 录」而非「登录中...」。
+// 登录页渲染回归测试：主登录按钮初始为「登录」而非「登录中...」。
 // 锁定 useAuthFlow 的 loading 解包契约（曾因返回普通对象导致嵌套 ref 不解包、按钮永久 loading）。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -45,14 +45,34 @@ describe('Login 按钮初始状态', () => {
     vi.mocked(authApi.getCaptcha).mockResolvedValue({ id: 'c1', image: 'data:image/png;base64,AA==' })
   })
 
-  it('挂载后主登录按钮显示「登 录」且不带 loading 态', async () => {
+  it('挂载后主登录按钮显示「登录」且不带 loading 态', async () => {
     const wrapper = mount(Login, { global: { plugins: [epLite(), createPinia()] } })
     await flushPromises()
     const btn = wrapper.find('button.auth-btn')
     expect(btn.exists()).toBe(true)
-    expect(btn.text()).toContain('登 录')
+    expect(btn.text()).toContain('登录')
     expect(btn.classes()).not.toContain('is-loading')
     expect(btn.attributes('disabled')).toBeUndefined()
+  })
+
+  it('单页一个标题；标题直接说明角色，不再堆叠副标题与说明', async () => {
+    const wrapper = mount(Login, { global: { plugins: [epLite(), createPinia()] } })
+    await flushPromises()
+    expect(wrapper.findAll('h1')).toHaveLength(1)
+    expect(wrapper.find('h1').text()).toBe('登录 HRWAI')
+    expect(wrapper.text()).not.toContain('欢迎回来')
+    expect(wrapper.text()).not.toContain('登录您的HRWAI账户')
+  })
+
+  it('微信未启用时不展示入口与占位；可用方式用单选组分段表达', async () => {
+    const wrapper = mount(Login, { global: { plugins: [epLite(), createPinia()] } })
+    await flushPromises()
+    const tabs = wrapper.find('[role="radiogroup"][aria-label="认证方式"]')
+    expect(tabs.exists()).toBe(true)
+    expect(tabs.findAll('button').map((b) => b.text())).toEqual(['密码', '邮箱', '手机'])
+    expect(wrapper.text()).not.toContain('微信扫码登录暂未开放')
+    expect(wrapper.text()).not.toContain('扫码登录（即将开放）')
+    expect(wrapper.text()).not.toContain('或使用以下方式登录')
   })
 
   it('点击登录后按钮不残留 loading 态', async () => {

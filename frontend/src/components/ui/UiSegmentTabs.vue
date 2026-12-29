@@ -146,7 +146,7 @@ onUnmounted(() => {
     -->
     <div
       aria-hidden="true"
-      class="absolute left-0 top-0 rounded-ctl bg-ui-600 shadow-card"
+        class="absolute left-0 top-0 rounded-ctl bg-ui-600"
       :class="
         ready
           ? 'transition-[transform,width,height] duration-200 ease-out motion-reduce:transition-none'

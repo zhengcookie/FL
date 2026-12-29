@@ -290,9 +290,8 @@ loadCourses()
 .generate-card {
   /* 卡片底色用「表面」token，--color-text-inverse 深色下仍是白 */
   background: var(--color-bg-card);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: 24px;
-  box-shadow: var(--shadow-xs);
   margin-bottom: 20px;
 }
 

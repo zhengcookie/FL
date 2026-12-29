@@ -69,6 +69,21 @@ beforeEach(() => {
 })
 
 describe('SearchPage 全局搜索页', () => {
+  it('搜索框是页面唯一焦点；分类用可见 chips 表达而非文字下拉', async () => {
+    const w = mountPage()
+    await flushPromises()
+    const title = w.find('h1')
+    expect(title.text()).toBe('全局搜索')
+    expect(title.classes()).toContain('sr-only')
+    expect(w.find('input').attributes('aria-label')).toBe('全局搜索')
+    expect(w.find('button[aria-label="搜索"]').exists()).toBe(true)
+
+    const categoryGroup = w.find('[role="radiogroup"][aria-label="搜索分类"]')
+    expect(categoryGroup.exists()).toBe(true)
+    expect(categoryGroup.findAll('button').map((b) => b.text())).toEqual(['全部分类', '维修'])
+    expect(w.find('.el-select').exists()).toBe(false)
+  })
+
   it('带 keyword 打开即复现搜索态，并渲染五个分区与分区计数', async () => {
     h.route.query = { keyword: '液压' }
     const w = mountPage()
@@ -102,7 +117,7 @@ describe('SearchPage 全局搜索页', () => {
     await flushPromises()
     const input = w.find('input')
     await input.setValue('液压')
-    const searchBtn = w.findAll('button').find((b) => b.text() === '搜索')!
+    const searchBtn = w.find('button[aria-label="搜索"]')
     await searchBtn.trigger('click')
     await flushPromises()
     expect(h.replace).toHaveBeenCalledWith({ query: { keyword: '液压' } })
@@ -118,7 +133,7 @@ describe('SearchPage 全局搜索页', () => {
     await flushPromises()
     const input = w.find('input')
     await input.setValue('液压')
-    await w.findAll('button').find((b) => b.text() === '搜索')!.trigger('click')
+    await w.find('button[aria-label="搜索"]').trigger('click')
     await flushPromises()
 
     // 切到课程分区：分页形状（total 45 → 3 页）
@@ -144,7 +159,7 @@ describe('SearchPage 全局搜索页', () => {
     window.localStorage.setItem('search_history', JSON.stringify(['液压']))
     const w = mountPage()
     await flushPromises()
-    expect(w.text()).toContain('搜索历史')
+    expect(w.text()).toContain('最近搜索')
     expect(w.text()).toContain('液压')
 
     vi.mocked(searchApi.search).mockResolvedValue({
@@ -157,7 +172,7 @@ describe('SearchPage 全局搜索页', () => {
     } as never)
     const input = w.find('input')
     await input.setValue('查无')
-    await w.findAll('button').find((b) => b.text() === '搜索')!.trigger('click')
+    await w.find('button[aria-label="搜索"]').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('没有找到相关内容')
     expect(w.text()).toContain('去题库练习')
@@ -167,7 +182,7 @@ describe('SearchPage 全局搜索页', () => {
     window.localStorage.setItem('search_history', JSON.stringify(['液压']))
     const w = mountPage()
     await flushPromises()
-    const chip = w.findAll('span.cursor-pointer').find((s) => s.text() === '液压')!
+    const chip = w.findAll('button').find((b) => b.text() === '液压')!
     await chip.trigger('click')
     await flushPromises()
     expect(searchApi.search).toHaveBeenCalledWith(expect.objectContaining({ keyword: '液压' }))

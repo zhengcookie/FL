@@ -45,30 +45,32 @@
         />
       </div>
 
-      <!-- 4 种练习方式 -->
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <!-- 4 种练习方式：继续顺序练习是主任务用宽卡，其余三档收进次级网格 -->
+      <div class="flex flex-col gap-4">
         <!-- 顺序练习 -->
-        <UiCard variant="raised" class="stagger-in" :style="stagger(0)">
-          <div class="flex items-center gap-2">
+        <UiCard class="stagger-in" :style="stagger(0)">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-2">
             <span class="grid h-9 w-9 place-items-center rounded-ctl bg-ui-soft text-ui-soft-ink">
               <UiIcon name="arrow-up-down" :size="20" />
             </span>
             <h3 class="font-heading text-base font-semibold text-ink">顺序练习</h3>
+            </div>
+            <UiButton
+              variant="primary"
+              class="w-full sm:w-auto"
+              :disabled="!categoryId"
+              :loading="launching"
+              @click="beginPractice('sequential', 'sequential')"
+            >
+              开始或继续练习
+            </UiButton>
           </div>
-          <UiButton
-            variant="primary"
-            block
-            class="mt-4"
-            :disabled="!categoryId"
-            :loading="launching"
-            @click="beginPractice('sequential', 'sequential')"
-          >
-            开始或继续练习
-          </UiButton>
         </UiCard>
 
+        <div class="grid gap-4 sm:grid-cols-3">
         <!-- 随机练习 -->
-        <UiCard variant="raised" class="stagger-in" :style="stagger(1)">
+        <UiCard class="stagger-in" :style="stagger(1)">
           <div class="flex items-center gap-2">
             <span class="grid h-9 w-9 place-items-center rounded-ctl bg-ok-soft text-ok">
               <UiIcon name="wand-sparkles" :size="20" />
@@ -85,7 +87,7 @@
         </UiCard>
 
         <!-- 专项练习 -->
-        <UiCard variant="raised" class="stagger-in" :style="stagger(2)">
+        <UiCard class="stagger-in" :style="stagger(2)">
           <div class="flex items-center gap-2">
             <span class="grid h-9 w-9 place-items-center rounded-ctl bg-warn-soft text-warn">
               <UiIcon name="funnel" :size="20" />
@@ -109,7 +111,7 @@
         </UiCard>
 
         <!-- 标签练习 -->
-        <UiCard variant="raised" class="stagger-in" :style="stagger(3)">
+        <UiCard class="stagger-in" :style="stagger(3)">
           <div class="flex items-center gap-2">
             <span class="grid h-9 w-9 place-items-center rounded-ctl bg-ui-accent-400/10 text-ui-accent-600">
               <UiIcon name="bookmark" :size="20" />
@@ -131,12 +133,13 @@
             开始或继续练习
           </UiButton>
         </UiCard>
+        </div>
       </div>
     </div>
 
     <!-- ===== 刷题中 ===== -->
     <div v-if="mode" class="mt-2.5">
-      <div class="mb-[15px] flex items-center justify-between rounded-ctl bg-panel px-[15px] py-2.5 shadow-card">
+      <div class="mb-[15px] flex items-center justify-between rounded-ctl bg-panel px-[15px] py-2.5 ">
         <div class="text-base text-ink">
           第 {{ currentIdx + 1 }}/{{ questions.length }} 题
           <span class="ml-3 text-sm text-ink-3">已答对 {{ correctCount }} · 已答错 {{ wrongCount }}</span>
@@ -407,4 +410,3 @@ onMounted(() => {
   void loadPracticeStats()
 })
 </script>
-

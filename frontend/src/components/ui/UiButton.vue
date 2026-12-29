@@ -17,10 +17,11 @@ export type UiButtonVariant =
 <script setup lang="ts">
 import type { IconName } from '@/icons/registry'
 import UiIcon from '@/components/ui/UiIcon.vue'
+import { cn } from '@/utils/cn'
 /**
  * 按钮：包 `el-button`，收敛 variant / block / 图标写法。
  *
- * 颜色与圆角沿用 element-overrides.css 对 `.el-button--primary` 的渐变定义，
+ * 颜色与圆角沿用 element-overrides.css 对 `.el-button--primary` 的实色定义，
  * 此处不覆盖色值，只做语义化封装。
  */
 const props = withDefaults(
@@ -95,7 +96,8 @@ const EP_TYPE: Record<UiButtonVariant, 'primary' | 'default' | 'danger' | 'succe
     :text="props.variant === 'text' || props.text"
     :link="props.link"
     :circle="props.circle"
-    :class="props.block ? 'w-full' : undefined"
+    :class="cn({ 'w-full': props.block })"
+    data-slot="button"
   >
     <UiIcon :name="props.icon" v-if="props.icon" />
     <slot />

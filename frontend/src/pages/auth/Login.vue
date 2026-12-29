@@ -1,7 +1,7 @@
 <template>
   <AuthPageShell
-    title="欢迎回来"
-    :subtitle="subtitleByRole"
+    :title="titleByRole"
+    main-label="密码"
     :alt-modes="altModes"
     :active-alt="activeAlt"
     @select-alt="onSelectAlt"
@@ -16,20 +16,20 @@
         @submit.prevent
       >
         <el-form-item prop="username">
-          <UiInput v-model="formData.username" :placeholder="usernamePlaceholder" size="large" class="form-input" @keyup.enter="handleLogin">
+          <UiInput v-model="formData.username" :placeholder="usernamePlaceholder" size="large" class="form-input" aria-label="账号" autocomplete="username" @keyup.enter="handleLogin">
             <template #prefix><UiIcon name="user" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item prop="password">
-          <UiInput v-model="formData.password" type="password" placeholder="请输入密码" show-password size="large" class="form-input" @keyup.enter="handleLogin">
+          <UiInput v-model="formData.password" type="password" placeholder="请输入密码" show-password size="large" class="form-input" aria-label="密码" autocomplete="current-password" @keyup.enter="handleLogin">
             <template #prefix><UiIcon name="lock" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <UiButton variant="primary" :loading="flow.loading" class="auth-btn" size="large" @click="handleLogin">
-            {{ flow.loading ? '登录中...' : '登 录' }}
+            {{ flow.loading ? '登录中...' : '登录' }}
           </UiButton>
         </el-form-item>
       </el-form>
@@ -45,28 +45,23 @@
         @submit.prevent
       >
         <el-form-item prop="email">
-          <UiInput v-model="formData.email" placeholder="请输入邮箱" size="large" class="form-input" @keyup.enter="handleLogin">
+          <UiInput v-model="formData.email" placeholder="请输入邮箱" size="large" class="form-input" aria-label="邮箱" autocomplete="email" @keyup.enter="handleLogin">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <div class="captcha-row">
-            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" @keyup.enter="handleSendCode"  />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              class="captcha-img"
-              alt="验证码"
-              title="看不清？点击刷新"
-              @click="refreshCaptcha"
-            />
+            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" aria-label="图形验证码" @keyup.enter="handleSendCode" />
+            <button v-if="captchaImage" type="button" class="captcha-refresh" aria-label="刷新图形验证码" title="刷新验证码" @click="refreshCaptcha">
+              <img :src="captchaImage" class="captcha-img" alt="验证码" />
+            </button>
           </div>
         </el-form-item>
 
         <el-form-item prop="code">
           <div class="code-row">
-            <UiInput v-model="formData.code" placeholder="6位邮箱验证码" size="large" class="form-input code-input" :maxlength="6" @keyup.enter="handleLogin">
+            <UiInput v-model="formData.code" placeholder="6位邮箱验证码" size="large" class="form-input code-input" :maxlength="6" aria-label="邮箱验证码" autocomplete="one-time-code" @keyup.enter="handleLogin">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
             <UiButton :disabled="countdown > 0 || codeSending" size="large" class="code-btn" @click="handleSendCode">
@@ -77,7 +72,7 @@
 
         <el-form-item>
           <UiButton variant="primary" :loading="flow.loading" class="auth-btn" size="large" @click="handleLogin">
-            {{ flow.loading ? '登录中...' : '登 录' }}
+            {{ flow.loading ? '登录中...' : '登录' }}
           </UiButton>
         </el-form-item>
       </el-form>
@@ -93,28 +88,23 @@
         @submit.prevent
       >
         <el-form-item prop="phone">
-          <UiInput v-model="formData.phone" placeholder="请输入手机号" size="large" class="form-input" :maxlength="11" @keyup.enter="handleLogin">
+          <UiInput v-model="formData.phone" placeholder="请输入手机号" size="large" class="form-input" :maxlength="11" aria-label="手机号" autocomplete="tel" @keyup.enter="handleLogin">
             <template #prefix><UiIcon name="phone" /></template>
           </UiInput>
         </el-form-item>
 
         <el-form-item>
           <div class="captcha-row">
-            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" @keyup.enter="handleSendCode"  />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              class="captcha-img"
-              alt="验证码"
-              title="看不清？点击刷新"
-              @click="refreshCaptcha"
-            />
+            <UiInput v-model="captchaValue" placeholder="图形验证码" size="large" class="form-input captcha-input" :maxlength="4" aria-label="图形验证码" @keyup.enter="handleSendCode" />
+            <button v-if="captchaImage" type="button" class="captcha-refresh" aria-label="刷新图形验证码" title="刷新验证码" @click="refreshCaptcha">
+              <img :src="captchaImage" class="captcha-img" alt="验证码" />
+            </button>
           </div>
         </el-form-item>
 
         <el-form-item prop="code">
           <div class="code-row">
-            <UiInput v-model="formData.code" placeholder="6位手机验证码" size="large" class="form-input code-input" :maxlength="6" @keyup.enter="handleLogin">
+            <UiInput v-model="formData.code" placeholder="6位手机验证码" size="large" class="form-input code-input" :maxlength="6" aria-label="手机验证码" autocomplete="one-time-code" @keyup.enter="handleLogin">
             <template #prefix><UiIcon name="mail" /></template>
           </UiInput>
             <UiButton :disabled="countdown > 0 || codeSending" size="large" class="code-btn" @click="handleSendCode">
@@ -125,28 +115,16 @@
 
         <el-form-item>
           <UiButton variant="primary" :loading="flow.loading" class="auth-btn" size="large" @click="handleLogin">
-            {{ flow.loading ? '登录中...' : '登 录' }}
+            {{ flow.loading ? '登录中...' : '登录' }}
           </UiButton>
         </el-form-item>
       </el-form>
     </template>
 
-    <template #alt-wechat>
-      <div class="wechat-box w-full">
-        <div class="wechat-qr-placeholder flex flex-col items-center gap-2.5 border-2 border-dashed border-line-strong rounded-card bg-canvas px-4 py-7 text-ink-3">
-          <UiIcon name="message-circle" :size="42" />
-          <p class="wechat-title m-0 text-base font-semibold text-ink-3">扫码登录（即将开放）</p>
-          <span class="wechat-tip text-center text-xs leading-normal text-ink-3">微信授权暂未配置，待开放平台配置完成后开放</span>
-        </div>
-      </div>
-    </template>
-
     <template #footer>
       <div class="form-footer" v-if="isStudentSubdomain">
-        <span class="footer-text">还没有账号？</span>
-        <router-link :to="{ ...href('Register'), query: courseAuthQuery }" class="footer-link">立即注册</router-link>
-        <span class="footer-sep mx-2.5 text-[var(--color-text-disabled)]">·</span>
-        <router-link :to="href('ForgotPassword')" class="footer-link">忘记密码？</router-link>
+        <router-link :to="{ ...href('Register'), query: courseAuthQuery }" class="footer-link">注册账号</router-link>
+        <router-link :to="href('ForgotPassword')" class="footer-link">忘记密码</router-link>
       </div>
     </template>
   </AuthPageShell>
@@ -272,27 +250,26 @@ const currentRole = getRoleForSubdomain()
 // 学员登录入口：training 子域名显示注册链接
 const isStudentSubdomain = subdomain === 'training' || subdomain === 'ai'
 
-const subtitleMap: Record<SubdomainType, string> = {
-  main: '登录您的HRWAI账户',
-  training: '登录您的HRWAI账户',
+const titleMap: Record<SubdomainType, string> = {
+  main: '登录 HRWAI',
+  training: '登录 HRWAI',
   tutor: '登录讲师工作台',
   admin: '登录管理后台',
   recruit: '登录企业招聘端',
   ai: '登录 AI 工作台'
 }
-const subtitleByRole = computed(() => subtitleMap[subdomain])
+const titleByRole = computed(() => titleMap[subdomain])
 
 const usernamePlaceholder = computed(() =>
   currentRole === 'tutor' || currentRole === 'admin' || currentRole === 'recruiter' ? '账号' : '账号或手机号'
 )
 
-// 非学员角色不显示 alt 方式与分隔线（tutor/admin 仅密码登录）
+// 非学员角色只保留密码登录；微信未接入前不展示不可用占位
 const altModes = computed<AltMode[]>(() =>
   currentRole === 'hrwai_user'
     ? [
-        { key: 'email', label: '邮箱验证码', icon: 'message-square' },
-        { key: 'phone', label: '手机验证码', icon: 'phone' },
-        { key: 'wechat', label: '微信扫码', icon: 'message-circle' }
+        { key: 'email', label: '邮箱', icon: 'message-square' },
+        { key: 'phone', label: '手机', icon: 'phone' }
       ]
     : []
 )
@@ -335,10 +312,3 @@ async function handleLogin() {
   await flow.handleSubmit(targetRef)
 }
 </script>
-
-<style scoped>
-/* Login 独有：input 内边距 6px，覆盖外壳共享样式的 4px（#569 起外壳样式真实生效） */
-.auth-form .form-input :deep(.el-input__wrapper) {
-  padding: 6px 14px;
-}
-</style>

@@ -8,51 +8,50 @@
       error-description="网络或服务端异常，可重试"
       @retry="handleRetry"
     >
-      <!-- 首屏骨架（多块占位：横幅 + 双卡 + 图表） -->
+      <!-- 首屏骨架：指标行 + 主分栏 + 最近学习 -->
       <template #skeleton>
-        <div class="h-32 rounded-card border border-line bg-panel" />
-        <div class="grid gap-4 md:grid-cols-2">
-          <div class="h-64 rounded-card border border-line bg-panel" />
-          <div class="h-64 rounded-card border border-line bg-panel" />
+        <div class="h-8 w-40 rounded-ctl bg-canvas" />
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div v-for="n in 4" :key="n" class="h-28 rounded-card border border-line bg-panel" />
         </div>
-        <UiSkeleton variant="chart" />
+        <div class="grid gap-4 lg:grid-cols-7">
+          <div class="h-[320px] rounded-card border border-line bg-panel lg:col-span-4" />
+          <div class="h-[320px] rounded-card border border-line bg-panel lg:col-span-3" />
+        </div>
+        <div class="h-[220px] rounded-card border border-line bg-panel" />
       </template>
 
-      <!-- Welcome Banner：底色/描边是「品牌色浅混面板 token」现算的（固定色阶 ui-50 / ui-100 不随主题翻转，
-           深色下会变成亮块 —— 管理端在 #1750 修过，这里补上，判据见 docs/verification/tooling/1880/） -->
-      <section
-        class="rounded-card border border-[color-mix(in_srgb,var(--color-ui-500)_18%,var(--color-line-strong))] bg-gradient-to-br from-[color-mix(in_srgb,var(--color-ui-500)_8%,var(--color-panel))] to-panel p-6 sm:p-8"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="min-w-0">
-            <h1 class="font-heading text-2xl font-bold text-ink">
-              欢迎回来，{{ userName }}！
-            </h1>
-            <p class="mt-1 text-sm text-ink-2">继续学习，向叉车维修专家迈进</p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <router-link
-              v-if="continueLearning"
-              :to="continueLearningPath"
-              class="inline-flex items-center gap-1 rounded-ctl bg-ui-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-ui-600"
-            >
-              继续学习：{{ continueLearning.last_chapter_title || continueLearning.course_name }}
-              <UiIcon name="arrow-right" />
-            </router-link>
-            <router-link
-              :to="href('CourseList')"
-              class="inline-flex items-center gap-1 rounded-ctl border border-line-strong bg-panel px-4 py-2 text-sm text-ink-2 transition-colors duration-150 hover:border-ui-300 hover:underline"
-            >
-              浏览全部课程
-              <UiIcon name="arrow-right" />
-            </router-link>
-          </div>
-        </div>
-      </section>
+      <UiPageHeader title="学习概览" class="mb-0!">
+        <template #actions>
+          <router-link
+            v-if="continueLearning"
+            :to="continueLearningPath"
+            class="inline-flex items-center gap-1 rounded-ctl bg-ui-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-ui-700"
+          >
+            继续学习
+            <UiIcon name="arrow-right" />
+          </router-link>
+          <router-link
+            v-else
+            :to="href('CourseList')"
+            class="inline-flex items-center gap-1 rounded-ctl bg-ui-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-ui-700"
+          >
+            开始学习
+            <UiIcon name="arrow-right" />
+          </router-link>
+          <router-link
+            v-if="continueLearning"
+            :to="href('CourseList')"
+            class="inline-flex items-center gap-1 rounded-ctl border border-line-strong bg-panel px-4 py-2 text-sm text-ink-2 transition-colors duration-150 hover:border-ui-300 hover:underline"
+          >
+            浏览全部课程
+            <UiIcon name="arrow-right" />
+          </router-link>
+        </template>
+      </UiPageHeader>
 
       <!-- 概览指标（数值滚动进场；reduced-motion 下 UiCountTo 直出终值） -->
-      <div class="grid gap-4 sm:grid-cols-3">
+      <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <UiStatCard
           label="学习时长"
           :value="overviewStats.minutes"
@@ -80,50 +79,59 @@
           :loading="statsLoading"
           count-to
         />
-      </div>
-
-      <!-- 快捷卡片 -->
-      <div class="grid gap-4 md:grid-cols-2">
-        <QuickCard
-          class="stagger-in"
-          :style="stagger(0)"
-          title="进行中的课程"
-          :items="activeCourses"
-          :max-items="5"
-          :more-link="href('CourseList')"
-          empty-text="暂无进行中的课程"
-          variant="elevated"
-        />
-        <QuickCard
-          class="stagger-in"
-          :style="stagger(1)"
-          title="最近学习"
-          :items="recentLearning"
-          :max-items="5"
-          empty-text="暂无学习记录"
-          variant="elevated"
+        <UiStatCard
+          label="进行中课程"
+          :value="activeCourseCount"
+          unit="门"
+          icon="book-open"
+          tone="neutral"
         />
       </div>
 
-      <!-- 学习统计 -->
-      <section class="rounded-card border border-line bg-panel p-5">
-        <UiSectionHeader title="学习统计" :subtitle="summary || undefined">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-7">
+        <DashboardPanel class="lg:col-span-4" title="学习趋势" :description="summary || undefined">
           <template #actions>
             <!-- #511：时间范围分段控件（滑动指示） -->
             <UiSegmentTabs
               :model-value="currentTab"
               :options="timeTabOptions"
+              aria-label="学习统计时间范围"
               @update:model-value="currentTab = $event"
             />
           </template>
-        </UiSectionHeader>
 
-        <div>
           <UiSkeleton v-if="statsLoading" variant="chart" />
           <UiEmptyState v-else-if="statsEmpty" description="暂无学习记录" size="sm" />
-          <div v-show="!statsLoading && !statsEmpty" ref="chartRef" class="h-[260px] w-full"></div>
-        </div>
-      </section>
+          <div
+            v-show="!statsLoading && !statsEmpty"
+            :ref="setChartRef"
+            class="h-[260px] w-full"
+            role="img"
+            aria-label="学习趋势图"
+          ></div>
+        </DashboardPanel>
+
+        <DashboardPanel
+          class="lg:col-span-3"
+          title="进行中的课程"
+          :description="continueDescription || undefined"
+        >
+          <template #actions>
+            <router-link
+              :to="href('CourseList')"
+              class="inline-flex items-center gap-1 text-sm text-ui-soft-ink hover:underline"
+            >
+              全部课程
+              <UiIcon name="arrow-right" class="text-xs" />
+            </router-link>
+          </template>
+          <DashboardList :items="activeCourses" empty-text="暂无进行中的课程" />
+        </DashboardPanel>
+      </div>
+
+      <DashboardPanel title="最近学习">
+        <DashboardList :items="recentLearning" empty-text="暂无学习记录" />
+      </DashboardPanel>
     </UiAsyncSection>
   </div>
 </template>
@@ -133,31 +141,25 @@ import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { href } from '@/config/pages'
-import { useAuthStore } from '@/stores/auth'
-import QuickCard from '@/components/dashboard/QuickCard.vue'
-import type { QuickCardItem } from '@/components/dashboard/QuickCard.vue'
+import DashboardPanel from '@/components/dashboard/DashboardPanel.vue'
+import DashboardList from '@/components/dashboard/DashboardList.vue'
+import type { DashboardListItem } from '@/components/dashboard/DashboardList.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiStatCard from '@/components/ui/UiStatCard.vue'
-import UiSectionHeader from '@/components/ui/UiSectionHeader.vue'
+import UiPageHeader from '@/components/ui/UiPageHeader.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { useRoleDashboard } from '@/composables/useRoleDashboard'
 import { useAsyncPage } from '@/composables/useAsyncPage'
-import { useStagger } from '@/composables/useStagger'
 import { studentApi, type StudyRecordItem, type StudentCourseItem } from '@/api/student'
-import { displayNameOf } from '@/types/user'
 
-const authStore = useAuthStore()
-
-const userName = computed(() => displayNameOf(authStore.userInfo) || '同学')
 
 // 首屏三态收编（#388，详情聚合页无分页）：pageLoading 初始为 true 的语义由
 // 首次 onMounted 装载即触发保持（骨架在首个 tick 内不被穿透）
-const stagger = useStagger()
-
-// 进行中的课程
-const activeCourses = ref<QuickCardItem[]>([])
+// 进行中的课程（列表展示前 5 条，KPI 使用完整计数）
+const activeCourses = ref<DashboardListItem[]>([])
+const activeCourseCount = ref(0)
 
 // 继续学习（最后学习时间最新的课程，ADR-0017）
 // 若无 last_chapter_id（仅报名未学或历史数据缺失），回退至课程详情页以便开始学习
@@ -169,12 +171,19 @@ const continueLearningPath = computed<RouteLocationRaw>(() => {
   return href('PublicCourseDetail', { courseId: cl.course_id })
 })
 
+const continueDescription = computed(() => {
+  const cl = continueLearning.value
+  if (!cl) return ''
+  return `上次学到：${cl.last_chapter_title || cl.course_name}`
+})
+
 // 最近学习
-const recentLearning = ref<QuickCardItem[]>([])
+const recentLearning = ref<DashboardListItem[]>([])
 
 // 学习统计 section（骨架/加载/空态/tab 切换/图表组装收敛在 useRoleDashboard）
 // #1355：本页面只用它的「取数出口 + 写回出口」两条，写回时机由下面的 apply 槽统一给。
 const {
+  chartRef,
   timeTabs,
   currentTab,
   stats,
@@ -200,6 +209,11 @@ const {
   ]
 })
 
+/** 模板 ref 以函数形式绑定，确保（script setup 下）ref 实例与 useRoleDashboard 共享 */
+function setChartRef(el: unknown) {
+  chartRef.value = el instanceof HTMLElement ? el : null
+}
+
 // #511：UiSegmentTabs 只消费 {label,value}，剥离 timeTabs 的 days 字段
 const timeTabOptions = computed(() => timeTabs.map((t) => ({ label: t.label, value: t.value })))
 
@@ -218,28 +232,32 @@ const overviewStats = computed(() => {
 /** 进行中的课程与「继续学习」入口：同一次 getStudentCourses 响应的两个面（#1355：只回传、不写回）。 */
 interface CoursesBundle {
   continueLearning: StudentCourseItem | null
-  activeCourses: QuickCardItem[]
+  activeCourses: DashboardListItem[]
+  activeCourseCount: number
 }
 
 async function fetchCourses(): Promise<CoursesBundle> {
   try {
     // 我的课程（ADR-0017）：含最后学习位置，点击直达最后学习章节
     const res = await studentApi.getStudentCourses()
-    const activeCourses: QuickCardItem[] = (res?.courses ?? [])
-      .filter((c) => {
-        const p = c.progress ?? 0
-        return p > 0 && p < 100
-      })
+    const active = (res?.courses ?? []).filter((c) => {
+      const p = c.progress ?? 0
+      return p > 0 && p < 100
+    })
+    const activeCourses: DashboardListItem[] = active
       .slice(0, 5)
       .map((c) => ({
+        key: c.course_id,
         title: c.course_name || '未命名课程',
         subtitle: c.last_chapter_title || '',
+        icon: 'notebook',
         badge: `${Math.round(c.progress ?? 0)}%`,
+        badgeTone: 'neutral',
         to: c.last_chapter_id
           ? href('ChapterView', { courseId: c.course_id, chapterId: c.last_chapter_id })
           : href('PublicCourseDetail', { courseId: c.course_id })
       }))
-    return { continueLearning: res?.continue_learning || null, activeCourses }
+    return { continueLearning: res?.continue_learning || null, activeCourses, activeCourseCount: active.length }
   } catch (error) {
     console.error('加载课程失败:', error)
     // 向上抛，交给 useAsyncPage 决定渲染错误态（拦截器已 toast，这里不重复提示）
@@ -247,7 +265,7 @@ async function fetchCourses(): Promise<CoursesBundle> {
   }
 }
 
-async function fetchRecentLearning(): Promise<QuickCardItem[]> {
+async function fetchRecentLearning(): Promise<DashboardListItem[]> {
   try {
     // 多拉一些记录再按课程去重：study_record 是逐章节/逐次学习的行，
     // 同一门课会占多条记录，直接取前 5 条会导致“最近学习”卡片出现重复课程。
@@ -262,9 +280,12 @@ async function fetchRecentLearning(): Promise<QuickCardItem[]> {
       if (recentCourses.length >= 5) break
     }
     return recentCourses.map((r) => ({
+      key: r.record_id,
       title: r.course_name || '未知课程',
-      subtitle: r.chapter_title || `${r.study_duration || 0} 分钟`,
+      subtitle: [r.chapter_title, r.study_date ? r.study_date.slice(0, 10) : ''].filter(Boolean).join(' · ') || `${r.study_duration || 0} 分钟`,
+      icon: 'clock',
       badge: r.study_duration ? `${r.study_duration}分钟` : '',
+      badgeTone: 'neutral',
       to: r.chapter_id
         ? href('ChapterView', { courseId: r.course_id, chapterId: r.chapter_id })
         : href('PublicCourseDetail', { courseId: r.course_id })
@@ -300,6 +321,7 @@ const {
     apply: ({ courses, recent, statsRes }) => {
       continueLearning.value = courses.continueLearning
       activeCourses.value = courses.activeCourses
+      activeCourseCount.value = courses.activeCourseCount
       recentLearning.value = recent
       // 写回与重绘时机归 useRoleDashboard（fire-and-forget：装载的 await 不该等 canvas 绘完）
       void applyStats(statsRes)
