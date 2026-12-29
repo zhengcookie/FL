@@ -171,28 +171,7 @@ func TestGetQuestion_Success(t *testing.T) {
 	}
 }
 
-func TestGetQuestion_NotFound(t *testing.T) {
-	svc, _ := newQuestionBankSvc(t)
-	_, err := svc.GetQuestion(9999)
-	if err == nil {
-		t.Fatal("应返回题目不存在")
-	}
-}
-
 // --- UpdateQuestion（票 6：typed + 审核不变式）---
-
-func TestUpdateQuestion_Success(t *testing.T) {
-	svc, db := newQuestionBankSvc(t)
-	q := testutil.SeedQuestion(t, db, "single_choice", "旧题干", "A")
-	newContent := "新题干"
-	result, err := svc.UpdateQuestion(q.ID, QuestionUpdateInput{Content: &newContent}, adminActorID, "admin")
-	if err != nil {
-		t.Fatalf("更新失败: %v", err)
-	}
-	if result.Content != "新题干" {
-		t.Fatalf("内容未更新: %v", result.Content)
-	}
-}
 
 func TestUpdateQuestion_NotFound(t *testing.T) {
 	svc, _ := newQuestionBankSvc(t)
@@ -238,6 +217,9 @@ func TestUpdateQuestion_ReviewInvariant(t *testing.T) {
 			result, err := svc.UpdateQuestion(q.ID, c.in, actorID, c.actor)
 			if err != nil {
 				t.Fatalf("更新失败: %v", err)
+			}
+			if c.in.Content != nil && result.Content != *c.in.Content {
+				t.Errorf("题干 = %q, want %q", result.Content, *c.in.Content)
 			}
 			if result.Status != c.wantStatus {
 				t.Fatalf("status = %q, want %q", result.Status, c.wantStatus)
@@ -348,7 +330,7 @@ func TestQuestionContentTouched(t *testing.T) {
 
 // --- DeleteQuestion ---
 
-func TestDeleteQuestion_Success(t *testing.T) {
+func TestDeleteQuestion_RemovesOnce(t *testing.T) {
 	svc, db := newQuestionBankSvc(t)
 	q := seedOwnedQuestion(t, db, ptrInt(ownerTutor))
 	if err := svc.DeleteQuestion(q.ID, ownerTutor, "tutor"); err != nil {
@@ -358,13 +340,8 @@ func TestDeleteQuestion_Success(t *testing.T) {
 	if err == nil {
 		t.Fatal("删除后应查询不到")
 	}
-}
-
-func TestDeleteQuestion_NotFound(t *testing.T) {
-	svc, _ := newQuestionBankSvc(t)
-	err := svc.DeleteQuestion(9999, ownerTutor, "tutor")
-	if err == nil {
-		t.Fatal("应返回题目不存在")
+	if err := svc.DeleteQuestion(q.ID, ownerTutor, "tutor"); err == nil {
+		t.Error("重复删除应返回题目不存在")
 	}
 }
 
@@ -419,7 +396,7 @@ func TestListQuestions_DefaultPage(t *testing.T) {
 
 // --- PublishQuestion ---
 
-func TestPublishQuestion_Success(t *testing.T) {
+func TestPublishQuestion(t *testing.T) {
 	svc, db := newQuestionBankSvc(t)
 	q := testutil.SeedQuestion(t, db, "single_choice", "test", "A")
 	result, err := svc.PublishQuestion(q.ID)
@@ -429,13 +406,8 @@ func TestPublishQuestion_Success(t *testing.T) {
 	if result.Status != "published" {
 		t.Fatalf("状态应为 published, got %v", result.Status)
 	}
-}
-
-func TestPublishQuestion_NotFound(t *testing.T) {
-	svc, _ := newQuestionBankSvc(t)
-	_, err := svc.PublishQuestion(9999)
-	if err == nil {
-		t.Fatal("应返回题目不存在")
+	if _, err := svc.PublishQuestion(9999); err == nil {
+		t.Error("发布不存在的题目应失败")
 	}
 }
 

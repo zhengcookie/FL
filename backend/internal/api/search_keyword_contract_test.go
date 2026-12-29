@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -32,7 +31,7 @@ func TestRecruitAndJobKeywordContract(t *testing.T) {
 		t.Fatalf("create position: %v", err)
 	}
 
-	pwd, _ := core.HashPassword("pass1234")
+	pwd, _ := accountContractHash()
 	stu1 := seedStudent(t, db, "kwStu1", pwd)
 	stu2 := seedStudent(t, db, "kwStu2", pwd)
 	now := time.Now()
@@ -83,7 +82,7 @@ func TestRecruitAndJobKeywordContract(t *testing.T) {
 	}
 	r := NewRouter(newContractDeps(t, db, cfg))
 
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminKw", adminPwd)
 	adminToken, _ := security.NewSession(cfg.JWTSecretKey, time.Hour, security.CookieConfig{}).
 		Issue(admin.AdminID, admin.Username, "admin")

@@ -64,7 +64,7 @@ func newContactDisableEnv(t *testing.T) *contactDisableEnv {
 	}
 	r := NewRouter(newContractDeps(t, db, cfg))
 
-	pwd, _ := core.HashPassword("pass1234")
+	pwd, _ := accountContractHash()
 	stu := seedStudent(t, db, "stuDisable", pwd)
 	card := model.JobCard{
 		UserID: stu.ID, RealName: "李四", ContactPhone: disabledStudentPhone, Wechat: disabledStudentWechat,
@@ -75,7 +75,7 @@ func newContactDisableEnv(t *testing.T) *contactDisableEnv {
 		t.Fatalf("建简历卡失败: %v", err)
 	}
 
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminDisable", adminPwd)
 	adminSess := security.NewSession(cfg.JWTSecretKey, time.Hour, security.CookieConfig{
 		Name: cfg.AuthCookie.Name, Domain: cfg.AuthCookie.Domain, Secure: cfg.AuthCookie.Secure})

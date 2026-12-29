@@ -143,11 +143,7 @@ jobs:
 
   # ============================================================
   # Stage 3: 后端 - 单元测试（按包分片，LPT 装箱）
-  #   分片的收益下限由**最慢的包**决定：实测 internal/api 单包 400.2s，而整个 job 571s ⇒
-  #   两片（api + 零头一片、其余 64 包一片）就够，再多切只是多烧 runner（k=2/3/4 的墙钟
-  #   模型都卡在 400s，见 #1862）。权重表 scripts/go-package-timings.json、切片器
-  #   scripts/go-shard.mjs；本片为空 ⇒ 切片器退出码 3 让 job 红（空片绝不许当绿），
-  #   判据自检在 el-controls-selftest（scripts/go-shard.test.mjs）。
+  #   按 scripts/go-package-timings.json 的实测耗时装箱，片数由 matrix 决定。
   #   与 backend-lint **并行**（needs 里去掉它）：两者无任何产物依赖，串行只白等 140s。
   #   代价：lint 红时不再抢在 10 分钟测试之前报错 —— 一次失败多烧 ~7 min runner 时间。
   # ============================================================
@@ -158,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:19.0-trixie
@@ -191,13 +187,15 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: backend/go.sum
+          cache-dependency-path: |
+            backend/go.sum
+            scripts/go-package-timings.json
 
-      - name: 运行单元测试（第 ${{ matrix.shard }}/2 片）
+      - name: 运行单元测试（第 ${{ matrix.shard }}/${{ strategy.job-total }} 片）
         env:
           DATABASE_URL: postgres://testuser:testpass@localhost:5432/forklift_test?sslmode=disable
           SHARD: ${{ matrix.shard }}
-          SHARDS: '2'
+          SHARDS: ${{ strategy.job-total }}
         # -timeout 收回 10m（2026-09-29，#1366 测试面瘦身）：先前抬到 20m 是止血——internal/api
         # 单包串行 -race -cover 实测压到 ~600s 线（一次 runner 抖动即「panic: test timed out after
         # 10m0s」的与改动无关假红）。#1366 给非 PG 契约用例加 t.Parallel（并把 gin 模式位与
@@ -208,7 +206,7 @@ jobs:
         run: |
           set -euo pipefail
           # 判据不另造清单：本片跑哪些包由切片器按 go list 现算，权重表只影响**分到哪片**、
-          # 不影响**会不会被测到**（两片并集恒等于 go list ./...，自检里钉死）。空片 fail-closed。
+          # 不影响**会不会被测到**（各片并集恒等于 go list ./...，自检里钉死）。空片 fail-closed。
           go list ./... > /tmp/all-packages.txt
           total=$(grep -c . /tmp/all-packages.txt || true)
           if [ "$total" -eq 0 ]; then
@@ -223,7 +221,7 @@ jobs:
           printf '  %s\n' "${PKGS[@]}"
           go test "${PKGS[@]}" -race -cover -coverprofile=coverage.txt -timeout 10m
 
-      - name: 上传覆盖率报告（第 ${{ matrix.shard }}/2 片）
+      - name: 上传覆盖率报告（第 ${{ matrix.shard }}/${{ strategy.job-total }} 片）
         uses: actions/upload-artifact@v7
         with:
           name: backend-coverage-${{ matrix.shard }}
@@ -232,6 +230,28 @@ jobs:
   # ============================================================
   # Stage 4: 前端 - 类型检查 + 构建
   # ============================================================
+  frontend-test:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm install --no-audit --no-fund
+      - name: 前端单元测试
+        run: npm test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
   frontend-check:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -354,9 +374,6 @@ jobs:
           node scripts/check-icons.mjs --diff "origin/$DEFAULT_BRANCH"
           node scripts/check-font-scale.mjs --diff "origin/$DEFAULT_BRANCH"
 
-      - name: 前端单元测试
-        run: npm test
-
       # 只查相对默认分支的新增行：存量裸 hex 由专项批次清理，不阻塞日常 PR
       - name: 硬编码色值检查（仅新增行）
         working-directory: ${{ github.workspace }}
@@ -371,8 +388,8 @@ jobs:
   # Stage 5: 安全扫描
   # ============================================================
   security-scan:
-    needs: [changes, backend-test, frontend-check]
-    if: always() && (needs.backend-test.result == 'success' || needs.frontend-check.result == 'success')
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -702,7 +719,7 @@ jobs:
         run: node --test scripts/ci-summary-needs.test.mjs
 
       # backend-test 分片器（#1862）：分片是「哪些包会被测到」的判据 —— 它坏了，CI 会照常
-      # 跑完两片却漏测一部分包（或某片空转假绿）。LPT 装箱 / 未知包兜底 / 空片 fail-closed 全钉住。
+      # 跑完各片却漏测一部分包（或某片空转假绿）。LPT 装箱 / 未知包兜底 / 空片 fail-closed 全钉住。
       - name: 表驱动单测（backend-test 分片器 LPT 装箱判据）
         run: node --test scripts/go-shard.test.mjs
 
@@ -796,7 +813,7 @@ jobs:
   #   漏掉它时「changes 失败 ⇒ 子 job 全部 skipped ⇒ FAILED 为空 ⇒ 汇总 success」。
   #   锁见 scripts/ci-summary-needs.test.mjs（依赖闭包 + needs==check 清单相等），由 el-controls-selftest 跑。
   ci-summary:
-    needs: [changes, backend-lint, backend-test, frontend-check, mobile-test, pr-evidence-selftest, el-controls-selftest, security-scan, migration-check]
+    needs: [changes, backend-lint, backend-test, frontend-check, frontend-test, mobile-test, pr-evidence-selftest, el-controls-selftest, security-scan, migration-check]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -827,6 +844,7 @@ jobs:
           check "${{ needs.changes.result }}" "changes"
           check "${{ needs.backend-lint.result }}" "backend-lint"
           check "${{ needs.backend-test.result }}" "backend-test"
+          check "${{ needs.frontend-test.result }}" "frontend-test"
           check "${{ needs.frontend-check.result }}" "frontend-check"
           check "${{ needs.mobile-test.result }}" "mobile-test"
           check "${{ needs.pr-evidence-selftest.result }}" "pr-evidence-selftest"

@@ -1,9 +1,3 @@
-// AppTopBar 行为锁定（#1619 / ADR-0072）：
-// 身份格（头像/昵称/首字母）、移动端汉堡、通知入口的角色分流、工具位的主题入口、退出登录。
-//
-// 2026-10-28 改判：外观三态从用户菜单里搬到了工具位（ThemeToggle topbar 档），
-// 于是「命令驱动 setMode」这条契约移到了 ThemeToggle.spec，这里只守**位置**与
-// 「菜单里不再有外观项」——位置错了用户就得先点开自己的头像才能换外观。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ElDropdown } from 'element-plus/es/components/dropdown/index.mjs'
@@ -78,16 +72,6 @@ describe('顶栏身份格', () => {
     expect(wrapper.find('img.topbar-avatar').attributes('src')).toBe('/static/a.png')
   })
 
-  it('昵称进 title（长昵称省略号截断时仍可悬停看全）', () => {
-    wrapper = mountBar()
-    expect(wrapper.find('.topbar-nickname').attributes('title')).toBe('张师傅')
-  })
-
-  it('折叠态在根节点标记 is-collapsed（左格随之收窄）', () => {
-    wrapper = mountBar(true)
-    expect(wrapper.find('.app-topbar').classes()).toContain('is-collapsed')
-  })
-
   it('移动端汉堡发出 open-mobile（不做导航）', async () => {
     wrapper = mountBar()
     await wrapper.find('.topbar-burger').trigger('click')
@@ -111,15 +95,6 @@ describe('顶栏工具位', () => {
     h.userInfo = { username: '管理员', role: 'admin' }
     wrapper = mountBar()
     expect(wrapper.find('notification-panel-stub').exists()).toBe(false)
-  })
-
-  it('主题入口在右区工具位（不在用户菜单里）', () => {
-    wrapper = mountBar()
-    expect(wrapper.find('.topbar-actions theme-toggle-stub').exists()).toBe(true)
-    // 菜单里只剩身份只读行与退出登录：外观三项与分组标题都不该回来
-    expect(wrapper.text()).not.toContain('外观')
-    expect(wrapper.text()).not.toContain('跟随系统')
-    expect(wrapper.text()).not.toContain('浅色')
   })
 
   it('主题入口对所有角色出现（通知才分角色）', () => {

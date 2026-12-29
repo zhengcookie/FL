@@ -2,22 +2,13 @@
 /**
  * backend-test 的按包分片器（LPT 装箱，issue #1862）。
  *
- * 为什么要分片：`go test ./...` 在 4 核 runner 上把 948s 的包级工压到 525s 墙钟，而
- * `internal/api` 一个包就占 400s —— 分片的收益下限就是这 400s，切分的意义只在「别让
- * 这 400s 之外的时间还排队」：一片跑 api（400s），另一片跑其余 64 个包（合计 548s，
- * 4 核并行约 125s 墙钟）。所以片数不是越多越好 —— k=2/3/4 的墙钟都卡在 400s。
- *
- * 为什么是 LPT 而不是 `NR % k` 轮转：轮转不看单包耗时，最慢包会和一堆中包叠在同一片
- * （移动端 #1715 的同款教训，实测四片 1:29 / 1:15 / 2:36 / 3:39）。按实测权重降序装箱后
- * 两片负载 ≈ 475s / 474s。
- *
  * 权重表 `scripts/go-package-timings.json` 是**权重不是判据**：表里没有的包按
  * defaultSeconds 计权（照样会被排进某一片，不会丢，只是可能分得不均）；新增的慢包
  * 记得回来补一行。
  *
  * 用法：
  *   go list ./... > /tmp/all-packages.txt
- *   node scripts/go-shard.mjs --shard 1 --shards 2 \
+ *   node scripts/go-shard.mjs --shard 1 --shards 3 \
  *     --list /tmp/all-packages.txt --weights ../scripts/go-package-timings.json
  * 输出：本片的包路径，一行一个（CI 里交给 `mapfile -t` 再 `go test "${PKGS[@]}"`）。
  * 退出码：0 正常；2 参数错；3 本片取不到任何包（fail-closed —— 空片绝不许当绿）。

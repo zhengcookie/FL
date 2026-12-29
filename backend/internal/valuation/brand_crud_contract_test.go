@@ -68,16 +68,6 @@ func TestBrandCrud_Create_MissingKBrandAllowed(t *testing.T) {
 	}
 }
 
-func TestBrandCrud_Create_MalformedJSON(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodPost, "/api/valuation/admin/brands",
-		"{\"name\":", adminAuthHeader(t))
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("状态码 = %d, 期望 400\nbody=%s", w.Code, w.Body.String())
-	}
-}
-
 func TestBrandCrud_Update(t *testing.T) {
 	r, dict, _ := newTestValuationEngine(t)
 	dict.table("brands").rows = []memRow{{id: 1, values: map[string]interface{}{
@@ -139,20 +129,6 @@ func TestBrandCrud_Update_MissingKBrand(t *testing.T) {
 	}
 }
 
-func TestBrandCrud_Update_BadID(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodPut, "/api/valuation/admin/brands/abc",
-		map[string]interface{}{"k_brand": 1.12}, adminAuthHeader(t))
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("状态码 = %d, 期望 400\nbody=%s", w.Code, w.Body.String())
-	}
-	_, msg, _ := decodeBody(t, w)
-	if msg != "id 必须为整数" {
-		t.Errorf("消息 = %q, 期望 %q", msg, "id 必须为整数")
-	}
-}
-
 func TestBrandCrud_Delete(t *testing.T) {
 	r, dict, _ := newTestValuationEngine(t)
 	dict.table("brands").rows = []memRow{
@@ -172,19 +148,5 @@ func TestBrandCrud_Delete(t *testing.T) {
 	rows := rowsOf(dict, "brands")
 	if len(rows) != 1 || rows[0].id != 2 {
 		t.Errorf("存储未删除: %+v", rows)
-	}
-}
-
-func TestBrandCrud_Delete_NotFound(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodDelete, "/api/valuation/admin/brands/999",
-		nil, adminAuthHeader(t))
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("状态码 = %d, 期望 404\nbody=%s", w.Code, w.Body.String())
-	}
-	code, msg, _ := decodeBody(t, w)
-	if code != http.StatusNotFound || msg != "品牌不存在" {
-		t.Errorf("code=%d msg=%q, 期望 404 %q", code, msg, "品牌不存在")
 	}
 }

@@ -1,8 +1,12 @@
 package logger
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -38,7 +42,7 @@ func TestRedactError(t *testing.T) {
 	if got == err.Error() {
 		t.Errorf("错误串应脱敏, got %q", got)
 	}
-	if contains(got, "topsecret") {
+	if strings.Contains(got, "topsecret") {
 		t.Errorf("密码不应残留, got %q", got)
 	}
 	plain := errors.New("普通错误")
@@ -47,39 +51,42 @@ func TestRedactError(t *testing.T) {
 	}
 }
 
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
+func TestNew_RedactedJSONFile(t *testing.T) {
+	const key = "FL_TEST_LOG_OUTPUT_DIR"
+	if dir := os.Getenv(key); dir != "" {
+		z, err := New(Config{Level: "info", Format: "json", OutputDir: dir})
+		if err != nil {
+			t.Fatal(err)
 		}
+		z.Warn("credential leak",
+			zap.String("token", "abc123"),
+			zap.Error(errors.New("连接失败: postgres://user:topsecret@db:5432/x")),
+		)
+		if err := z.Sync(); err != nil {
+			t.Fatal(err)
+		}
+		return
 	}
-	return false
-}
 
-func TestRedactHook_AppliedByFactory(t *testing.T) {
+	// Sync 不关闭轮转文件，Windows 下须等写入进程退出后才能清理临时目录。
 	dir := t.TempDir()
-	z, err := New(Config{Level: "info", Format: "json", OutputDir: dir})
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestNew_RedactedJSONFile$")
+	cmd.Env = append(os.Environ(), key+"="+dir)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("写日志失败: %v, %s", err, output)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "app.log"))
 	if err != nil {
-		t.Fatalf("New 失败: %v", err)
+		t.Fatal(err)
 	}
-	z.Warn("credential leak",
-		zap.String("token", "abc123"),
-		zap.Error(errors.New("连接失败: postgres://user:topsecret@db:5432/x")),
-	)
-	_ = z.Sync()
-
-	data, err := os.ReadFile(dir + "/app.log")
-	if err != nil {
-		t.Fatalf("读取日志失败: %v", err)
+	var entry struct{ Token, Error, Msg string }
+	if err := json.Unmarshal(data, &entry); err != nil {
+		t.Fatal(err)
 	}
-	out := string(data)
-	if contains(out, "abc123") {
-		t.Errorf("token 值应被打码: %s", out)
+	if entry.Msg != "credential leak" || entry.Token != "***" || !strings.Contains(entry.Error, "***") {
+		t.Errorf("日志正文或脱敏字段不符合预期: %s", data)
 	}
-	if contains(out, "topsecret") {
-		t.Errorf("错误串内嵌密码应被脱敏: %s", out)
-	}
-	if !contains(out, "***") {
-		t.Errorf("应出现打码占位: %s", out)
+	if strings.Contains(string(data), "abc123") || strings.Contains(string(data), "topsecret") {
+		t.Error("日志中残留原始凭证")
 	}
 }

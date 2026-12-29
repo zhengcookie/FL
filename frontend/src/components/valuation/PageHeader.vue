@@ -50,7 +50,7 @@ defineProps<{
   line-height: 1;
 }
 .page-header-title {
-  font-family: var(--font-text, 'Noto Sans SC', sans-serif);
+  font-family: var(--font-text, var(--font-body));
   font-size: var(--fs-3xl, 30px);
   font-weight: var(--fw-bold, 700);
   margin: 0;

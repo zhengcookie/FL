@@ -25,7 +25,6 @@ import (
 
 	"forklift-training/internal/clock"
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/points"
 	"forklift-training/internal/security"
@@ -61,7 +60,7 @@ func assertMallTaskContract(t *testing.T, db *gorm.DB) {
 		mustCreate(t, db, &items[i])
 	}
 
-	pwd, _ := core.HashPassword("student123")
+	pwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuMall", pwd)
 	if err := db.Model(&model.HrwaiUser{}).Where("id = ?", stu.ID).Update("points_balance", 2000).Error; err != nil {
 		t.Fatalf("设置余额失败: %v", err)

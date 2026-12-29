@@ -34,37 +34,17 @@ func seedWrongQuestion(t *testing.T, db *gorm.DB, studentID, questionID, wrongCo
 
 // --- GetWrongQuestions ---
 
-func TestGetWrongQuestions_Empty(t *testing.T) {
-	svc, _ := newWrongQuestionSvc(t)
-	result, err := svc.GetWrongQuestions(1, 1, 20, "", nil, false, "", nil)
-	if err != nil {
-		t.Fatalf("GetWrongQuestions 失败: %v", err)
-	}
-	if result.Total != 0 {
-		t.Fatalf("空库总数应为 0, got %v", result.Total)
-	}
-}
-
-func TestGetWrongQuestions_WithData(t *testing.T) {
-	svc, db := newWrongQuestionSvc(t)
-	testutil.SeedQuestion(t, db, "single_choice", "错题1", "A")
-	seedWrongQuestion(t, db, 1, 1, 3)
-	seedWrongQuestion(t, db, 1, 2, 1)
-
-	result, err := svc.GetWrongQuestions(1, 1, 20, "", nil, false, "", nil)
-	if err != nil {
-		t.Fatalf("GetWrongQuestions 失败: %v", err)
-	}
-	if result.Total != 2 {
-		t.Fatalf("总数应为 2, got %v", result.Total)
-	}
-}
-
-func TestGetWrongQuestions_DefaultPaging(t *testing.T) {
+func TestEmptyWrongQuestionBook(t *testing.T) {
 	svc, _ := newWrongQuestionSvc(t)
 	result, err := svc.GetWrongQuestions(1, 0, 0, "", nil, false, "", nil)
 	if err != nil {
 		t.Fatalf("GetWrongQuestions 失败: %v", err)
+	}
+	if result.Total != 0 || len(svc.ExportWrongQuestions(1)) != 0 {
+		t.Error("空库列表与导出应为空")
+	}
+	if stats := svc.GetStats(1); stats == nil || stats.Total != 0 {
+		t.Errorf("空库统计应返回零总数，got %+v", stats)
 	}
 	if result.Page != 1 {
 		t.Fatalf("默认页码应为 1, got %v", result.Page)
@@ -258,7 +238,7 @@ func TestGetWrongQuestions_CredentialFilter(t *testing.T) {
 
 // --- RemoveWrongQuestion ---
 
-func TestRemoveWrongQuestion_Success(t *testing.T) {
+func TestRemoveWrongQuestion_OnlyOnce(t *testing.T) {
 	svc, db := newWrongQuestionSvc(t)
 	testutil.SeedQuestion(t, db, "single_choice", "test", "A")
 	seedWrongQuestion(t, db, 1, 1, 2)
@@ -270,33 +250,27 @@ func TestRemoveWrongQuestion_Success(t *testing.T) {
 	if !result.Removed {
 		t.Fatalf("应返回 removed=true, got %v", result.Removed)
 	}
-}
-
-func TestRemoveWrongQuestion_NotFound(t *testing.T) {
-	svc, _ := newWrongQuestionSvc(t)
-	_, err := svc.RemoveWrongQuestion(1, 9999)
-	if err == nil {
-		t.Fatal("不存在的错题应返回错误")
+	if _, err := svc.RemoveWrongQuestion(1, 1); err == nil {
+		t.Error("重复移除错题应返回错误")
 	}
 }
 
 // --- GetStats ---
 
-func TestGetStats_WrongQuestion_Empty(t *testing.T) {
-	svc, _ := newWrongQuestionSvc(t)
-	result := svc.GetStats(1)
-	if result == nil {
-		t.Fatal("GetStats 不应返回 nil")
-	}
-}
-
-func TestGetStats_WrongQuestion_WithData(t *testing.T) {
+func TestWrongQuestionListAndStats(t *testing.T) {
 	svc, db := newWrongQuestionSvc(t)
 	testutil.SeedQuestion(t, db, "single_choice", "q1", "A")
 	seedWrongQuestion(t, db, 1, 1, 3)
 	seedWrongQuestion(t, db, 1, 2, 1)
 
+	list, err := svc.GetWrongQuestions(1, 1, 20, "", nil, false, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	result := svc.GetStats(1)
+	if list.Total != result.Total {
+		t.Errorf("列表总数 %v 与统计 %v 不一致", list.Total, result.Total)
+	}
 	if result.Total != 2 {
 		t.Fatalf("总数应为 2, got %v", result.Total)
 	}
@@ -307,14 +281,6 @@ func TestGetStats_WrongQuestion_WithData(t *testing.T) {
 }
 
 // --- ExportWrongQuestions ---
-
-func TestExportWrongQuestions_Empty(t *testing.T) {
-	svc, _ := newWrongQuestionSvc(t)
-	result := svc.ExportWrongQuestions(1)
-	if len(result) != 0 {
-		t.Fatalf("空库导出应 0 条, got %d", len(result))
-	}
-}
 
 func TestExportWrongQuestions_WithData(t *testing.T) {
 	svc, db := newWrongQuestionSvc(t)

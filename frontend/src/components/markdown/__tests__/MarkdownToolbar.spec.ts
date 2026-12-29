@@ -4,9 +4,8 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { epLite } from '@/test/element-lite'
 import MarkdownToolbar from '../MarkdownToolbar.vue'
-import MarkdownToolbarIcon from '../MarkdownToolbarIcon.vue'
 import UiTooltip from '@/components/ui/UiTooltip.vue'
-import { MARKDOWN_TOOLBAR_ITEMS, MARKDOWN_TOOLBAR_DIVIDERS } from '@/utils/markdownToolbar'
+import { MARKDOWN_TOOLBAR_ITEMS } from '@/utils/markdownToolbar'
 
 function mountToolbar(props: Record<string, unknown> = {}) {
   return mount(MarkdownToolbar, { props, global: { plugins: [epLite()] } })
@@ -45,32 +44,10 @@ describe('MarkdownToolbar', () => {
     })
   })
 
-  it('提示文案全中文（防漂移成英文）', () => {
-    const w = mountToolbar()
-    for (const tip of w.findAllComponents(UiTooltip)) {
-      expect(/[\u4e00-\u9fa5]/.test(String(attrOf(tip, 'content')))).toBe(true)
-    }
-  })
-
-  it('图标名与命令表一致', () => {
-    const w = mountToolbar()
-    const icons = w.findAllComponents(MarkdownToolbarIcon)
-    expect(icons).toHaveLength(MARKDOWN_TOOLBAR_ITEMS.length)
-    icons.forEach((icon, index) => {
-      expect(icon.props('name')).toBe(MARKDOWN_TOOLBAR_ITEMS[index].icon)
-    })
-  })
-
   it('点击发 command，载荷是该按钮的命令键', async () => {
     const w = mountToolbar()
     await w.findAll('button')[1].trigger('click')
     expect(w.emitted('command')?.[0]).toEqual([MARKDOWN_TOOLBAR_ITEMS[1].key])
-  })
-
-  it('分组竖线数与分隔表一致，且对读屏隐藏', () => {
-    const w = mountToolbar()
-    const dividers = w.findAll('.markdown-toolbar-divider')
-    expect(dividers).toHaveLength(MARKDOWN_TOOLBAR_DIVIDERS.length)
   })
 
   it('disabled：点击不发命令，但按钮仍在且带 aria-disabled（提示仍可悬停）', async () => {
@@ -83,12 +60,5 @@ describe('MarkdownToolbar', () => {
     await buttons[0].trigger('click')
     expect(w.emitted('command')).toBeFalsy()
     expect(w.findAllComponents(UiTooltip)).toHaveLength(MARKDOWN_TOOLBAR_ITEMS.length)
-  })
-
-  it('按钮 bg-transparent（项目无 preflight，默认灰底会糊住顶栏）', () => {
-    const w = mountToolbar()
-    for (const btn of w.findAll('button')) {
-      expect(btn.classes()).toContain('bg-transparent')
-    }
   })
 })

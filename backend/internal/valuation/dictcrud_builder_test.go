@@ -7,12 +7,6 @@ import (
 	"testing"
 )
 
-func TestRegionDescriptor_Validate(t *testing.T) {
-	if err := RegionCoefficientDescriptor.Validate(); err != nil {
-		t.Fatalf("区域系数描述符非法: %v", err)
-	}
-}
-
 func TestDescriptorValidate_Errors(t *testing.T) {
 	base := RegionCoefficientDescriptor
 

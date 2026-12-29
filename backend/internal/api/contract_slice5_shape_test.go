@@ -20,7 +20,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -79,9 +78,9 @@ func assertSlice5MissingKeys(t *testing.T, label string, body []byte, absent ...
 // assertSlice5Shape 与既有契约测试同形：SQLite 恒绿 + Postgres（真实迁移建表，无 DATABASE_URL 时跳过）。
 func assertSlice5Shape(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	pwd, _ := core.HashPassword("pass1234")
+	pwd, _ := accountContractHash()
 	stu := seedStudent(t, db, "stuSlice5", pwd)
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminSlice5", adminPwd)
 
 	cfg := &config.Config{

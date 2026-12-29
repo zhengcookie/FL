@@ -19,7 +19,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -27,9 +26,9 @@ import (
 
 func assertJobReportContract(t *testing.T, db *gorm.DB) {
 	testutil.SetTestGinMode()
-	pwd, _ := core.HashPassword("admin123")
+	pwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminReport", pwd)
-	stuPwd, _ := core.HashPassword("student123")
+	stuPwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuReport", stuPwd)
 
 	cfg := &config.Config{JWTSecretKey: "report-secret", JWTExpiresHours: 2}

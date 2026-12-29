@@ -105,7 +105,7 @@
 
   /* 字体：font-sans / font-heading / font-code */
   --font-sans: var(--font-body);
-  --font-heading: var(--font-display), var(--font-body);
+  --font-heading: var(--font-display);
   --font-code: var(--font-mono);
 
   /* 圆角：rounded-card / rounded-ctl / rounded-pill */

@@ -15,7 +15,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -23,7 +22,7 @@ import (
 
 func assertRecruiterUsernameContract(t *testing.T, db *gorm.DB) {
 	testutil.SetTestGinMode()
-	pwd, _ := core.HashPassword("admin123")
+	pwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminUser", pwd)
 
 	cfg := &config.Config{JWTSecretKey: "username-secret", JWTExpiresHours: 2}

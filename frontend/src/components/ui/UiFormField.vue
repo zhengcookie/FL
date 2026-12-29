@@ -50,7 +50,7 @@ withDefaults(
   font-weight: 500;
   margin-bottom: 6px;
   color: var(--color-text-secondary, #475569);
-  font-family: var(--font-text, 'Noto Sans SC', sans-serif);
+  font-family: var(--font-text, var(--font-body));
   transition: color var(--duration-base) var(--ease-default);
 }
 /* 控件禁用（如字典未加载完）时标签变灰：:has() 里的 .form-control 是插槽内容，

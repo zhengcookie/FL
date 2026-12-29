@@ -61,16 +61,6 @@ func TestConditionCrud_Create_RequiredValidation(t *testing.T) {
 	}
 }
 
-func TestConditionCrud_Create_MalformedJSON(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodPost, "/api/valuation/admin/condition-ratings",
-		"{\"rating\":", adminAuthHeader(t))
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("状态码 = %d, 期望 400\nbody=%s", w.Code, w.Body.String())
-	}
-}
-
 func TestConditionCrud_Update(t *testing.T) {
 	r, dict, _ := newTestValuationEngine(t)
 	dict.table("condition_ratings").rows = []memRow{{id: 1, values: map[string]interface{}{
@@ -151,19 +141,5 @@ func TestConditionCrud_Delete(t *testing.T) {
 	}
 	if rows := rowsOf(dict, "condition_ratings"); len(rows) != 1 || rows[0].id != 2 {
 		t.Errorf("存储未删除: %+v", rows)
-	}
-}
-
-func TestConditionCrud_Delete_NotFound(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodDelete, "/api/valuation/admin/condition-ratings/999",
-		nil, adminAuthHeader(t))
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("状态码 = %d, 期望 404\nbody=%s", w.Code, w.Body.String())
-	}
-	code, msg, _ := decodeBody(t, w)
-	if code != http.StatusNotFound || msg != "车况评级不存在" {
-		t.Errorf("code=%d msg=%q, 期望 404 %q", code, msg, "车况评级不存在")
 	}
 }

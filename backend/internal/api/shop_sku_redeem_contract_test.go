@@ -21,7 +21,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/points"
 	"forklift-training/internal/security"
@@ -117,7 +116,7 @@ func TestUndeclaredShopSKUCannotBeRedeemed(t *testing.T) {
 // shopRedeemStudent 带余额的学员 + 其 access token。
 func shopRedeemStudent(t *testing.T, db *gorm.DB, cfg *config.Config, account string, balance int) (string, int) {
 	t.Helper()
-	pwd, err := core.HashPassword("student123")
+	pwd, err := studentContractHash()
 	if err != nil {
 		t.Fatalf("hash password failed: %v", err)
 	}

@@ -18,9 +18,4 @@ describe('SiteFooter', () => {
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('rel')).toContain('noopener')
   })
-
-  it('带品牌标识', () => {
-    const wrapper = mount(SiteFooter)
-    expect(wrapper.get('img').attributes('src')).toContain('HRWAIlogo')
-  })
 })

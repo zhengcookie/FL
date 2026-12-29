@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -21,7 +20,7 @@ func TestPointsSentinelStatusMapping(t *testing.T) {
 	t.Parallel()
 	testutil.SetTestGinMode()
 	db := testutil.NewMemoryDB(t)
-	pwd, _ := core.HashPassword("student123")
+	pwd, _ := studentContractHash()
 	student := seedStudent(t, db, "sentinel_stu", pwd)
 
 	cfg := &config.Config{

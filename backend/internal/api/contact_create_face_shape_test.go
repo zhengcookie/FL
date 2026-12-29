@@ -58,10 +58,10 @@ func newContactCreateEnv(t *testing.T) *contactCreateEnv {
 	}
 	r := NewRouter(newContractDeps(t, db, cfg))
 
-	pwd, _ := core.HashPassword("pass1234")
+	pwd, _ := accountContractHash()
 	stu := seedStudent(t, db, "stuCreateShape", pwd)
 
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminCreateShape", adminPwd)
 	adminSess := security.NewSession(cfg.JWTSecretKey, time.Hour, security.CookieConfig{
 		Name: cfg.AuthCookie.Name, Domain: cfg.AuthCookie.Domain, Secure: cfg.AuthCookie.Secure})

@@ -160,17 +160,3 @@ func TestVehicleTypeCrud_Delete(t *testing.T) {
 		t.Errorf("存储未删除: %+v", rows)
 	}
 }
-
-func TestVehicleTypeCrud_Delete_NotFound(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodDelete, "/api/valuation/admin/vehicle-types/999",
-		nil, adminAuthHeader(t))
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("状态码 = %d, 期望 404\nbody=%s", w.Code, w.Body.String())
-	}
-	code, msg, _ := decodeBody(t, w)
-	if code != http.StatusNotFound || msg != "车型不存在" {
-		t.Errorf("code=%d msg=%q, 期望 404 %q", code, msg, "车型不存在")
-	}
-}

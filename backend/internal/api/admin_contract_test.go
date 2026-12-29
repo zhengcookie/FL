@@ -29,8 +29,6 @@ import (
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
-	"forklift-training/internal/valuation"
-
 	"forklift-training/internal/aiassistant"
 	"forklift-training/internal/config"
 	"forklift-training/internal/core"
@@ -38,10 +36,19 @@ import (
 	"forklift-training/internal/security"
 	"forklift-training/internal/storage"
 	"forklift-training/internal/testutil"
+	"forklift-training/internal/valuation"
 )
 
 var adminContractHash = sync.OnceValues(func() (string, error) {
 	return core.HashPassword("admin123")
+})
+
+var studentContractHash = sync.OnceValues(func() (string, error) {
+	return core.HashPassword("student123")
+})
+
+var accountContractHash = sync.OnceValues(func() (string, error) {
+	return core.HashPassword("pass1234")
 })
 
 var ledgerSeedHash = sync.OnceValues(func() (string, error) {

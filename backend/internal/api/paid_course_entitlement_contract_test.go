@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -51,7 +50,7 @@ func TestPaidCourseEntitlementGate(t *testing.T) {
 	}
 	publishChapterForRead(t, db, ch.ChapterID) // #2498：学员读面只认已发布槽
 
-	pwd, _ := core.HashPassword("student123")
+	pwd, _ := studentContractHash()
 	student := seedStudent(t, db, "paid_gate_stu", pwd)
 	if err := db.Model(&model.HrwaiUser{}).Where("id = ?", student.ID).UpdateColumn("points_balance", 500).Error; err != nil {
 		t.Fatalf("预置余额失败: %v", err)

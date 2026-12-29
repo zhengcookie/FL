@@ -20,16 +20,15 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
 )
 
 func assertJobPostingContract(t *testing.T, db *gorm.DB) {
 	testutil.SetTestGinMode()
-	pwd, _ := core.HashPassword("admin123")
+	pwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminJob", pwd)
-	stuPwd, _ := core.HashPassword("student123")
+	stuPwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuJob", stuPwd)
 
 	cfg := &config.Config{JWTSecretKey: "job-posting-secret",

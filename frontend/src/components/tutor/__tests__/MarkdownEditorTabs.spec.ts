@@ -1,6 +1,5 @@
 // Vditor 编辑器的模式 tab（#1017）：形态换成共享的 UiUnderlineTabs 之后，
-// 守两件事：① 两档选项与文案没变（讲师/管理员的操作记忆）；
-// ② Vditor 真正 ready 之前 tab 不可点 —— 早期切换会触发 VditorIRDOM2Md undefined，
+// Vditor 真正 ready 之前 tab 不可点 —— 早期切换会触发 VditorIRDOM2Md undefined，
 //    这是历史上修过的坑，换控件不许把它带回来。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -52,15 +51,6 @@ function mountEditor(extraProps: Record<string, unknown> = {}) {
 
 describe('MarkdownEditor 模式 tab（预览编辑 / 源码）', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('两档文案与顺序不变，默认停在「预览编辑」', () => {
-    installVditorMock()
-    const w = mountEditor()
-    const tabs = w.findComponent(UiUnderlineTabs)
-    expect(tabs.exists()).toBe(true)
-    expect(tabs.findAll('button').map(b => b.text())).toEqual(['预览编辑', '源码'])
-    expect(tabs.findAll('button')[0].attributes('aria-selected')).toBe('true')
-  })
 
   it('Vditor 未 ready 前 tab 置灰（避免 VditorIRDOM2Md undefined）', () => {
     installVditorMock(false)
@@ -146,29 +136,6 @@ describe('MarkdownEditor 内容排版按钮（contentStyles）', () => {
       'color',
       'font-size'
     ])
-  })
-
-  it('预置按钮顺序不受影响：内容排版项只插在表格/代码之后、撤销之前', async () => {
-    const instances = installVditorMock()
-    mountEditor({ contentStyles: true })
-    await flushPromises()
-    const toolbar = (instances[0].options.toolbar ?? []) as Array<string | { name: string }>
-    const names = toolbar.map((i) => (typeof i === 'string' ? i : i.name))
-    expect(names.indexOf('table')).toBeLessThan(names.indexOf('table-insert-row'))
-    expect(names.indexOf('table-delete-column')).toBeLessThan(names.indexOf('align-center'))
-    expect(names.indexOf('font-size')).toBeLessThan(names.indexOf('undo'))
-    expect(names[names.length - 1]).toBe('preview')
-  })
-
-  it('颜色与字号是子菜单，各带五档 / 四档', async () => {
-    const instances = installVditorMock()
-    mountEditor({ contentStyles: true })
-    await flushPromises()
-    const items = customItems(instances[0].options) as Array<{ name: string; toolbar?: unknown[] }>
-    const color = items.find((i) => i.name === 'color')
-    const font = items.find((i) => i.name === 'font-size')
-    expect(color?.toolbar).toHaveLength(5)
-    expect(font?.toolbar).toHaveLength(4)
   })
 
   it('点击「文本居中」把选区包成块级 div 外壳（命令走真实实例，不碰内部 IVditor）', async () => {

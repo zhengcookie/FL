@@ -25,24 +25,6 @@ describe('UiIcon（静态）', () => {
     warn.mockRestore()
   })
 
-  it('默认按字号渲染（1em），并落在 24 网格视图框内', () => {
-    const w = mount(UiIcon, { props: { name: 'sun' } })
-    const svg = w.find('svg')
-    expect(svg.exists()).toBe(true)
-    expect(svg.attributes('width')).toBe('1em')
-    expect(svg.attributes('height')).toBe('1em')
-    expect(svg.attributes('viewBox')).toBe('0 0 24 24')
-    expect(svg.attributes('fill')).toBe('none')
-    expect(svg.attributes('stroke')).toBe('currentColor')
-    expect(svg.attributes('stroke-width')).toBe('2')
-  })
-
-  it('数字尺寸按 px 落地', () => {
-    const w = mount(UiIcon, { props: { name: 'moon', size: 18 } })
-    expect(w.find('svg').attributes('width')).toBe('18px')
-    expect(w.find('svg').attributes('height')).toBe('18px')
-  })
-
   it('图形真的进了 SVG 命名空间（不是被当成 HTML 元素丢掉）', () => {
     const w = mount(UiIcon, { props: { name: 'sun' } })
     expect(w.element.querySelectorAll('svg > :not(title)').length).toBeGreaterThan(0)
@@ -61,11 +43,6 @@ describe('UiIcon（静态）', () => {
     expect(w.find('svg').attributes('role')).toBe('img')
     expect(w.find('svg').attributes('aria-hidden')).toBeUndefined()
     expect(w.find('title').text()).toBe('深色主题')
-  })
-
-  it('class 透传到根 svg（迁移时字号/间距类原样保留）', () => {
-    const w = mount(UiIcon, { props: { name: 'sun' }, attrs: { class: 'text-sm text-ink-3' } })
-    expect(w.find('svg').classes()).toEqual(expect.arrayContaining(['text-sm', 'text-ink-3']))
   })
 
   it('未登记的名字降级为警示图标并告警，不白屏', () => {

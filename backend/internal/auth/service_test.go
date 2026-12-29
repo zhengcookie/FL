@@ -28,35 +28,27 @@ func newAuthSvc(t *testing.T) (*Service, *gorm.DB) {
 
 // --- core.HashPassword / core.VerifyPassword ---
 
-func TestHashPassword_Success(t *testing.T) {
-	hash, err := core.HashPassword("mypassword")
+func TestHashPasswordAndVerify(t *testing.T) {
+	const password = "correct-pwd"
+	hash, err := core.HashPassword(password)
 	if err != nil {
-		t.Fatalf("core.HashPassword 失败: %v", err)
+		t.Fatal(err)
 	}
-	if hash == "" || hash == "mypassword" {
-		t.Fatalf("哈希值不合法: %q", hash)
+	if hash == "" || hash == password {
+		t.Fatal("哈希值不合法")
 	}
-}
-
-func TestHashPassword_DifferentSalt(t *testing.T) {
-	h1, _ := core.HashPassword("same")
-	h2, _ := core.HashPassword("same")
-	if h1 == h2 {
-		t.Fatal("相同密码两次哈希应不同（随机盐）")
+	other, err := core.HashPassword(password)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestVerifyPassword_Correct(t *testing.T) {
-	hash, _ := core.HashPassword("correct-pwd")
-	if !core.VerifyPassword("correct-pwd", hash) {
-		t.Fatal("正确密码应校验通过")
+	if hash == other {
+		t.Error("相同密码两次哈希应不同（随机盐）")
 	}
-}
-
-func TestVerifyPassword_Wrong(t *testing.T) {
-	hash, _ := core.HashPassword("correct-pwd")
+	if !core.VerifyPassword(password, hash) {
+		t.Error("正确密码应校验通过")
+	}
 	if core.VerifyPassword("wrong-pwd", hash) {
-		t.Fatal("错误密码应校验失败")
+		t.Error("错误密码应校验失败")
 	}
 }
 
@@ -68,7 +60,7 @@ func TestVerifyPassword_EmptyHash(t *testing.T) {
 
 // --- HrwaiLogin ---
 
-func TestHrwaiLogin_Success(t *testing.T) {
+func TestHrwaiLogin_ChecksPassword(t *testing.T) {
 	svc, tdb := newAuthSvc(t)
 	hash, _ := core.HashPassword("pwd123")
 	testutil.SeedStudent(t, tdb, "student1", hash)
@@ -83,14 +75,8 @@ func TestHrwaiLogin_Success(t *testing.T) {
 	if result.Token == "" {
 		t.Fatal("token 不应为空")
 	}
-}
 
-func TestHrwaiLogin_WrongPassword(t *testing.T) {
-	svc, tdb := newAuthSvc(t)
-	hash, _ := core.HashPassword("pwd123")
-	testutil.SeedStudent(t, tdb, "student1", hash)
-
-	_, err := svc.HrwaiLogin("acct_student1", "wrong")
+	_, err = svc.HrwaiLogin("acct_student1", "wrong")
 	if err == nil || err.Error() != "账号或密码错误" {
 		t.Fatalf("应返回密码错误, got %v", err)
 	}
@@ -136,7 +122,7 @@ func TestUpdatePassword(t *testing.T) {
 
 // --- AdminLogin ---
 
-func TestAdminLogin_Success(t *testing.T) {
+func TestAdminLogin_ChecksPassword(t *testing.T) {
 	svc, tdb := newAuthSvc(t)
 	hash, _ := core.HashPassword("adminpwd")
 	testutil.SeedAdmin(t, tdb, "admin1", hash)
@@ -148,14 +134,8 @@ func TestAdminLogin_Success(t *testing.T) {
 	if result.Role != "admin" {
 		t.Fatalf("角色应为 admin, got %s", result.Role)
 	}
-}
 
-func TestAdminLogin_WrongPassword(t *testing.T) {
-	svc, tdb := newAuthSvc(t)
-	hash, _ := core.HashPassword("adminpwd")
-	testutil.SeedAdmin(t, tdb, "admin1", hash)
-
-	_, err := svc.AdminLogin("admin1", "wrong")
+	_, err = svc.AdminLogin("admin1", "wrong")
 	if err == nil || err.Error() != "管理员账号或密码错误" {
 		t.Fatalf("应返回管理员账号或密码错误, got %v", err)
 	}
@@ -171,7 +151,7 @@ func TestAdminLogin_NotFound(t *testing.T) {
 
 // --- TutorLogin ---
 
-func TestTutorLogin_Success(t *testing.T) {
+func TestTutorLogin_ChecksPassword(t *testing.T) {
 	svc, tdb := newAuthSvc(t)
 	hash, _ := core.HashPassword("tutorpwd")
 	testutil.SeedTutor(t, tdb, "tutor1", hash)
@@ -183,14 +163,8 @@ func TestTutorLogin_Success(t *testing.T) {
 	if result.Role != "tutor" {
 		t.Fatalf("角色应为 tutor, got %s", result.Role)
 	}
-}
 
-func TestTutorLogin_WrongPassword(t *testing.T) {
-	svc, tdb := newAuthSvc(t)
-	hash, _ := core.HashPassword("tutorpwd")
-	testutil.SeedTutor(t, tdb, "tutor1", hash)
-
-	_, err := svc.TutorLogin("tutor1", "wrong")
+	_, err = svc.TutorLogin("tutor1", "wrong")
 	if err == nil || err.Error() != "讲师账号或密码错误" {
 		t.Fatalf("应返回讲师账号或密码错误, got %v", err)
 	}
@@ -209,7 +183,7 @@ func TestTutorLogin_Disabled(t *testing.T) {
 	}
 }
 
-func TestTutorRegister_Success(t *testing.T) {
+func TestTutorRegister_RejectsDuplicate(t *testing.T) {
 	svc, _ := newAuthSvc(t)
 	result, err := svc.TutorRegister("newtutor", "pwd", "导师")
 	if err != nil {
@@ -218,12 +192,7 @@ func TestTutorRegister_Success(t *testing.T) {
 	if result.Username != "newtutor" {
 		t.Fatalf("注册结果不匹配: %+v", result)
 	}
-}
-
-func TestTutorRegister_Duplicate(t *testing.T) {
-	svc, _ := newAuthSvc(t)
-	_, _ = svc.TutorRegister("dup", "pwd", "t1")
-	_, err := svc.TutorRegister("dup", "pwd", "t2")
+	_, err = svc.TutorRegister("newtutor", "pwd", "t2")
 	if err == nil || err.Error() != "用户名已被注册" {
 		t.Fatalf("应返回用户名已被注册, got %v", err)
 	}
@@ -231,8 +200,8 @@ func TestTutorRegister_Duplicate(t *testing.T) {
 
 // --- EnsureDefaultUsers ---
 
-func TestEnsureDefaultUsers_CreatesDefault(t *testing.T) {
-	svc, _ := newAuthSvc(t)
+func TestEnsureDefaultUsers_CreatesOnce(t *testing.T) {
+	svc, tdb := newAuthSvc(t)
 	if err := svc.EnsureDefaultUsers(); err != nil {
 		t.Fatalf("EnsureDefaultUsers 失败: %v", err)
 	}
@@ -244,15 +213,6 @@ func TestEnsureDefaultUsers_CreatesDefault(t *testing.T) {
 	if result.Username != "tutor" {
 		t.Fatalf("默认导师账号应为 tutor, got %s", result.Username)
 	}
-}
-
-func TestEnsureDefaultUsers_Idempotent(t *testing.T) {
-	svc, tdb := newAuthSvc(t)
-	if err := svc.EnsureDefaultUsers(); err != nil {
-		t.Fatalf("第一次调用失败: %v", err)
-	}
-	var count int64
-	tdb.Model(&model.HrwaiUser{}).Count(&count) // 仅为引用 DB
 	if err := svc.EnsureDefaultUsers(); err != nil {
 		t.Fatalf("第二次调用（幂等）失败: %v", err)
 	}

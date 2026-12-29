@@ -27,7 +27,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/feedback"
 	"forklift-training/internal/forum"
 	"forklift-training/internal/middleware"
@@ -64,10 +63,10 @@ var pngBytes = []byte{
 func newFeedbackEnv(t *testing.T, db *gorm.DB) *feedbackEnv {
 	t.Helper()
 	testutil.SetTestGinMode()
-	stuPwd, _ := core.HashPassword("student123")
+	stuPwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuFeedback", stuPwd)
 	otherStu := seedStudent(t, db, "stuFeedback2", stuPwd)
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminFeedback", adminPwd)
 
 	cfg := &config.Config{JWTSecretKey: "feedback-secret", JWTExpiresHours: 2}

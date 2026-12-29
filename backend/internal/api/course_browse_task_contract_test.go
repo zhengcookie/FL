@@ -23,7 +23,6 @@ import (
 
 	"forklift-training/internal/clock"
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/course"
 	"forklift-training/internal/model"
 	"forklift-training/internal/points"
@@ -86,7 +85,7 @@ func assertCourseBrowseTaskContract(t *testing.T, db *gorm.DB) {
 		DailyLimit: 1, EventType: "future", Description: "占位（测试用）",
 	})
 
-	pwd, _ := core.HashPassword("student123")
+	pwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuBrowse", pwd)
 
 	// 可见课程：已发布 + 已挂载（专业方向与等级都非空，ADR-0058）。

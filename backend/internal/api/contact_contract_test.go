@@ -31,7 +31,7 @@ func TestContactContract_FullFlow(t *testing.T) {
 	r := NewRouter(deps)
 
 	// 学员与简历
-	pwd, _ := core.HashPassword("pass1234")
+	pwd, _ := accountContractHash()
 	stu := seedStudent(t, db, "stuContact", pwd)
 	// 给简历
 	card := model.JobCard{UserID: stu.ID, RealName: "张三丰", ContactPhone: "13800009999", Wechat: "zhang_wx", Region: "江苏苏州精确", ResumeFileURL: "/static/uploads/resumes/a.pdf", Visibility: "open", ExpectedRegions: model.JSONB([]byte(`["江苏苏州"]`))}
@@ -40,7 +40,7 @@ func TestContactContract_FullFlow(t *testing.T) {
 	}
 
 	// 管理员建企业招聘者
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminContact", adminPwd)
 	adminSess := security.NewSession(cfg.JWTSecretKey, time.Hour, security.CookieConfig{Name: cfg.AuthCookie.Name, Domain: cfg.AuthCookie.Domain, Secure: cfg.AuthCookie.Secure})
 	adminToken, _ := adminSess.Issue(admin.AdminID, admin.Username, "admin")

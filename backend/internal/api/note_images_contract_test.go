@@ -27,7 +27,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/forum"
 	"forklift-training/internal/note"
 	"forklift-training/internal/questioninteraction"
@@ -45,7 +44,7 @@ type noteImageEnv struct {
 func newNoteImageEnv(t *testing.T, db *gorm.DB) *noteImageEnv {
 	t.Helper()
 	testutil.SetTestGinMode()
-	pwd, _ := core.HashPassword("student123")
+	pwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuNoteImg", pwd)
 
 	cfg := &config.Config{JWTSecretKey: "note-image-secret", JWTExpiresHours: 2, AuthCookie: config.AuthCookieConfig{Name: "hrwai_token"}}

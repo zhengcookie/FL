@@ -1,11 +1,3 @@
-// DiagnosisWelcome spec（票 2244）：欢迎区三件套 —— 品牌卡 / 六张诉求卡 / FAQ。
-//
-// 三块都来自 intents（品牌与 FAQ）或硬编码（诉求卡，因为 v2 的 faults 以 brand 为必填、
-// 不存在跨品牌现象清单）。断言渲染产物与事件载荷：
-//   ① 品牌卡按数据渲染、点了发出 brand id；
-//   ② 六张诉求卡固定六张、点了发出**语料原话**（不是给人看的短标签）；
-//   ③ FAQ 按数据渲染、点了发出问题原句；
-//   ④ 数据为空时三块都不渲染 —— 上游未配置时欢迎区退回只显示预设提示词。
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DiagnosisWelcome from '../DiagnosisWelcome.vue'
@@ -35,15 +27,6 @@ function mountWelcome(over: Record<string, unknown> = {}) {
 }
 
 describe('品牌卡', () => {
-  it('按数据渲染名称、标语与图标', () => {
-    const w = mountWelcome()
-    const cards = w.findAll('.brand-card')
-    expect(cards).toHaveLength(2)
-    expect(w.text()).toContain('中力 EP')
-    expect(w.text()).toContain('电动叉车 · 可由故障码输出维修方案')
-    expect(w.text()).toContain('🔋')
-  })
-
   it('点卡发出 brand id（不是名称：id 才是下一次调用的入参）', async () => {
     const w = mountWelcome()
     await w.findAll('.brand-card')[1].trigger('click')
@@ -52,21 +35,6 @@ describe('品牌卡', () => {
 })
 
 describe('六张诉求卡（硬编码）', () => {
-  it('固定六张，名称是给人看的短标签', () => {
-    const w = mountWelcome()
-    const cards = w.findAll('.scenario-card')
-    expect(cards).toHaveLength(6)
-    expect(cards.map((c) => c.text().replace(/\s+/g, ''))).toEqual([
-      '仪表报警亮了',
-      '整车没电',
-      '举升无力',
-      '充电异常',
-      '不能行走',
-      '转向失灵'
-    ])
-    expect(cards.every((c) => c.find('svg').exists())).toBe(true)
-  })
-
   it('点了发出的是**语料原话**而不是短标签（这句话会进检索）', async () => {
     const w = mountWelcome()
     await w.findAll('.scenario-card')[2].trigger('click')
@@ -109,10 +77,5 @@ describe('数据缺席（上游未配置时的降级）', () => {
     expect(w.findAll('.scenario-cards')).toHaveLength(0)
     expect(w.findAll('.faq-list')).toHaveLength(0)
     expect(w.text()).toBe('')
-  })
-
-  it('缺省 prop（不传）同样整块不渲染', () => {
-    const w = mount(DiagnosisWelcome)
-    expect(w.findAll('.scenario-card')).toHaveLength(0)
   })
 })

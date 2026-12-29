@@ -6,11 +6,12 @@
  * 而分片墙钟的下限就是最慢的那个包（internal/api）。所以数字只能从 CI 日志来，别手改。
  *
  * 用法：
- *   # 1) 找一次 backend-test 的 job id（两片各一个）
+ *   # 1) 找一次 backend-test 的 job id（每片一个）
  *   gh run view <run> --json jobs --jq '.jobs[] | select(.name|startswith("backend-test")) | .databaseId'
- *   # 2) 把日志取下来（两片的日志**都要**，见下方警告）
+ *   # 2) 把日志取下来（全部分片的日志**都要**，见下方警告）
  *   gh run view --job <id1> --log > /tmp/bt.log
  *   gh run view --job <id2> --log >> /tmp/bt.log
+ *   gh run view --job <id3> --log >> /tmp/bt.log
  *   # 3) 生成（默认只打印，--write 直接写回权重表）
  *   node scripts/gen-go-timings.mjs /tmp/bt.log [--write] [--from "run x / job y"]
  *
@@ -19,8 +20,8 @@
  *   ?   \tpkg\t[no test files]                            ← 没有测试文件的包
  *   \tpkg\t\tcoverage: 0.0% of statements                  ← -coverprofile 下没有测试文件时
  *
- * ⚠️ **只喂一片的日志会让另一片的包全按 defaultSeconds 计权**（每个分片只跑自己的那部分
- * 包），生成出来的表会把分片算歪。两片日志拼起来；包数明显偏少时脚本会告警（不失败，
+ * ⚠️ **只喂一片的日志会让其余片的包全按 defaultSeconds 计权**（每个分片只跑自己的那部分
+ * 包），生成出来的表会把分片算歪。全部分片日志拼起来；包数明显偏少时脚本会告警（不失败，
  * 拼日志是人负责的事）。
  */
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -93,7 +94,7 @@ function main(argv) {
   if (parsed.timed.size < 60) {
     console.error(
       '警告: 只解析到 ' + parsed.timed.size + ' 个含测试的包（历史全量是 65 个）。'
-        + ' 只喂了一片 backend-test 的日志？两片都要拼进来，否则别的片会按 defaultSeconds 计权。'
+        + ' 只喂了一片 backend-test 的日志？全部分片都要拼进来，否则别的片会按 defaultSeconds 计权。'
     )
   }
   const table = buildTable(parsed, { measuredFrom })

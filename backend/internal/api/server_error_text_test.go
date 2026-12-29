@@ -43,7 +43,7 @@ func newServerErrorEnv(t *testing.T) *serverErrorEnv {
 	}
 	r := NewRouter(newContractDeps(t, db, cfg))
 
-	hashed, err := core.HashPassword("seedpass123")
+	hashed, err := ledgerSeedHash()
 	if err != nil {
 		t.Fatalf("哈希种子口令失败: %v", err)
 	}

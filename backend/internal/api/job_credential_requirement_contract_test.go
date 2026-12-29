@@ -20,7 +20,6 @@ import (
 	"gorm.io/gorm"
 
 	"forklift-training/internal/config"
-	"forklift-training/internal/core"
 	"forklift-training/internal/model"
 	"forklift-training/internal/security"
 	"forklift-training/internal/testutil"
@@ -83,9 +82,9 @@ func decodeJobList(t *testing.T, body []byte) jobCredentialList {
 
 func assertJobCredentialRequirementContract(t *testing.T, db *gorm.DB) {
 	testutil.SetTestGinMode()
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminJobCred", adminPwd)
-	stuPwd, _ := core.HashPassword("student123")
+	stuPwd, _ := studentContractHash()
 	stu := seedStudent(t, db, "stuJobCred", stuPwd)
 
 	cfg := &config.Config{JWTSecretKey: "job-credential-secret", JWTExpiresHours: 2}

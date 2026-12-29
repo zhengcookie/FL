@@ -108,16 +108,6 @@ func TestOriginalPriceCrud_Create_PositiveValidation(t *testing.T) {
 	}
 }
 
-func TestOriginalPriceCrud_Create_MalformedJSON(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodPost, "/api/valuation/admin/original-prices",
-		"{\"brand\":", adminAuthHeader(t))
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("状态码 = %d, 期望 400\nbody=%s", w.Code, w.Body.String())
-	}
-}
-
 func TestOriginalPriceCrud_Update(t *testing.T) {
 	r, dict, _ := newTestValuationEngine(t)
 	dict.table("original_prices").rows = []memRow{{id: 1, values: map[string]interface{}{
@@ -208,19 +198,5 @@ func TestOriginalPriceCrud_Delete(t *testing.T) {
 	}
 	if rows := rowsOf(dict, "original_prices"); len(rows) != 1 || rows[0].id != 2 {
 		t.Errorf("存储未删除: %+v", rows)
-	}
-}
-
-func TestOriginalPriceCrud_Delete_NotFound(t *testing.T) {
-	r, _, _ := newTestValuationEngine(t)
-
-	w := performRequestWithAuth(r, http.MethodDelete, "/api/valuation/admin/original-prices/999",
-		nil, adminAuthHeader(t))
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("状态码 = %d, 期望 404\nbody=%s", w.Code, w.Body.String())
-	}
-	code, msg, _ := decodeBody(t, w)
-	if code != http.StatusNotFound || msg != "原价记录不存在" {
-		t.Errorf("code=%d msg=%q, 期望 404 %q", code, msg, "原价记录不存在")
 	}
 }

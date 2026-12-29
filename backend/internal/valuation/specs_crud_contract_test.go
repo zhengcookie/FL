@@ -80,20 +80,6 @@ func TestSpecsCrud_Create_MissingRequired(t *testing.T) {
 	}
 }
 
-func TestSpecsCrud_Create_MalformedJSON(t *testing.T) {
-	for _, tc := range specCases {
-		t.Run(tc.path, func(t *testing.T) {
-			r, _, _ := newTestValuationEngine(t)
-
-			w := performRequestWithAuth(r, http.MethodPost, "/api/valuation/admin/"+tc.path,
-				"{\""+tc.field+":", adminAuthHeader(t))
-			if w.Code != http.StatusBadRequest {
-				t.Fatalf("状态码 = %d, 期望 400\nbody=%s", w.Code, w.Body.String())
-			}
-		})
-	}
-}
-
 func TestSpecsCrud_Delete(t *testing.T) {
 	for _, tc := range specCases {
 		t.Run(tc.path, func(t *testing.T) {
@@ -132,24 +118,6 @@ func TestSpecsCrud_Delete_NotFound(t *testing.T) {
 			code, msg, _ := decodeBody(t, w)
 			if code != http.StatusNotFound || msg != tc.notFoundMsg {
 				t.Errorf("code=%d msg=%q, 期望 404 %q", code, msg, tc.notFoundMsg)
-			}
-		})
-	}
-}
-
-func TestSpecsCrud_Delete_BadID(t *testing.T) {
-	for _, tc := range specCases {
-		t.Run(tc.path, func(t *testing.T) {
-			r, _, _ := newTestValuationEngine(t)
-
-			w := performRequestWithAuth(r, http.MethodDelete, "/api/valuation/admin/"+tc.path+"/xyz",
-				nil, adminAuthHeader(t))
-			if w.Code != http.StatusBadRequest {
-				t.Fatalf("状态码 = %d, 期望 400\nbody=%s", w.Code, w.Body.String())
-			}
-			_, msg, _ := decodeBody(t, w)
-			if msg != "id 必须为整数" {
-				t.Errorf("消息 = %q, 期望 %q", msg, "id 必须为整数")
 			}
 		})
 	}

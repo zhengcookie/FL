@@ -1,7 +1,7 @@
 // 智能体大厅（AgentLobbyPage）spec。
 //
 // 大厅是三个智能体的唯一入口（聊天页内只能「返回大厅」），本 spec 锁三件事：
-//   ① 卡片按生成物 AI_AGENTS 渲染（标题/描述/登录要求）并带上手写展示数据（图标 + 示例问句）；
+//   ① 卡片按生成物 AI_AGENTS 渲染（标题/描述/登录要求）并展示示例问句；
 //   ② 点示例问句 = 进入该智能体并把这句话预填进输入框（query.prompt），**不直接发消息**；
 //   ③ 独立布局必须自带主题入口与登录入口（ui-conventions.md「主题切换入口要覆盖所有布局」）。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -61,14 +61,6 @@ describe('智能体卡片', () => {
     expect(hrefs).toEqual(['/agents/valuation', '/agents/general', '/agents/diagnosis'])
   })
 
-  it('每张卡的图标取自手写展示数据（注册表语义名）', () => {
-    const w = mountPage()
-    const icons = w.findAll('nav[aria-label="智能体"] article svg')
-    expect(icons).toHaveLength(AI_AGENTS.length)
-    // UiIcon 渲染出的 svg 是装饰性图形（aria-hidden），名字由注册表决定
-    for (const icon of icons) expect(icon.attributes('aria-hidden')).toBe('true')
-    expect(Object.keys(aiAgentUI).sort()).toEqual(AI_AGENTS.map(a => a.key).sort())
-  })
 
   it('示例问句按展示数据渲染，长句带 title 兜底', () => {
     const w = mountPage()

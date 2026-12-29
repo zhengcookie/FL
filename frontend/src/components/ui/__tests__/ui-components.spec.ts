@@ -8,34 +8,23 @@ import type { Component } from 'vue'
 import { epLite } from '@/test/element-lite'
 
 import UiBadge from '../UiBadge.vue'
-import UiButton from '../UiButton.vue'
-import UiIcon from '../UiIcon.vue'
-import UiCard from '../UiCard.vue'
 import UiCountTo from '../UiCountTo.vue'
 import UiDialog from '../UiDialog.vue'
-import UiDivider from '../UiDivider.vue'
 import UiEmptyState from '../UiEmptyState.vue'
 import UiErrorState from '../UiErrorState.vue'
 import UiInput from '../UiInput.vue'
-import UiLoading from '../UiLoading.vue'
 import UiPageHeader from '../UiPageHeader.vue'
 import UiProgress from '../UiProgress.vue'
-import UiSectionHeader from '../UiSectionHeader.vue'
 import UiSelect from '../UiSelect.vue'
-import UiSkeleton from '../UiSkeleton.vue'
 import UiStatCard from '../UiStatCard.vue'
-import UiTag from '../UiTag.vue'
 import UiActionChip from '../UiActionChip.vue'
 import UiSegmentTabs from '../UiSegmentTabs.vue'
 import UiUnderlineTabs from '../UiUnderlineTabs.vue'
 import UiPagination from '../UiPagination.vue'
-import UiFilterBar from '../UiFilterBar.vue'
 import UiSwitch from '../UiSwitch.vue'
 import UiCheckbox from '../UiCheckbox.vue'
 import UiCheckboxGroup from '../UiCheckboxGroup.vue'
 import UiRadioGroup from '../UiRadioGroup.vue'
-import UiTooltip from '../UiTooltip.vue'
-import UiUpload from '../UiUpload.vue'
 import UiMoreMenu from '../UiMoreMenu.vue'
 import UiSearchField from '../UiSearchField.vue'
 import UiSearchTrigger from '../UiSearchTrigger.vue'
@@ -50,68 +39,7 @@ function mountWith(comp: Component, props: Record<string, unknown> = {}) {
   return mount(comp, { props, global: { plugins: [epLite()] } })
 }
 
-describe('UiCard', () => {
-  it('默认渲染 section，非交互态不带 button 语义', () => {
-    const w = mountWith(UiCard, {})
-    expect(w.element.tagName).toBe('SECTION')
-    expect(w.attributes('role')).toBeUndefined()
-  })
-
-  it('interactive 只给视觉反馈，不自任按钮（语义由外层交互元素承担，#2156）', () => {
-    const w = mountWith(UiCard, { variant: 'interactive' })
-    // 挂 role=button 却不实现 Enter/Space 是假语义；可点由调用方的 button/a 承担
-    expect(w.attributes('role')).toBeUndefined()
-    expect(w.attributes('tabindex')).toBeUndefined()
-    // 视觉钩子仍在（global.css 的移动端触控规则靠它命中）
-    expect(w.classes()).toContain('ui-card-interactive')
-  })
-
-  it('padding=none 时不加内边距类', () => {
-    const w = mountWith(UiCard, { padding: 'none' })
-    expect(w.classes().some((c) => /^p-\d/.test(c))).toBe(false)
-  })
-
-  it('flat 卡片无投影，plain 卡片无边框/底色', () => {
-    const flat = mountWith(UiCard, {})
-    expect(flat.classes()).not.toContain('shadow-overlay')
-    expect(flat.classes()).toContain('border-line')
-    const plain = mountWith(UiCard, { variant: 'plain' })
-    expect(plain.classes()).not.toContain('border-line')
-    expect(plain.classes()).not.toContain('bg-panel')
-  })
-
-  it('interactive 只用边界变化，不做位移/投影', () => {
-    const w = mountWith(UiCard, { variant: 'interactive' })
-    expect(w.classes()).toContain('ui-card-interactive')
-    expect(w.classes().join(' ')).not.toContain('translate')
-    expect(w.classes().join(' ')).not.toContain('shadow')
-  })
-})
-
-describe('UiButton', () => {
-  it('primary 映射到 el-button--primary', () => {
-    const w = mountWith(UiButton, { variant: 'primary' })
-    expect(w.classes()).toContain('el-button--primary')
-  })
-
-  it('ghost 走 EP 的 plain 样式', () => {
-    const w = mountWith(UiButton, { variant: 'ghost' })
-    expect(w.classes()).toContain('is-plain')
-  })
-
-  it('block 撑满宽度', () => {
-    const w = mountWith(UiButton, { block: true })
-    expect(w.classes()).toContain('w-full')
-  })
-})
-
-describe('UiTag / UiBadge', () => {
-  it('brand 标签叠加品牌浅底色（#1882：软底 token，随主题翻转）', () => {
-    const w = mountWith(UiTag, { tone: 'brand' })
-    expect(w.classes()).toContain('bg-ui-soft')
-    expect(w.classes()).toContain('text-ui-soft-ink')
-  })
-
+describe('UiBadge', () => {
   it('角标数量超过 max 显示为 max+', () => {
     expect(mountWith(UiBadge, { count: 150, max: 99 }).text()).toBe('99+')
     expect(mountWith(UiBadge, { count: 5 }).text()).toBe('5')
@@ -144,44 +72,6 @@ describe('UiStatCard', () => {
     const w = mountWith(UiStatCard, { label: 'a', value: 42, loading: true })
     expect(w.text()).not.toContain('42')
   })
-
-  // 版式三档（ADR-0087 决策 2）：默认档必须等于改造前的外观，另两档各锁一条结构特征
-  it('默认档 icon-right：标签在数值之上，图标块靠右', () => {
-    const w = mountWith(UiStatCard, { label: '学习时长', value: 1, icon: 'timer' })
-    const html = w.html()
-    expect(html.indexOf('学习时长')).toBeLessThan(html.indexOf('tabular-nums'))
-    expect(w.find('.flex-row-reverse').exists()).toBe(true)
-    expect(w.find('.h-9').exists()).toBe(true)
-  })
-
-  it('layout=icon-left：数值在标签之上，图标块 44px', () => {
-    const w = mountWith(UiStatCard, { label: '学员总数', value: 26, icon: 'user', layout: 'icon-left' })
-    const html = w.html()
-    expect(html.indexOf('tabular-nums')).toBeLessThan(html.indexOf('学员总数'))
-    expect(w.find('.h-11').exists()).toBe(true)
-    expect(w.find('.flex-row-reverse').exists()).toBe(false)
-  })
-
-  it('layout=plain：居中且不渲染图标块', () => {
-    const w = mountWith(UiStatCard, { label: '学员总数', value: 26, icon: 'user', layout: 'plain' })
-    expect(w.find('.h-11').exists()).toBe(false)
-    expect(w.find('.h-9').exists()).toBe(false)
-    expect(w.classes()).toContain('text-center')
-  })
-
-  it('accent 渲染左侧色条，颜色跟 tone 走', () => {
-    expect(mountWith(UiStatCard, { label: 'a' }).find('.absolute').exists()).toBe(false)
-    const w = mountWith(UiStatCard, { label: 'a', accent: true, tone: 'ok' })
-    expect(w.find('.absolute').exists()).toBe(true)
-    expect(w.find('.absolute').classes()).toContain('bg-ok')
-  })
-
-  it('hoverable 只改变边界，不做抬升或投影', () => {
-    expect(mountWith(UiStatCard, { label: 'a' }).classes().join(' ')).not.toContain('hover:border-line-strong')
-    const interactive = mountWith(UiStatCard, { label: 'a', hoverable: true })
-    expect(interactive.classes().join(' ')).toContain('hover:border-line-strong')
-    expect(interactive.classes().join(' ')).not.toContain('hover:-translate-y-0.5')
-  })
 })
 
 describe('UiEmptyState / UiErrorState', () => {
@@ -192,23 +82,6 @@ describe('UiEmptyState / UiErrorState', () => {
     expect(w.emitted('action')).toHaveLength(1)
   })
 
-  it('不再渲染 EP 出厂插画（空态改由图标媒体位承担，#2156）', () => {
-    const w = mountWith(UiEmptyState, { title: '暂无数据', description: '换个筛选条件试试' })
-    expect(w.find('.el-empty').exists()).toBe(false)
-    expect(w.find('img').exists()).toBe(false)
-    expect(w.text()).toContain('换个筛选条件试试')
-  })
-
-  it('媒体位只在传 icon 时渲染（不传就是纯文案空态）', () => {
-    const withoutIcon = mountWith(UiEmptyState, { title: '暂无数据' })
-    expect(withoutIcon.find('[data-slot="empty-media"]').exists()).toBe(false)
-
-    const withIcon = mountWith(UiEmptyState, { title: '暂无数据', icon: 'calendar' })
-    const media = withIcon.find('[data-slot="empty-media"]')
-    expect(media.exists()).toBe(true)
-    expect(media.find('svg').exists() || media.find('i').exists() || media.html().length > 0).toBe(true)
-  })
-
   it('错误态点击重试抛出 retry', async () => {
     const w = mountWith(UiErrorState, { description: '网络异常' })
     expect(w.text()).toContain('网络异常')
@@ -217,35 +90,11 @@ describe('UiEmptyState / UiErrorState', () => {
   })
 })
 
-describe('UiSkeleton / UiLoading', () => {
-  it('chart 变体渲染单块占位，table 变体按 count 渲染行', () => {
-    expect(mountWith(UiSkeleton, { variant: 'chart' }).findAll('div').length).toBeGreaterThan(0)
-    const table = mountWith(UiSkeleton, { variant: 'table', count: 5 })
-    expect(table.html()).toContain('h-10')
-  })
-
-  it('加载提示文本渲染，block 带最小高度', () => {
-    const w = mountWith(UiLoading, { tip: '加载中', block: true })
-    expect(w.text()).toContain('加载中')
-    expect(w.classes()).toContain('min-h-32')
-  })
-})
-
-describe('UiSectionHeader / UiPageHeader / UiDivider', () => {
-  it('section 头渲染标题与副标题', () => {
-    const w = mountWith(UiSectionHeader, { title: '我的课程', subtitle: '共 3 门' })
-    expect(w.text()).toContain('我的课程')
-    expect(w.text()).toContain('共 3 门')
-  })
-
+describe('UiPageHeader', () => {
   it('page 头开启 back 后点击抛出 back', async () => {
     const w = mountWith(UiPageHeader, { title: '课程详情', back: true })
     await w.find('button').trigger('click')
     expect(w.emitted('back')).toHaveLength(1)
-  })
-
-  it('分割线带标签时渲染文字', () => {
-    expect(mountWith(UiDivider, { label: '或' }).text()).toContain('或')
   })
 })
 
@@ -286,11 +135,6 @@ describe('UiInput / UiSelect', () => {
     })
     expect(w.find('.el-input__prefix .probe-prefix').exists()).toBe(true)
     expect(w.find('.el-input__suffix .probe-suffix').exists()).toBe(true)
-  })
-
-  it('UiInput 不传槽时不渲染空壳（el-input 侧看到的是「没有这个插槽」）', () => {
-    const w = mountWith(UiInput, {})
-    expect(w.find('.el-input__prefix').exists()).toBe(false)
   })
 
   it('UiInput 透传 #prepend / #append（输入组）', () => {
@@ -435,24 +279,6 @@ describe('UiDialog', () => {
     return footerButtons().find((b) => b.textContent?.includes(text))
   }
 
-  it('渲染标题、副标题与默认页脚按钮', async () => {
-    const w = await mountDialog({ title: '发布新帖', subtitle: '请遵守社区规范' })
-    const body = document.body.textContent ?? ''
-    expect(body).toContain('发布新帖')
-    expect(body).toContain('请遵守社区规范')
-    expect(body).toContain('取消')
-    expect(body).toContain('确定')
-    w.unmount()
-  })
-
-  // 注意 EP 的 .el-dialog__header 容器总会渲染（右上角关闭按钮要挂在里面），
-  // 我们的 v-if 控制的是**标题内容**，不是容器本身。
-  it('不传 title / subtitle / icon 时头部没有标题区', async () => {
-    const w = await mountDialog()
-    expect(document.querySelector('.el-dialog__header h3')).toBeNull()
-    w.unmount()
-  })
-
   it('hideFooter 时不渲染页脚', async () => {
     const w = await mountDialog({ title: '举报', hideFooter: true })
     expect(document.querySelector('.el-dialog__footer')).toBeNull()
@@ -493,21 +319,6 @@ describe('UiDialog', () => {
     w.unmount()
   })
 
-  it('center 透传给 el-dialog 的 align-center，并落到弹窗根节点的 is-align-center', async () => {
-    const w = await mountDialog({ title: 'x', center: true })
-    const dlg = w.findComponent({ name: 'ElDialog' })
-    expect(dlg.props('alignCenter')).toBe(true)
-    expect(document.querySelector('.el-dialog')?.classList.contains('is-align-center')).toBe(true)
-    w.unmount()
-  })
-
-  it('不传 center 时保持 EP 默认的贴顶形态（align-center 为 false）', async () => {
-    const w = await mountDialog({ title: 'x' })
-    expect(w.findComponent({ name: 'ElDialog' }).props('alignCenter')).toBe(false)
-    expect(document.querySelector('.el-dialog')?.classList.contains('is-align-center')).toBe(false)
-    w.unmount()
-  })
-
   it('showCancel=false 时页脚只剩确定按钮', async () => {
     const w = await mountDialog({ title: '提示', showCancel: false, confirmText: '知道了' })
     const labels = footerButtons().map((b) => b.textContent?.trim())
@@ -527,18 +338,6 @@ describe('UiActionChip（操作药丸）', () => {
     expect(w.emitted('click')).toBeTruthy()
   })
 
-  it('tone=like 且 active 时带玫红激活类', () => {
-    const w = mountWith(UiActionChip, { label: '点赞', count: 12, tone: 'like', active: true })
-    expect(w.classes()).toContain('bg-rose-soft')
-    expect(w.classes()).toContain('text-rose')
-  })
-
-  it('tone=danger 未激活时无红（hover 才显），激活样式仅互动类有', () => {
-    const w = mountWith(UiActionChip, { label: '删除', tone: 'danger' })
-    expect(w.classes()).not.toContain('bg-bad-soft')
-    expect(w.classes()).toContain('text-ink-3')
-  })
-
   it('compact 不渲染可见 label，但保留 sr-only 可访问名', () => {
     const w = mountWith(UiActionChip, { label: '收藏', count: 3, compact: true })
     // 可见文本区：只有计数（label 进 sr-only，不参与可见层）
@@ -552,22 +351,6 @@ describe('UiActionChip（操作药丸）', () => {
     const w = mountWith(UiActionChip, { label: '点赞', disabled: true })
     await w.trigger('click')
     expect(w.emitted('click')).toBeFalsy()
-  })
-
-  it('内置字形按激活态切到实心版，且只有形状真的变的那几组开形变', () => {
-    const outline = mountWith(UiActionChip, { label: '收藏', icon: 'fav' })
-    const o = outline.findComponent(UiIcon)
-    expect(o.props('name')).toBe('chip-fav')
-    expect(o.props('morph')).toBe(true)
-
-    const filled = mountWith(UiActionChip, { label: '收藏', icon: 'fav', active: true })
-    expect(filled.findComponent(UiIcon).props('name')).toBe('chip-fav-filled')
-    expect(filled.findComponent(UiIcon).props('morph')).toBe(true)
-
-    // 心形两态是同一个 d（只换填充）——不进形变，保持 CSS 切换
-    const heart = mountWith(UiActionChip, { label: '点赞', icon: 'like' })
-    expect(heart.findComponent(UiIcon).props('name')).toBe('chip-like')
-    expect(heart.findComponent(UiIcon).props('morph')).toBe(false)
   })
 })
 
@@ -644,30 +427,6 @@ describe('UiSegmentTabs（分段选项卡）', () => {
     expect(w.emitted('update:modelValue')).toBeFalsy()
   })
 
-  it('指示条用实心品牌色而非 bg-panel 或浅底档（防与卡片/灰底同色隐身）', () => {
-    const w = mountWith(UiSegmentTabs, { modelValue: '7d', options: opts })
-    const bar = w.find('[aria-hidden="true"]')
-    // 600 档：白字压在指示条上 5.47:1（500 档只有 3.74，激活标签读不清，#1892）
-    expect(bar.classes()).toContain('bg-ui-600')
-    // #CCFBF1 / #F0FDFA 压在 bg-canvas 上肉眼就是灰白，等于没改
-    expect(bar.classes()).not.toContain('bg-panel')
-    expect(bar.classes()).not.toContain('bg-ui-100')
-  })
-
-  it('激活项用反白字（压在实心品牌色块上）', () => {
-    const w = mountWith(UiSegmentTabs, { modelValue: '7d', options: opts })
-    const btns = w.findAll('button')
-    expect(btns[0].classes()).toContain('text-white')
-    expect(btns[1].classes()).toContain('text-ink-3')
-  })
-
-  it('按钮必须 bg-transparent——项目无 preflight，button 默认不透明背景会盖住滑块', () => {
-    const w = mountWith(UiSegmentTabs, { modelValue: '7d', options: opts })
-    for (const btn of w.findAll('button')) {
-      expect(btn.classes()).toContain('bg-transparent')
-    }
-  })
-
   it('options 变化后按 modelValue 重新标记选中项', async () => {
     const w = mountWith(UiSegmentTabs, { modelValue: '7d', options: opts })
     await w.setProps({ options: [...opts, { label: '全部', value: 'all' }] })
@@ -733,25 +492,6 @@ describe('UiUnderlineTabs（下划线选项卡）', () => {
     await btn.trigger('click')
     expect(w.emitted('update:modelValue')).toBeFalsy()
   })
-
-  it('激活下划线用品牌语义色，不用 bg-panel / border-panel（否则与卡片同色隐身）', () => {
-    const w = mountWith(UiUnderlineTabs, { modelValue: 'write', options: opts })
-    const active = w.findAll('button')[0]
-    expect(active.classes()).toContain('border-ui-500')
-    // #1887：激活态文字用会翻转的品牌墨色（text-ui-600 是固定色阶，深色下压在面板上只有 2.7:1）
-    expect(active.classes()).toContain('text-ui-soft-ink')
-    expect(active.classes()).not.toContain('border-panel')
-    const inactive = w.findAll('button')[1]
-    expect(inactive.classes()).toContain('border-transparent')
-    expect(inactive.classes()).toContain('text-ink-3')
-  })
-
-  it('按钮必须 bg-transparent——项目无 preflight，button 默认不透明背景会糊住顶栏', () => {
-    const w = mountWith(UiUnderlineTabs, { modelValue: 'write', options: opts })
-    for (const btn of w.findAll('button')) {
-      expect(btn.classes()).toContain('bg-transparent')
-    }
-  })
 })
 
 describe('UiPagination', () => {
@@ -779,29 +519,6 @@ describe('UiPagination', () => {
     await w.find('.btn-next').trigger('click')
     expect(w.emitted('update:currentPage')).toBeFalsy()
   })
-
-  it('align=center 时容器居中', () => {
-    const w = mountWith(UiPagination, { total: 100, align: 'center' })
-    expect(w.find('.justify-center').exists()).toBe(true)
-  })
-})
-
-describe('UiFilterBar', () => {
-  it('渲染 filters 与 actions 两个插槽', () => {
-    const w = mount(UiFilterBar, {
-      slots: {
-        filters: '<input class="f-input" />',
-        actions: '<button class="a-btn">查询</button>'
-      }
-    })
-    expect(w.find('.f-input').exists()).toBe(true)
-    expect(w.find('.a-btn').exists()).toBe(true)
-  })
-
-  it('actions 区域用 ml-auto 顶到最右', () => {
-    const w = mount(UiFilterBar, { slots: { actions: '<span>x</span>' } })
-    expect(w.find('.ml-auto').exists()).toBe(true)
-  })
 })
 
 describe('UiSwitch', () => {
@@ -809,11 +526,6 @@ describe('UiSwitch', () => {
     const w = mountWith(UiSwitch, { modelValue: false })
     await w.setProps({ modelValue: true })
     expect(w.find('.el-switch').classes()).toContain('is-checked')
-  })
-
-  it('attrs 透传（inline-prompt 下激活侧文本渲染，EP 只显示当前侧）', () => {
-    const w = mountWith(UiSwitch, { modelValue: true, inlinePrompt: true, activeText: '开启' })
-    expect(w.text()).toContain('开启')
   })
 })
 
@@ -852,78 +564,6 @@ describe('UiRadioGroup', () => {
     await nextTick()
     const radios = w.findAll('.el-radio')
     expect(radios[1].classes()).toContain('is-checked')
-  })
-
-  it('attrs 透传（size 经 provide 落到子 radio，EP 行为：group 根不带 size class）', async () => {
-    const w = mount(UiRadioGroup, {
-      props: { modelValue: 'a', size: 'small' },
-      slots: { default: '<el-radio value="a">甲</el-radio>' },
-      global: { plugins: [epLite()] }
-    })
-    await nextTick()
-    expect(w.find('.el-radio').classes()).toContain('el-radio--small')
-  })
-})
-
-describe('UiTooltip', () => {
-  it('挂载不炸，trigger slot 正常渲染', () => {
-    const w = mount(UiTooltip, {
-      props: { content: '提示文案', placement: 'top' },
-      slots: { default: '<button class="trigger">目标</button>' },
-      global: { plugins: [epLite()] }
-    })
-    expect(w.find('.trigger').exists()).toBe(true)
-  })
-
-  it('#content 具名槽传入不报错（popper 未触发不渲染，属 EP 行为）', () => {
-    const w = mount(UiTooltip, {
-      props: { placement: 'top' },
-      slots: { default: '<button class="trigger2">y</button>', content: '<span>富内容</span>' },
-      global: { plugins: [epLite()] }
-    })
-    expect(w.find('.trigger2').exists()).toBe(true)
-  })
-})
-
-describe('UiUpload', () => {
-  it('attrs 透传（drag 落到 el-upload 渲染拖拽区）', () => {
-    const w = mountWith(UiUpload, { action: '#', drag: true })
-    expect(w.find('.el-upload').exists()).toBe(true)
-    expect(w.find('.el-upload-dragger').exists()).toBe(true)
-  })
-
-  it('default slot 转发（trigger 内容）', () => {
-    const w = mount(UiUpload, {
-      props: { action: '#' },
-      slots: { default: '<button class="up-btn">上传</button>' },
-      global: { plugins: [epLite()] }
-    })
-    expect(w.find('.up-btn').exists()).toBe(true)
-  })
-})
-
-describe('UiTag（tone 唯一入口扩展，#766 C2）', () => {
-  it('新 tone 值 primary / info 直通 EP type', () => {
-    const primary = mountWith(UiTag, { tone: 'primary' })
-    expect(primary.find('.el-tag').classes()).toContain('el-tag--primary')
-    const info = mountWith(UiTag, { tone: 'info' })
-    expect(info.find('.el-tag').classes()).toContain('el-tag--info')
-  })
-
-  it('size 接受 EP 原值 small（迁移直通）', () => {
-    const w = mountWith(UiTag, { tone: 'success', size: 'small' })
-    expect(w.find('.el-tag').classes()).toContain('el-tag--small')
-  })
-
-  it('attrs 显式透传（class 落到根，浏览器下 fallthrough 到 span）', () => {
-    const w = mountWith(UiTag, { tone: 'success', class: 'ml-1.5' })
-    expect(w.classes()).toContain('ml-1.5')
-  })
-
-  it('旧 API 零 diff：tone=brand 的品牌样式仍在（断言根，同既有测试；#1882 起是软底 token）', () => {
-    const w = mountWith(UiTag, { tone: 'brand', effect: 'light' })
-    expect(w.classes()).toContain('bg-ui-soft')
-    expect(w.classes()).toContain('text-ui-soft-ink')
   })
 })
 

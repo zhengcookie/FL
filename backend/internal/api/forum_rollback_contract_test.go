@@ -34,7 +34,7 @@ func TestForumRollbackContract(t *testing.T) {
 	if err := db.Create(&answerer).Error; err != nil {
 		t.Fatalf("create answerer: %v", err)
 	}
-	adminPwd, _ := core.HashPassword("admin123")
+	adminPwd, _ := adminContractHash()
 	admin := testutil.SeedAdmin(t, db, "adminRollback", adminPwd)
 	adminSess := security.NewSession(cfg.JWTSecretKey, time.Hour, security.CookieConfig{Name: cfg.AuthCookie.Name})
 	adminToken, _ := adminSess.Issue(admin.AdminID, admin.Username, "admin")
