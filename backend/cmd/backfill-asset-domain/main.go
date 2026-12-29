@@ -78,19 +78,6 @@ type target struct {
 // 新增「URL 形态」的列会被 main_test.go 的覆盖锁判红（按 表.列 判，且核对 text/jsonb 形态）：
 // 要么加进来，要么在豁免表里写明理由。
 var defaultTargets = []target{
-	{Table: "featured_content", Columns: []column{
-		{Name: "cover_image", Kind: kindText},
-		{Name: "content", Kind: kindText},
-		{Name: "docx_url", Kind: kindText},
-		{Name: "summary", Kind: kindText},
-	}},
-	// docx 正文块（#2976）：转换行以原文 URL 为主键，且正文块内的图片与 media 清单都是
-	// featured/docx-media/ 的公开地址——换存储域名时主键与块内链接必须一起改，否则按 URL 找不到转换行。
-	{Table: "featured_docx_conversion", Columns: []column{
-		{Name: "blocks", Kind: kindJSONB},
-		{Name: "docx_url", Kind: kindText},
-		{Name: "media", Kind: kindJSONB},
-	}},
 	{Table: "course", Columns: []column{
 		{Name: "cover_image", Kind: kindText},
 	}},

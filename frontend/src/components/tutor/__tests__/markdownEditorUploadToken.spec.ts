@@ -31,7 +31,7 @@ vi.mock('@/api/auth', () => ({ authApi: { getUserInfo: getUserInfoMock, logout: 
 const vditorCtor = vi.hoisted(() => vi.fn())
 vi.mock('vditor', () => ({ default: vditorCtor }))
 
-const UPLOAD_URL = '/api/admin/featured-content/upload-image'
+const UPLOAD_URL = '/api/tutor/upload-image?chapter_id=1'
 
 interface UploadConfig {
   url?: string

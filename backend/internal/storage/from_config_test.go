@@ -9,7 +9,6 @@ import (
 // TestNewStorageFromConfigPicksDriver 装配根的存储选择只有这一处：driver=r2 走对象存储，其余走本地磁盘。
 //
 // 断言的是**选了哪一档**而不是 r2 实例的内部状态：本用例不该连 Cloudflare（也不该需要凭证）。
-// 而「两个 main 都调同一个构造器」由 backfill-docx-blocks 与 cmd/server 两侧的编译面保证。
 func TestNewStorageFromConfigPicksDriver(t *testing.T) {
 	local, err := NewStorageFromConfig(&config.Config{UploadFolder: "static/uploads"})
 	if err != nil {

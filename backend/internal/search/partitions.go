@@ -11,6 +11,8 @@
 package search
 
 import (
+	"forklift-training/pkg/paging"
+
 	"gorm.io/gorm"
 
 	"forklift-training/internal/course"
@@ -155,49 +157,20 @@ var questionPartition = partitionSpec[model.Question]{
 	},
 }
 
-// ===== 内容精选分区：匹配标题 + 摘要 + 正文；按发布时间倒序（内容时效）=====
-
-const (
-	searchContentTitleHit   = "LOWER(title) LIKE ? ESCAPE '\\'"
-	searchContentSummaryHit = "LOWER(summary) LIKE ? ESCAPE '\\'"
-	searchContentBodyHit    = "LOWER(content) LIKE ? ESCAPE '\\'"
-)
-
-var contentPartition = partitionSpec[model.FeaturedContent]{
-	key: SearchTypeContent,
-	match: func(s *Service, p searchParams) *gorm.DB {
-		return s.db.Model(&model.FeaturedContent{}).
-			Where("("+searchContentTitleHit+" OR "+searchContentSummaryHit+" OR "+searchContentBodyHit+")", p.like, p.like, p.like)
-	},
-	scope: func(s *Service, q *gorm.DB, p searchParams) *gorm.DB {
-		if p.category.Narrowed() {
-			return q.Where("1 = 0")
-		}
-		return featured.ChineseFeaturedScope(q.Where("status = 1"))
-	},
-	selects:   "content_id, title, cover_image, summary, content",
-	titleHit:  searchContentTitleHit,
-	secondary: "COALESCE(published_at, created_at) DESC, content_id DESC",
-	hit: func(s *Service, r *model.FeaturedContent, p searchParams) (string, string) {
-		body := r.Content
-		if body == "" {
-			body = r.Summary
-		}
-		hitField, snippet := hitOf(r.Title, body, p.keyword)
-		if hitField == SearchHitBody && !containsFold(body, p.keyword) {
-			// 同上：命中落在 summary 而正文更长时，片段跟着命中的字段走
-			if s2, ok := snippetAround(r.Summary, p.keyword); ok {
-				snippet = s2
-			}
-		}
-		return hitField, snippet
-	},
-	assemble: func(r model.FeaturedContent, hitField, snippet string) SearchItemDTO {
-		return SearchItemDTO{
-			Type: SearchTypeContent, ID: int64(r.ContentID), Title: r.Title, Cover: r.CoverImage,
-			Summary: textx.Snippet(r.Summary, 80), Snippet: snippet, HitField: hitField,
-		}
-	},
+func searchContent(s *Service, p searchParams) ([]SearchItemDTO, int64, error) {
+	if p.category.Narrowed() {
+		return []SearchItemDTO{}, 0, nil
+	}
+	page, size := paging.ClampMax(p.page, p.pageSize, searchDefaultPageSize, searchMaxPageSize)
+	results, err := featured.NewService().Search(s.db.Statement.Context, p.keyword, page, size)
+	if err != nil {
+		return nil, 0, err
+	}
+	items := make([]SearchItemDTO, 0, len(results.Items))
+	for _, r := range results.Items {
+		items = append(items, SearchItemDTO{Type: SearchTypeContent, ID: int64(r.ID), Title: r.Title, Cover: r.Cover, Summary: r.Summary, Snippet: r.Snippet, HitField: r.HitField})
+	}
+	return items, results.Total, nil
 }
 
 // ===== 论坛主题分区：匹配标题 + 正文 + **回复正文**；时效内容 → 活跃度排序 =====
@@ -252,7 +225,7 @@ var searchPartitions = []searchPartitionRunner{
 	bind(coursePartition),
 	bind(chapterPartition),
 	bind(questionPartition),
-	bind(contentPartition),
+	{key: SearchTypeContent, search: searchContent},
 	bind(topicPartition),
 }
 

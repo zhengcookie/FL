@@ -35,27 +35,20 @@ func TestFavoriteTargetSubqueryShape(t *testing.T) {
 func TestFavoriteFeaturedExcludesEnglish(t *testing.T) {
 	db := testutil.NewMemoryDB(t)
 	svc := NewService(db, zap.NewNop())
-	zh := model.FeaturedContent{Title: "中文精选", Category: "industry", Language: "zh", Status: 1, CreatedAt: testutil.Now()}
-	en := model.FeaturedContent{Title: "English featured", Category: "company", Language: "en", Status: 1, CreatedAt: testutil.Now()}
-	for _, item := range []*model.FeaturedContent{&zh, &en} {
-		if err := db.Create(item).Error; err != nil {
-			t.Fatalf("创建精选内容失败: %v", err)
-		}
-	}
 
-	if _, err := svc.Add(1, FavoriteTargetFeatured, zh.ContentID, questionbank.NewQuestionReadScope(nil)); err != nil {
+	if _, err := svc.Add(1, FavoriteTargetFeatured, 1, questionbank.NewQuestionReadScope(nil)); err != nil {
 		t.Fatalf("中文精选应可收藏: %v", err)
 	}
-	if _, err := svc.Add(1, FavoriteTargetFeatured, en.ContentID, questionbank.NewQuestionReadScope(nil)); !errors.Is(err, ErrFavTargetFeaturedRejected) {
+	if _, err := svc.Add(1, FavoriteTargetFeatured, 2, questionbank.NewQuestionReadScope(nil)); !errors.Is(err, ErrFavTargetFeaturedRejected) {
 		t.Fatalf("英文精选不应进入中文收藏, got %v", err)
 	}
 	if err := db.Create(&model.Favorite{
-		UserID: 1, TargetType: FavoriteTargetFeatured, TargetID: en.ContentID, CreatedAt: testutil.Now(),
+		UserID: 1, TargetType: FavoriteTargetFeatured, TargetID: 2, CreatedAt: testutil.Now(),
 	}).Error; err != nil {
 		t.Fatalf("构造存量英文收藏失败: %v", err)
 	}
 
-	check, err := svc.Check(1, FavoriteTargetFeatured, en.ContentID)
+	check, err := svc.Check(1, FavoriteTargetFeatured, 2)
 	if err != nil || check.Favorited {
 		t.Fatalf("存量英文收藏不应在中文收藏态中报已收藏: %+v err=%v", check, err)
 	}
@@ -64,7 +57,7 @@ func TestFavoriteFeaturedExcludesEnglish(t *testing.T) {
 	if err != nil {
 		t.Fatalf("收藏列表失败: %v", err)
 	}
-	if list.Total != 1 || len(list.Favorites) != 1 || list.Favorites[0].TargetID != zh.ContentID {
+	if list.Total != 1 || len(list.Favorites) != 1 || list.Favorites[0].TargetID != 1 {
 		t.Fatalf("收藏列表应只含中文精选: %+v", list.Favorites)
 	}
 }

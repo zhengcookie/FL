@@ -43,7 +43,6 @@ export type AuthzCapability =
   | 'faq.manage'
   | 'faq.read'
   | 'favorite.manage'
-  | 'featured.manage'
   | 'feedback.manage'
   | 'feedback.submit'
   | 'forum.moderate'

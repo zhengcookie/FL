@@ -57,7 +57,6 @@ func TestAttachmentKey(t *testing.T) {
 		{"未命中前缀", "/static/uploads/featured/a.png", ForumImageDirPrefix, ""},
 		{"投稿文件 local", "/static/uploads/contributions/n.pdf", ContributionFileDirPrefix, "contributions/n.pdf"},
 		{"投稿文件 R2", "https://cdn.example.com/contributions/n.pdf", ContributionFileDirPrefix, "contributions/n.pdf"},
-		{"精选封面", "https://cdn.example.com/featured/cover.png", FeaturedImageDirPrefix, "featured/cover.png"},
 		{"简历工作照", "/static/uploads/resumes/images/p_1.webp", ResumeImageDirPrefix, "resumes/images/p_1.webp"},
 		{"异前缀不误提（resumes 不吞 resumes/images）", "/static/uploads/resumes/a.pdf", ResumeImageDirPrefix, ""},
 	}

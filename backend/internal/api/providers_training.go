@@ -29,7 +29,7 @@ func provideTraining(c *coreSingletons, d *Deps) {
 	d.MaterialSvc = material.NewService(c.db, c.logger)
 	d.SearchSvc = search.NewService(c.db, c.logger)
 	d.FavoriteSvc = favorite.NewService(c.db, c.logger)
-	d.FeaturedSvc = featured.NewService(c.db, c.fileSvc, c.logger)
+	d.FeaturedSvc = featured.NewService()
 	d.ExportSvc = valuation.NewExportService(c.db, c.export, c.logger)
 	d.AuditSvc = audit.NewService(c.db)
 	d.FaqSvc = faq.NewService(c.db, c.logger)

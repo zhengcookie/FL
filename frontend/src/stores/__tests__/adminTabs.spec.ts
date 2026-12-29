@@ -25,10 +25,10 @@ describe('打开与激活', () => {
 
   it('同路由再打开只刷新标题（详情页带出的名字）', () => {
     const s = useAdminTabsStore()
-    s.open(tab('AdminFeaturedContentEdit', '新建精选'))
-    s.open(tab('AdminFeaturedContentEdit', '精选：某标题'))
+    s.open(tab('ExampleEdit', '新建示例'))
+    s.open(tab('ExampleEdit', '示例：某标题'))
     expect(s.tabs).toHaveLength(1)
-    expect(s.tabs[0].title).toBe('精选：某标题')
+    expect(s.tabs[0].title).toBe('示例：某标题')
   })
 })
 
@@ -91,15 +91,6 @@ describe('路由 → 标签（详情页并入所属标签）', () => {
     const s = useAdminTabsStore()
     const t = s.resolveTab(routeOf('AuditLogs'), tabOwnerOf, pageTitleOf)
     expect(t).toMatchObject({ name: 'AuditLogs', title: '审计日志', pinned: false })
-  })
-
-  it('详情页并入其列表页（归属来自描述符的 nav.activeRouteNames）', () => {
-    const owner = tabOwnerOf('AdminFeaturedContentEdit')
-    expect(owner).toBe('AdminFeaturedContentList')
-    const s = useAdminTabsStore()
-    expect(s.resolveTab(routeOf('AdminFeaturedContentEdit'), tabOwnerOf, pageTitleOf)?.name).toBe(
-      'AdminFeaturedContentList'
-    )
   })
 
   it('仪表盘解析为固定页；非管理端工作区不产生标签', () => {

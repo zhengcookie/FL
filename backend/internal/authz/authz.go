@@ -93,7 +93,6 @@ const (
 	CapPositionManage   Capability = "position.manage"   // 岗位字典管理
 	CapCredentialManage Capability = "credential.manage" // 目标证件管理
 	CapContentGenerate  Capability = "content.generate"  // 课程内容 AI 生成
-	CapFeaturedManage   Capability = "featured.manage"   // 内容精选管理
 	CapQuestionReview   Capability = "question.review"   // 题库审核（发布/驳回）
 	// 章节审核（#2499 C9/C10）：队列/快照预览/批量过审驳回与题库审核分开一键——
 	// 管理端「一页一键」（#1639），否则「只给题库审核、不给章节审核」表达不出来。
@@ -181,7 +180,6 @@ var roleCapabilities = map[Capability][]Role{
 	CapPositionManage:     {},
 	CapCredentialManage:   {},
 	CapContentGenerate:    {},
-	CapFeaturedManage:     {},
 	CapQuestionReview:     {},
 	CapChapterReview:      {},
 	CapContributionReview: {},
@@ -224,7 +222,6 @@ var protectedAdminCapabilities = []Capability{
 	CapPositionManage,     // 岗位字典管理
 	CapCredentialManage,   // 目标证件管理
 	CapContentGenerate,    // 课程内容 AI 生成
-	CapFeaturedManage,     // 内容精选管理
 	CapQuestionAuthor,     // 题库作者（与讲师共有）
 	CapQuestionReview,     // 题库审核
 	CapChapterReview,      // 章节审核（#2499 C9/C10）

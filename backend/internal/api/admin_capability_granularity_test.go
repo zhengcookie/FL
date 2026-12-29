@@ -113,7 +113,7 @@ func TestAdminCapabilityGranularity(t *testing.T) {
 			// 课程管理：读得到共享字典（证件列表、目录树）
 			role: "课程管理员", caps: []string{"course.manage"},
 			allow: []string{"/api/admin/courses", "/api/admin/credentials", "/api/admin/catalog/tree"},
-			deny:  []string{"/api/admin/featured-contents"},
+			deny:  []string{"/api/admin/positions"},
 		},
 		{
 			// 岗位字典：目录树是共享只读面，课程列表不是
@@ -127,15 +127,10 @@ func TestAdminCapabilityGranularity(t *testing.T) {
 			deny:  []string{"/api/admin/courses", "/api/admin/positions"},
 		},
 		{
-			role: "精选编辑", caps: []string{"featured.manage"},
-			allow: []string{"/api/admin/featured-contents"},
-			deny:  []string{"/api/admin/courses", "/api/admin/credentials"},
-		},
-		{
-			// 内容生成：生成页要选课程，故课程读面放行；精选与目录树不归它
+			// 内容生成：生成页要选课程，故课程读面放行；目录树不归它
 			role: "内容生成员", caps: []string{"content.generate"},
 			allow: []string{"/api/admin/courses"},
-			deny:  []string{"/api/admin/featured-contents", "/api/admin/catalog/tree"},
+			deny:  []string{"/api/admin/catalog/tree"},
 		},
 		{
 			role: "AI 配置员", caps: []string{"ai_config.manage"},

@@ -101,14 +101,6 @@ describe('管理端工作台与导航', () => {
     wrapper.unmount()
   })
 
-  it('直接访问详情页时展开所属分组并归入列表页签', async () => {
-    const { wrapper } = await mountWorkspace(['featured.manage'], '/admin/featured-content/edit/12')
-    expect(wrapper.get('.nav-group-label.is-active').text()).toBe('内容运营')
-    expect(wrapper.get('.nav-group-label').attributes('aria-expanded')).toBe('true')
-    expect(wrapper.get('[role="tab"]').text()).toBe('内容精选')
-    wrapper.unmount()
-  })
-
   it('统计请求失败时仍可使用任务入口，并能在摘要区重试', async () => {
     const load = vi.spyOn(adminApi, 'getStatistics')
       .mockRejectedValueOnce(new Error('统计加载失败'))

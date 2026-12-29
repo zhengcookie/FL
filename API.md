@@ -673,6 +673,8 @@ multipart/form-data：`file`。响应 200（Vditor 约定结构）。
 
 ## 12. 内容精选（公开）`/api`
 
+FL 转发门户公开阅读接口。管理、发布、正文转换及浏览量由 portal-backstage 负责。
+
 | 方法 | 路径 | 鉴权 | 说明 |
 |---|---|---|---|
 | GET | `/api/featured-contents` | 无 | 内容精选列表（仅已发布；分页+分类+排序过滤，支持最新/热点） |
@@ -1163,54 +1165,6 @@ multipart/form-data：`file`。响应 200：data 为 `{ "url": "/static/uploads/
 **GET /api/admin/ai-feature-bindings**
 
 响应 200（data 为数组）：`[ { "feature_key": "ai_assistant", "feature_label": "AI 助手", "is_multi": false, "config_id": 1, "config_name": "DeepSeek 主配置", "bound_configs": [ { "config_id": 1, "config_name": "...", "model": "..." } ] } ]`
-
-### 16.6 内容精选管理
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/api/admin/featured-contents` | 管理端列表（含草稿与定时中；分页 + 分类 + `state` + `language` + `docx_convert_status` 过滤） |
-| POST | `/api/admin/featured-content` | 新增 |
-| GET | `/api/admin/featured-content/:id` | 管理端详情 |
-| PUT | `/api/admin/featured-content/:id` | 更新 |
-| DELETE | `/api/admin/featured-content/:id` | 删除 |
-| POST | `/api/admin/featured-content/:id/publish` | 发布（可选发布时间；无 body = 立即发布） |
-| POST | `/api/admin/featured-content/upload-image` | 上传封面图 |
-| POST | `/api/admin/featured-content/upload-docx` | 上传 docx 正文文件（multipart `file`，仅 `.docx`，≤ 50MB） |
-| POST | `/api/admin/featured-content/reconvert` | 按 id 重转 Word 正文（单篇 = 一条的批量；异步，回执为 `pending`） |
-
-**`docx_convert_status`（列表过滤，2026-12 / #2980）**：按 Word 正文转换状态筛选，取值 `pending`（转换中）/ `ready`（已就绪）/ `failed`（转换失败），空 = 全部，非法取值 400。**markdown 文章不会命中任何一档**（它们没有转换记录，且 `docx_url` 恒为空串）。这一轴读的是 `featured_docx_conversion` 表（键是原文 URL，不挂 `content_id`），是本域第一条跨表过滤轴；可与其余三轴同时生效。
-
-**POST /api/admin/featured-content/reconvert**：请求体 `{ "content_ids": [1, 2, 3] }`——单篇就是只传一个的批量，没有单独的端点。**去重后 ≤ 200 个**，超过或为空 → 400。响应 200 data 为 `{ "results": [ { "content_id": 1, "docx_convert_status": "pending", "docx_convert_error": "" } ] }`，逐篇一条、顺序与请求一致（去重保序）。**转换是异步的**：回执里的状态恒为 `pending`（此刻状态，不是最终状态），要等结果看列表的转换状态列。`docx_convert_error` 非空即这一篇**没被触发**（内容不存在 / 不是 docx 文章 / 没有关联的 Word 文件 / 写状态失败），此时 `docx_convert_status` 为空——一篇失败不影响其余。
-
-**时间与状态（#1748 / ADR-0076）**
-
-管理端**列表项与详情**都多一列 `scheduled_at`（排期时间，仅定时中非空；编辑器回填靠它区分「定时」与「草稿」）；`state` 取值 `draft`（草稿）/ `scheduled`（定时中）/ `published`（已发布），空 = 全部，非法取值 400。**公开接口不变**：公开列表与详情只返回已发布内容。
-
-**POST /api/admin/featured-content**
-
-请求体：`{ "title": "标题", "category": "news", "language": "zh", "summary": "摘要", "cover_image": "/static/uploads/...", "content": "正文 Markdown", "content_type": "markdown", "docx_url": "", "source": "官网", "status": 1, "sort_order": 1, "published_at": "2026-10-20T09:00:00+08:00" }`
-
-`language` 取值 `zh`（中文，默认）/`en`（英文）/`ru`（俄文）；英文与俄文仅支持 `company` / `industry` / `product` / `news` 四类。
-
-`published_at`（可选，严格 RFC3339，范围 2000-01-01 ～ 现在 + 10 年）决定这次保存落在哪种状态：
-
-| `published_at` | `status` | 结果 |
-|---|---|---|
-| 缺省 | 1 | 立即发布（`published_at` = 现在） |
-| 缺省 | 0 | 草稿（同时取消已有排期） |
-| 过去/当前时刻或空串 `""` | 1 | 补录：按该时刻发布（空串 = 用现在） |
-| 未来时刻 | 1 | 定时：`status` 存 0、`scheduled_at` = 该时刻，到点由守护自动上线 |
-| 任意时刻 | 0 | 400（草稿不排期） |
-
-时间格式不合法或越界 → 400；创建 / 更新都适用同一张表。**空串也算「指定了时间」**——它只在 `status = 1` 下等同于「用现在」，`status = 0` 时与具体时刻同样判 400（草稿不排期）。更新时缺省 `published_at` 且**没有点名 `status`** = 只改内容、排期原样保留；点了 `status` 而没带时间 = 状态落定（转草稿即取消定时）。
-
-`content`（正文）：**Markdown**——标题 / 列表 / 引用 / 代码块 / 图片 / 链接 / **表格**；**不含公式**（移动端不渲染，ADR-0046；表格自 2026-11 起门户与 Web 均渲染）。正文另可用编辑器工具栏插入的**内嵌 HTML**（居中 / 左对齐 / 文字颜色 / 字号 / 图片居中，写法为 `<span style="…">`），这些样式门户与 Web 渲染、移动端退回纯文本。管理端编辑器在越界时给出可见提示，服务端不校验、不阻断。
-
-`content_type`（正文形态，2026-11 / ADR-0046 决定 7）：缺省或 `markdown` = 正文走 `content`；`docx` = 正文是 `docx_url` 指向的**原始 Word 文件**（读者端 docx-preview 渲染、不经 Markdown）。两档之外 → 400。`docx_url` 必须是本站 `featured/docx/` 前缀的附件地址（即由下面的上传端点产生），否则 → 400；`content_type = markdown` 时该字段被忽略并清空。两种形态互斥：落库时按 `content_type` 清空另一列。
-
-**POST /api/admin/featured-content/upload-docx**：multipart/form-data，字段名 `file`；仅接受 `.docx`，单文件 ≤ 50MB。响应 200 data 为 `{ "docx_url": "/static/uploads/featured/docx/<名称>_<毫秒>.docx", "file_name": "<原文文件名>", "file_size": 123456 }`。非 `.docx` 或地址不合法 → 400；超过 50MB → 400。
-
-**POST /api/admin/featured-content/:id/publish**：请求体可选 `{ "published_at": "2026-10-20T09:00:00+08:00" }`。无 body = 立即发布（草稿与定时中都适用，定时项可提前上线）；带未来时刻 = 转为定时中；已发布且无 body 时幂等（不改发布时间）。
 
 ### 16.7 数据导出
 

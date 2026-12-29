@@ -247,7 +247,7 @@ func (h *handler) UploadChapterFile(c *gin.Context) {
 // form 字段：file（图片）、chapter_id（query 或 form 必填，用于按章节分目录存储 images/chapters/<chapterId>/）
 // 返回 Vditor 期望的响应格式：{ msg: "", code: 0, data: { errFiles: [], succMap: { "name": "url" } } }
 // @Summary 上传讲师图文内嵌图片
-// @Description Vditor 编辑器内嵌图上传（需讲师能力与章节认领）；chapter_id 支持 query（Vditor 走 URL）与 form（直接 multipart）两种传递方式，且必填。返回 Vditor 约定的**非统一信封**响应 {msg,code,data:{errFiles,succMap}}（code=0 表示成功），与 /admin/featured-content/upload-image 同一适配器
+// @Description Vditor 编辑器内嵌图上传（需讲师能力与章节认领）；chapter_id 支持 query（Vditor 走 URL）与 form（直接 multipart）两种传递方式，且必填。返回 Vditor 约定的**非统一信封**响应 {msg,code,data:{errFiles,succMap}}（code=0 表示成功）
 // @Tags 讲师端-课程
 // @Accept multipart/form-data
 // @Produce json

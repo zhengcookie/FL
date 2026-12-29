@@ -146,10 +146,6 @@ func TestSearchMatchesCourseDescriptionAndFeaturedBody(t *testing.T) {
 	if err := db.Create(&c).Error; err != nil {
 		t.Fatalf("建课失败: %v", err)
 	}
-	fc := model.FeaturedContent{Title: "无关键词的标题", Summary: "无关键词的摘要", Content: "正文里提到液压系统的保养", Status: 1, CreatedAt: testutil.Now()}
-	if err := db.Create(&fc).Error; err != nil {
-		t.Fatalf("建精选失败: %v", err)
-	}
 
 	coursePage, err := svc.Search("液压", SearchTypeCourse, 1, 20, nil)
 	if err != nil || coursePage.(*SearchPageDTO).Total != 1 {
@@ -280,10 +276,10 @@ func TestSearchFactsAreAnonymousAndZeroResultQueryable(t *testing.T) {
 	if err := db.Order("id DESC").First(&last).Error; err != nil {
 		t.Fatalf("读检索事实失败: %v", err)
 	}
-	if last.SearchType != "" || last.CourseHits != 1 || last.ChapterHits != 1 || last.TotalHits != 2 {
+	if last.SearchType != "" || last.CourseHits != 1 || last.ChapterHits != 1 || last.TotalHits != 3 || last.ContentHits != 1 {
 		t.Fatalf("聚合检索事实的分区命中数不对: %+v", last)
 	}
-	if last.QuestionHits != 0 || last.ContentHits != 0 || last.TopicHits != 0 {
+	if last.QuestionHits != 0 || last.TopicHits != 0 {
 		t.Fatalf("未命中分区的计数应为 0: %+v", last)
 	}
 	// 有命中的词不进零结果列表

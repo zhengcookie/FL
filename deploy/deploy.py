@@ -798,6 +798,7 @@ class Deployer:
         add("JWT_REFRESH_EXPIRES_DAYS", gv("JWT_REFRESH_EXPIRES_DAYS", "7"))
         add("AUTH_COOKIE_NAME", env_val(gv("AUTH_COOKIE_NAME", "hrwai_token")))
         add("AUTH_COOKIE_DOMAIN", env_val(gv("AUTH_COOKIE_DOMAIN")))
+        add("PORTAL_API_URL", env_val(gv("PORTAL_API_URL")))
         add("AI_VALUATION_OUTPUT_FORMAT", env_val(gv("AI_VALUATION_OUTPUT_FORMAT")))
         add("AUTH_COOKIE_SECURE", gv("AUTH_COOKIE_SECURE", "true"))
 

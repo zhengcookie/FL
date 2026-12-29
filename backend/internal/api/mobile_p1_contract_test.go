@@ -73,14 +73,6 @@ func seedP1Env(t *testing.T) (*gin.Engine, *config.Config, int) {
 	if err := db.Create(&draft).Error; err != nil {
 		t.Fatalf("创建草稿题失败: %v", err)
 	}
-	featured := model.FeaturedContent{Title: "液压维保资讯", Summary: "行业液压动态", Status: 1, CreatedAt: testutil.Now()}
-	if err := db.Create(&featured).Error; err != nil {
-		t.Fatalf("创建精选失败: %v", err)
-	}
-	offline := model.FeaturedContent{Title: "下线液压内容", Status: 0, CreatedAt: testutil.Now()}
-	if err := db.Create(&offline).Error; err != nil {
-		t.Fatalf("创建下线精选失败: %v", err)
-	}
 	user := model.HrwaiUser{Account: "acct_p1", Phone: "13800000099", Username: "收藏家", Status: 1, CreatedAt: testutil.Now()}
 	if err := db.Create(&user).Error; err != nil {
 		t.Fatalf("创建用户失败: %v", err)

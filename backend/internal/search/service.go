@@ -329,16 +329,26 @@ func (s *Service) search(keyword, searchType string, page, pageSize int, credent
 	if searchType == "" {
 		// 聚合 = 遍历分区声明表逐区装配（top N + 总数）：响应形状零漂移，加分区只改声明表。
 		sections := make(map[string]SearchSectionDTO, len(searchPartitions))
+		complete := true
 		counts := searchFactCounts{}
 		for _, part := range searchPartitions {
 			items, total, err := part.search(s, newSearchParams(keyword, 1, searchAllSectionLimit, credentialID, category))
 			if err != nil {
-				return nil, err
+				if part.key != SearchTypeContent {
+					return nil, err
+				}
+				if s.logger != nil {
+					s.logger.Warn("门户搜索暂不可用", zap.Error(err))
+				}
+				complete = false
+				items = []SearchItemDTO{}
 			}
 			sections[part.key] = SearchSectionDTO{Items: items, Total: total}
 			counts = counts.set(part.key, total)
 		}
-		s.recordSearchFact(keyword, "", counts)
+		if complete {
+			s.recordSearchFact(keyword, "", counts)
+		}
 		return &SearchAllDTO{
 			Keyword: keyword,
 			Courses: sections[SearchTypeCourse], Chapters: sections[SearchTypeChapter],

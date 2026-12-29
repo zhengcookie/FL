@@ -47,7 +47,7 @@ const props = withDefaults(defineProps<{
   modelValue: string
   placeholder?: string
   height?: number
-  /** 图片上传地址（绝对或相对路径，如 /api/admin/featured-content/upload-image）。
+  /** 图片上传地址（绝对或相对路径，如 /api/tutor/upload-image?chapter_id=1）。
    *  传入后即可在编辑器内直接上传图片到后端，否则图片以 base64 嵌入。 */
   uploadUrl?: string
   /**

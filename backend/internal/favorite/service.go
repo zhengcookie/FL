@@ -155,15 +155,6 @@ func validateFavoriteTarget(db *gorm.DB, targetType string, targetID int, qScope
 		if !visible {
 			return ErrFavTargetQuestionRejected
 		}
-	case FavoriteTargetFeatured:
-		var cnt int64
-		if err := featured.ChineseFeaturedScope(db.Model(&model.FeaturedContent{})).
-			Where("content_id = ? AND status = 1", targetID).Count(&cnt).Error; err != nil {
-			return err
-		}
-		if cnt == 0 {
-			return ErrFavTargetFeaturedRejected
-		}
 	case FavoriteTargetTopic:
 		var cnt int64
 		if err := db.Model(&model.ForumTopic{}).Where("id = ?", targetID).Count(&cnt).Error; err != nil {
@@ -214,12 +205,6 @@ func favoriteTargetsMeta(db *gorm.DB, targetType string, ids []int) map[int]favo
 		db.Select("id, content, image_url").Where("id IN ?", ids).Find(&rows)
 		for _, r := range rows {
 			result[r.ID] = favoriteTargetMeta{Title: textx.Snippet(r.Content, 50), Cover: r.ImageURL, Found: true}
-		}
-	case FavoriteTargetFeatured:
-		var rows []model.FeaturedContent
-		db.Select("content_id, title, cover_image").Where("content_id IN ?", ids).Find(&rows)
-		for _, r := range rows {
-			result[r.ContentID] = favoriteTargetMeta{Title: r.Title, Cover: r.CoverImage, Found: true}
 		}
 	case FavoriteTargetTopic:
 		var rows []model.ForumTopic
@@ -291,7 +276,17 @@ func (s *Service) Add(userID int, targetType string, targetID int, qScope questi
 	if targetID <= 0 {
 		return nil, ErrFavTargetIDInvalid
 	}
-	if err := validateFavoriteTarget(s.db, targetType, targetID, qScope); err != nil {
+	var metas map[int]favoriteTargetMeta
+	if targetType == FavoriteTargetFeatured {
+		var err error
+		metas, err = portalMeta(s.db, []int{targetID})
+		if err != nil {
+			return nil, err
+		}
+		if !metas[targetID].Found {
+			return nil, ErrFavTargetFeaturedRejected
+		}
+	} else if err := validateFavoriteTarget(s.db, targetType, targetID, qScope); err != nil {
 		return nil, err
 	}
 	var existing model.Favorite
@@ -308,7 +303,10 @@ func (s *Service) Add(userID int, targetType string, targetID int, qScope questi
 		}
 	}
 	dto := favoriteToDTO(&existing)
-	if meta, ok := favoriteTargetsMeta(s.db, targetType, []int{targetID})[targetID]; ok {
+	if metas == nil {
+		metas = favoriteTargetsMeta(s.db, targetType, []int{targetID})
+	}
+	if meta, ok := metas[targetID]; ok {
 		// Add / List 两条路径共用同一 meta ⇒ course_id 同口径，零额外查询（#1089 Q2）。
 		dto.Title, dto.Cover, dto.CourseID = meta.Title, meta.Cover, meta.CourseID
 		dto.Company, dto.Region = meta.Company, meta.Region
@@ -380,6 +378,27 @@ func (s *Service) list(userID int, targetType string, page, pageSize int, creden
 	if tagID != nil && targetType != FavoriteTargetQuestion {
 		return nil, ErrFavTagFilterRequiresQuestion
 	}
+	var visible []int
+	var portal map[int]favoriteTargetMeta
+	if targetType == "" || targetType == FavoriteTargetFeatured {
+		var ids []int
+		if err := s.db.Model(&model.Favorite{}).Where("user_id = ? AND target_type = ?", userID, FavoriteTargetFeatured).Pluck("target_id", &ids).Error; err != nil {
+			return nil, err
+		}
+		var err error
+		portal, err = portalMeta(s.db, ids)
+		if err != nil {
+			if targetType == FavoriteTargetFeatured {
+				return nil, err
+			}
+			if s.logger != nil {
+				s.logger.Warn("门户收藏暂不可用", zap.Error(err))
+			}
+		}
+		for id := range portal {
+			visible = append(visible, id)
+		}
+	}
 	// 排序串必须带表前缀：题目标签下钻会给这条查询加 JOIN question_tag_relation，两张表都有
 	// created_at ⇒ 裸名在 SQLite 上直接炸 "ambiguous column name"（PG 会解析到输出列，掩盖问题）。
 	// 同形态血账见 practicemode 的 #1095。
@@ -391,11 +410,10 @@ func (s *Service) list(userID int, targetType string, page, pageSize int, creden
 				q = q.Where("target_type = ?", targetType)
 			}
 			if targetType == FavoriteTargetFeatured || targetType == "" {
-				featuredIDs := featured.ChineseFeaturedScope(s.db.Model(&model.FeaturedContent{})).Where("status = 1").Select("content_id")
 				if targetType == FavoriteTargetFeatured {
-					q = q.Where("target_id IN (?)", featuredIDs)
+					q = q.Where("target_id IN (?)", visible)
 				} else {
-					q = q.Where("(target_type <> ? OR target_id IN (?))", FavoriteTargetFeatured, featuredIDs)
+					q = q.Where("(target_type <> ? OR target_id IN (?))", FavoriteTargetFeatured, visible)
 				}
 			}
 			// 收藏目标的证件分区是**归属分区**（ADR-0056 §2）：读目标自身的证件列，nil = 不分区、看全部。
@@ -429,7 +447,11 @@ func (s *Service) list(userID int, targetType string, page, pageSize int, creden
 		}
 		metas := make(map[string]map[int]favoriteTargetMeta, len(byType))
 		for t, ids := range byType {
-			metas[t] = favoriteTargetsMeta(s.db, t, ids)
+			if t == FavoriteTargetFeatured {
+				metas[t] = portal
+			} else {
+				metas[t] = favoriteTargetsMeta(s.db, t, ids)
+			}
 		}
 		// 题目条目的标签一次批量载入（下钻分组用）；其余类型不查这张关系表。
 		var questionTags map[int][]FavoriteTagDTO
@@ -471,12 +493,17 @@ func (s *Service) Check(userID int, targetType string, targetID int) (*FavoriteC
 	}
 	var row model.Favorite
 	query := s.db.Where("user_id = ? AND target_type = ? AND target_id = ?", userID, targetType, targetID)
-	if targetType == FavoriteTargetFeatured {
-		featuredIDs := featured.ChineseFeaturedScope(s.db.Model(&model.FeaturedContent{})).Where("status = 1").Select("content_id")
-		query = query.Where("target_id IN (?)", featuredIDs)
-	}
 	if err := query.Limit(1).Find(&row).Error; err != nil {
 		return nil, err
+	}
+	if row.FavoriteID > 0 && targetType == FavoriteTargetFeatured {
+		meta, err := portalMeta(s.db, []int{targetID})
+		if err != nil {
+			return nil, err
+		}
+		if !meta[targetID].Found {
+			return &FavoriteCheckDTO{}, nil
+		}
 	}
 	return &FavoriteCheckDTO{Favorited: row.FavoriteID > 0, FavoriteID: row.FavoriteID}, nil
 }
@@ -492,3 +519,15 @@ func favoriteToDTO(f *model.Favorite) FavoriteDTO {
 }
 
 var _ = time.Now
+
+func portalMeta(db *gorm.DB, ids []int) (map[int]favoriteTargetMeta, error) {
+	items, err := featured.NewService().ByIDs(db.Statement.Context, ids)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[int]favoriteTargetMeta, len(items))
+	for _, r := range items {
+		result[r.ID] = favoriteTargetMeta{Title: r.Title, Cover: r.Cover, Found: true}
+	}
+	return result, nil
+}

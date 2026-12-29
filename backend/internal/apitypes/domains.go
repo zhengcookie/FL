@@ -16,8 +16,7 @@
 // 要么往既有业务域里挂进不属于它的路由。将来前端真要消费它们时，再按销账式补登记。
 // 对照：POST /tutor/upload-image 同样是裸信封（Vditor 约定），但它**登记**——因为 Web 真在消费
 // （frontend/src/pages/tutor/TutorChapterEdit.vue 把它作为 Vditor 的上传 URL 直连），
-// 判据是「有无消费方」而不是「是否信封」；NoData 的用法与 master 上
-// /admin/featured-content/upload-image 同一形状的先例一致。
+// 判据是「有无消费方」而不是「是否信封」。
 package apitypes
 
 // Endpoint 生成物头部列出的端点。
@@ -448,8 +447,7 @@ var Domains = []Domain{
 			{Method: "GET", Path: "/tutor/course/{course_id}/chapters"},
 			{Method: "GET", Path: "/tutor/chapter/{chapter_id}"},
 			{Method: "POST", Path: "/tutor/chapter/{chapter_id}/upload"},
-			// 非统一信封：Vditor 约定的 {msg,code,data:{errFiles,succMap}} 裸响应（与
-			// /admin/featured-content/upload-image 同一适配器），无 data 类型可指认。
+			// 非统一信封：Vditor 约定的 {msg,code,data:{errFiles,succMap}} 裸响应，无 data 类型可指认。
 			{Method: "POST", Path: "/tutor/upload-image", NoData: true},
 			{Method: "PUT", Path: "/tutor/chapter/{chapter_id}"},
 			{Method: "POST", Path: "/tutor/chapter/{chapter_id}/submit-review"},
@@ -815,31 +813,14 @@ var Domains = []Domain{
 
 	{
 		Name:  "featured",
-		Title: "内容精选管理端（/api/admin/featured-content*：列表 / 详情 / 增删改 / 发布 / 图片上传 / docx 导入 / 按 id 重转）",
-		// 公开精选端点（/featured-contents、/featured-content/{id}、/featured-content/{id}/view）
-		// 的主要消费者是独立 Nuxt 门户仓（ADR-0001）；**详情**自 ADR-0049 决策 4 起多了一个
-		// 消费者：训练域 Web 的「内容精选详情页」（搜索结果落点），故详情类型与端点在此登记。
+		Title: "门户精选公开阅读",
 		Roots: []string{
 			"featured.FeaturedContentPageResult",
-			"featured.FeaturedContentAdminPageResult", // 管理端列表（#1748 起带 scheduled_at，与公开那份分开）
-			"featured.FeaturedContentAdminDetailDTO",
 			"featured.FeaturedContentDetailDTO",
-			"featured.FeaturedDeleteResult",
-			"featured.FeaturedDocxUploadResult", // docx 导入（2026-11）
-			"featured.FeaturedReconvertResult",  // 按 id 重转（#2980，单篇与批量同一入口）
 		},
 		Endpoints: []Endpoint{
 			{Method: "GET", Path: "/featured-contents"},
 			{Method: "GET", Path: "/featured-content/{id}"},
-			{Method: "GET", Path: "/admin/featured-contents"},
-			{Method: "GET", Path: "/admin/featured-content/{id}"},
-			{Method: "POST", Path: "/admin/featured-content"},
-			{Method: "PUT", Path: "/admin/featured-content/{id}"},
-			{Method: "DELETE", Path: "/admin/featured-content/{id}"},
-			{Method: "POST", Path: "/admin/featured-content/{id}/publish"},
-			{Method: "POST", Path: "/admin/featured-content/upload-image", NoData: true},
-			{Method: "POST", Path: "/admin/featured-content/upload-docx"},
-			{Method: "POST", Path: "/admin/featured-content/reconvert"},
 		},
 	},
 

@@ -39,7 +39,6 @@ export const CAPABILITY_LABELS: Readonly<Record<AuthzCapability, string>> = {
   'feedback.manage': '反馈处置（列表与标记已处理）',
   'feedback.submit': '提交反馈',
   'favorite.manage': '收藏',
-  'featured.manage': '内容精选',
   'forum.moderate': '论坛治理',
   'forum.participate': '论坛参与（发帖/回复/互动）',
   'hrwai_user.manage': '用户管理',

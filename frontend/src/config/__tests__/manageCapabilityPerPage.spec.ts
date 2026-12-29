@@ -8,8 +8,8 @@
 // AuthzCapability（由 config/authz.ts 生成，事实源是 backend/internal/authz/authz.go），
 // 键写错或键被删掉时 npx vue-tsc --noEmit 直接报错——这里不再另写一份键清单。
 import { describe, expect, it } from 'vitest'
-import { pages } from '../pages'
 import { tabOwnerOf } from '../navigation'
+import { pages } from '../pages'
 
 describe('管理端一页一键', () => {
   it('自成标签的管理页能力位两两不同', () => {
@@ -24,11 +24,5 @@ describe('管理端一页一键', () => {
     }
     const shared = [...byCapability.entries()].filter(([, names]) => names.length > 1)
     expect(shared).toEqual([])
-  })
-
-  it('被列表页收编的详情页与列表页共享能力位（不该各自占一个键）', () => {
-    const edit = pages.find(p => p.name === 'AdminFeaturedContentEdit')
-    expect(edit?.capability).toBe('featured.manage')
-    expect(tabOwnerOf('AdminFeaturedContentEdit')).toBe('AdminFeaturedContentList')
   })
 })

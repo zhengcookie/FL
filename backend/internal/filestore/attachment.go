@@ -14,19 +14,14 @@ import (
 const (
 	ForumImageDirPrefix       = "images/forum"        // 论坛图片：上传 + 写面门禁 + 悬空回收
 	AIAssistantImageDirPrefix = "images/ai-assistant" // AI 助手对话图片
-	FeaturedImageDirPrefix    = "featured"            // 内容精选封面与正文内嵌图
-	FeaturedDocxDirPrefix     = "featured/docx"       // 内容精选导入的原始 Word（2026-11）
-	// FeaturedDocxMediaDirPrefix 内容精选 docx 正文块里的文档内图片（#2976，ADR-0114）。
-	// 独立子目录：块里只存 URL，图片不进原文档目录，清理与重转按前缀收窄。
-	FeaturedDocxMediaDirPrefix = "featured/docx-media"
-	ContributionFileDirPrefix  = "contributions"    // 投稿附件文件
-	AvatarImageDirPrefix       = "avatars"          // 头像（走审核队列）
-	ResumeFileDirPrefix        = "resumes"          // 简历 PDF
-	ResumeImageDirPrefix       = "resumes/images"   // 简历工作照与证书原图
-	QuestionImageDirPrefix     = "images/questions" // 题库题目图片
-	ChapterImageDirPrefix      = "images/chapters"  // 章节图文图片（可按章节分目录 images/chapters/<id>）
-	ChapterFileDirPrefix       = "chapters"         // 章节课件附件
-	TutorFileDirPrefix         = "tutor-files"      // 讲师文件库（分片上传，#2494）
+	ContributionFileDirPrefix = "contributions"       // 投稿附件文件
+	AvatarImageDirPrefix      = "avatars"             // 头像（走审核队列）
+	ResumeFileDirPrefix       = "resumes"             // 简历 PDF
+	ResumeImageDirPrefix      = "resumes/images"      // 简历工作照与证书原图
+	QuestionImageDirPrefix    = "images/questions"    // 题库题目图片
+	ChapterImageDirPrefix     = "images/chapters"     // 章节图文图片（可按章节分目录 images/chapters/<id>）
+	ChapterFileDirPrefix      = "chapters"            // 章节课件附件
+	TutorFileDirPrefix        = "tutor-files"         // 讲师文件库（分片上传，#2494）
 	// AppAssetDirPrefix 移动端代码包搬到 cdn 的静态资源（非用户上传、只读直出）。
 	// 不进 IsSiteAttachmentURL 语义（它不是附件），登记在此只为让 cdn 白名单只有一份来源。
 	AppAssetDirPrefix           = "app-assets"
@@ -41,9 +36,6 @@ const (
 var AttachmentDirPrefixes = []string{
 	ForumImageDirPrefix,
 	AIAssistantImageDirPrefix,
-	FeaturedImageDirPrefix,
-	FeaturedDocxDirPrefix,
-	FeaturedDocxMediaDirPrefix,
 	ContributionFileDirPrefix,
 	AvatarImageDirPrefix,
 	ResumeFileDirPrefix,
@@ -58,7 +50,7 @@ var AttachmentDirPrefixes = []string{
 //
 // 与 AttachmentDirPrefixes 分开：后者是「用户上传的附件」，前者是「cdn 白名单要覆盖的面」。
 // 判据 backend/internal/deploy/asset_policy_test.go 逐项断言本清单。
-var CDNServedPrefixes = append([]string{AppAssetDirPrefix}, AttachmentDirPrefixes...)
+var CDNServedPrefixes = append([]string{AppAssetDirPrefix, "featured", "featured/docx", "featured/docx-media"}, AttachmentDirPrefixes...)
 
 // IsSiteAttachmentURL 判断 u 是否为本站在指定前缀下产生的附件 URL。两种形态：
 //   - local：/static/uploads/<prefix>/...

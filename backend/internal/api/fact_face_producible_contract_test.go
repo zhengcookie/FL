@@ -82,10 +82,6 @@ func TestFavoriteErrStatusFacesAreProducible(t *testing.T) {
 	if err := f.db.Create(&offCh).Error; err != nil {
 		t.Fatalf("播种章节失败: %v", err)
 	}
-	draftFeat := model.FeaturedContent{Title: "草稿精选", Category: "industry", Status: 0, Content: "正文", CreatedAt: testutil.Now()}
-	if err := f.db.Create(&draftFeat).Error; err != nil {
-		t.Fatalf("播种精选失败: %v", err)
-	}
 	// 职位支（#2067）：closed 的职位与「不存在」同对待，用它打出 ErrFavTargetJobRejected。
 	recruiter := testutil.SeedRecruiter(t, f.db, "favf_rec", "x")
 	now := testutil.Now()
@@ -101,7 +97,7 @@ func TestFavoriteErrStatusFacesAreProducible(t *testing.T) {
 		{favorite.ErrFavTargetCourseRejected, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "course", "target_id": off.CourseID}, "课程不存在或不可收藏"},
 		{favorite.ErrFavTargetChapterRejected, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "chapter", "target_id": offCh.ChapterID}, "章节不存在或不可收藏"},
 		{favorite.ErrFavTargetQuestionRejected, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "question", "target_id": 999999}, "题目不存在或不可收藏"},
-		{favorite.ErrFavTargetFeaturedRejected, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "featured", "target_id": draftFeat.ContentID}, "内容不存在或不可收藏"},
+		{favorite.ErrFavTargetFeaturedRejected, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "featured", "target_id": 2}, "内容不存在或不可收藏"},
 		{favorite.ErrFavTargetTopicNotFound, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "topic", "target_id": 999999}, "帖子不存在"},
 		{favorite.ErrFavTargetJobRejected, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "job", "target_id": closedJob.ID}, "职位不存在或已停止招聘"},
 		{favorite.ErrFavTargetTypeUnsupported, http.StatusBadRequest, http.MethodPost, "/api/favorites", map[string]any{"target_type": "nope", "target_id": 1}, "收藏类型仅支持"},

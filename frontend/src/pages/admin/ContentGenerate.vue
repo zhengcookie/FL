@@ -288,7 +288,7 @@ loadCourses()
 
 /* .progress-card 容器（底色/圆角/内距/投影）已由 UiCard 承担，从共用规则中拆出 */
 .generate-card {
-  /* 同 FeaturedContentEdit：卡片底色用「表面」token，--color-text-inverse 深色下仍是白 */
+  /* 卡片底色用「表面」token，--color-text-inverse 深色下仍是白 */
   background: var(--color-bg-card);
   border-radius: var(--radius-lg);
   padding: 24px;

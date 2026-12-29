@@ -102,7 +102,6 @@ var nonPositiveFaces = []nonPositiveFaceCase{
 	{name: "DELETE /admin/course/:course_id", who: "admin", method: http.MethodDelete, pathFmt: "/api/admin/course/%s"},
 	{name: "PUT /admin/chapter/:chapter_id", who: "admin", method: http.MethodPut, pathFmt: "/api/admin/chapter/%s", body: map[string]any{"title": "同判改章"}},
 	{name: "PUT /admin/specialty/:id", who: "admin", method: http.MethodPut, pathFmt: "/api/admin/specialty/%s", body: map[string]any{"code": "SAME", "name": "同判方向"}},
-	{name: "GET /admin/featured-content/:id", who: "admin", method: http.MethodGet, pathFmt: "/api/admin/featured-content/%s"},
 	{name: "PUT /admin/hrwai-users/:id/status", who: "admin", method: http.MethodPut, pathFmt: "/api/admin/hrwai-users/%s/status", body: map[string]any{"status": 0}},
 	{name: "PUT /admin/tutor/:id/password", who: "admin", method: http.MethodPut, pathFmt: "/api/admin/tutor/%s/password", body: map[string]any{"password": "validpass123"}},
 	{name: "GET /questions/:question_id/comments", who: "student", method: http.MethodGet, pathFmt: "/api/questions/%s/comments"},

@@ -32,9 +32,9 @@ import (
 
 // courseDomainIDs 本域台账要用的主键。missing 是一个必然不存在的 id。
 type courseDomainIDs struct {
-	course, chapter, file, featuredDraft, featuredPublished int
-	specialty, level                                        int
-	missing                                                 int
+	course, chapter, file int
+	specialty, level      int
+	missing               int
 }
 
 // courseFaceCase 一档要打的请求。
@@ -95,7 +95,7 @@ func tokenFor(t *testing.T, db *gorm.DB, who string) string {
 	return tok
 }
 
-// seedCourseDomain 播种「已发布 + 已挂载」的课程一条、其章节一条、精选草稿与已发布各一条。
+// seedCourseDomain 播种「已发布 + 已挂载」的课程一条、其章节一条。
 // 台账要的只是「有一个真实可寻址的对象」与「有一个必然不存在的 id」，不铺内容。
 func seedCourseDomain(t *testing.T, db *gorm.DB) courseDomainIDs {
 	t.Helper()
@@ -128,19 +128,6 @@ func seedCourseDomain(t *testing.T, db *gorm.DB) courseDomainIDs {
 		t.Fatalf("播种章节文件失败: %v", err)
 	}
 	ids.file = f.FileID
-	for _, it := range []*model.FeaturedContent{
-		{Title: "台账草稿", Category: "industry", Status: 0, Content: "正文", CreatedAt: testutil.Now()},
-		{Title: "台账已发布", Category: "industry", Status: 1, Content: "正文", CreatedAt: testutil.Now()},
-	} {
-		if err := db.Create(it).Error; err != nil {
-			t.Fatalf("播种精选内容失败: %v", err)
-		}
-		if it.Status == 1 {
-			ids.featuredPublished = it.ContentID
-		} else {
-			ids.featuredDraft = it.ContentID
-		}
-	}
 	return ids
 }
 
@@ -194,71 +181,6 @@ var courseDomainFaces = []courseEndpointFaces{
 			{http.StatusBadRequest, courseFaceCase{method: http.MethodDelete, path: func(d courseDomainIDs) string { return "/api/admin/chapter" + badID }}},
 			{http.StatusNotFound, courseFaceCase{method: http.MethodDelete, path: func(d courseDomainIDs) string { return "/api/admin/chapter/" + missingID(d) }}},
 			{http.StatusInternalServerError, courseFaceCase{method: http.MethodDelete, path: func(d courseDomainIDs) string { return "/api/admin/chapter/" + id(d.chapter) }, setup: dropTable("chapter")}},
-		},
-	},
-
-	// ===== 管理端 · 精选内容 =====
-	{
-		name: "POST /admin/featured-content", who: "admin",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPost, path: func(courseDomainIDs) string { return "/api/admin/featured-content" }, body: map[string]any{"title": "", "category": "industry"}}},
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPost, path: func(courseDomainIDs) string { return "/api/admin/featured-content" }, body: map[string]any{"title": "台账稿", "category": "not-a-category"}}},
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPost, path: func(courseDomainIDs) string { return "/api/admin/featured-content" }, body: map[string]any{"title": "台账稿", "category": "industry", "cover_image": "https://evil.example/x.png"}}},
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodPost, path: func(courseDomainIDs) string { return "/api/admin/featured-content" }, body: map[string]any{"title": "台账稿", "category": "industry"}, setup: dropTable("featured_content")}},
-		},
-	},
-	{
-		name: "PUT /admin/featured-content/:id", who: "admin",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPut, path: func(d courseDomainIDs) string { return "/api/admin/featured-content" + badID }, body: map[string]any{"category": "industry"}}},
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPut, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + id(d.featuredDraft) }, body: map[string]any{"category": "not-a-category"}}},
-			{http.StatusNotFound, courseFaceCase{method: http.MethodPut, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + missingID(d) }, body: map[string]any{"category": "industry"}}},
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodPut, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + id(d.featuredDraft) }, body: map[string]any{"category": "industry"}, setup: dropTable("featured_content")}},
-		},
-	},
-	{
-		name: "GET /admin/featured-content/:id", who: "admin",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/admin/featured-content" + badID }}},
-			{http.StatusNotFound, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + missingID(d) }}},
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + id(d.featuredPublished) }, setup: dropTable("featured_content")}},
-		},
-	},
-	{
-		name: "DELETE /admin/featured-content/:id", who: "admin",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodDelete, path: func(d courseDomainIDs) string { return "/api/admin/featured-content" + badID }}},
-			{http.StatusNotFound, courseFaceCase{method: http.MethodDelete, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + missingID(d) }}},
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodDelete, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + id(d.featuredDraft) }, setup: dropTable("featured_content")}},
-		},
-	},
-	{
-		name: "POST /admin/featured-content/:id/publish", who: "admin",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPost, path: func(d courseDomainIDs) string { return "/api/admin/featured-content" + badID + "/publish" }}},
-			{http.StatusNotFound, courseFaceCase{method: http.MethodPost, path: func(d courseDomainIDs) string { return "/api/admin/featured-content/" + missingID(d) + "/publish" }}},
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodPost, path: func(d courseDomainIDs) string {
-				return "/api/admin/featured-content/" + id(d.featuredDraft) + "/publish"
-			}, setup: dropTable("featured_content")}},
-		},
-	},
-	{
-		name: "GET /featured-content/:id", who: "public",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/featured-content" + badID }}},
-			// 未发布也按「不存在」答 404（不泄漏存在性），与第①批台账同一判据。
-			{http.StatusNotFound, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/featured-content/" + id(d.featuredDraft) }}},
-			{http.StatusNotFound, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/featured-content/" + missingID(d) }}},
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodGet, path: func(d courseDomainIDs) string { return "/api/featured-content/" + id(d.featuredPublished) }, setup: dropTable("featured_content")}},
-		},
-	},
-	{
-		name: "POST /featured-content/:id/view", who: "public",
-		cases: []courseDeclaredFace{
-			{http.StatusBadRequest, courseFaceCase{method: http.MethodPost, path: func(d courseDomainIDs) string { return "/api/featured-content" + badID + "/view" }}},
-			{http.StatusNotFound, courseFaceCase{method: http.MethodPost, path: func(d courseDomainIDs) string { return "/api/featured-content/" + missingID(d) + "/view" }}},
-			// 本档就是本批修掉的那处塌缩：IncrementViewCount 曾把「查不动」也塌成「内容不存在」。
-			{http.StatusInternalServerError, courseFaceCase{method: http.MethodPost, path: func(d courseDomainIDs) string { return "/api/featured-content/" + id(d.featuredPublished) + "/view" }, setup: dropTable("featured_content")}},
 		},
 	},
 

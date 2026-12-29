@@ -142,8 +142,8 @@ const GREEN_SOURCES = [
     source: "await client.get('/dictionaries/brands')"
   },
   {
-    name: '已登记端点（前导 base 插值：featured.ts 的 ${baseURL}/...）',
-    source: 'await axios.post(' + tpl(hole('baseURL') + '/admin/featured-content/upload-image') + ', fd)'
+    name: '已登记端点（前导 base 插值：${baseURL}/...）',
+    source: 'await axios.post(' + tpl(hole('baseURL') + '/tutor/upload-image') + ', fd)'
   },
   {
     name: '已登记端点（字符串拼接 + 插值混合）',
