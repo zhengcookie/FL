@@ -1,27 +1,25 @@
 <template>
   <UiPageShell title="错题本">
+    <template #actions><StudentRelatedLinks group="practice" /></template>
     <template #toolbar>
       <UiSelect v-model="categoryId" aria-label="错题历史分类" class="w-[170px]" :options="categoryOptions" />
-      <UiSelect
+      <UiSegmentTabs
         v-model="filterType"
-        placeholder="题型筛选"
-        clearable
-        class="w-[150px]"
         aria-label="题型筛选"
-        :options="[{ label: '单选题', value: 'single_choice' }, { label: '多选题', value: 'multi_choice' }, { label: '判断题', value: 'true_false' }, { label: '故障识图', value: 'fault_image' }, { label: '简答题', value: 'short_answer' }]"
+        :options="[{ label: '全部题型', value: '' }, ...questionTypeOptions]"
       />
       <UiButton @click="toggleSort">
         <UiIcon :name="sortOrder === 'desc' ? 'arrow-down' : 'arrow-up'" class="mr-1" />
         {{ sortOrder === 'desc' ? '最新错误在前' : '最早错误在前' }}
       </UiButton>
-      <UiCheckbox v-model="filterFavorited">收藏</UiCheckbox>
-      <UiCheckbox v-model="filterMultiWrong">错多次</UiCheckbox>
+      <UiCheckbox v-model="filterFavorited">仅收藏</UiCheckbox>
+      <UiCheckbox v-model="filterMultiWrong">多次答错</UiCheckbox>
       <UiButton variant="text" @click="resetFilters">重置筛选</UiButton>
     </template>
 
     <div class="flex flex-wrap items-center gap-2">
       <UiCheckbox :model-value="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll" :disabled="wrongList.length === 0">全选</UiCheckbox>
-      <UiButton :disabled="selectedIds.size === 0" @click="handleBatchRemove">批量移出</UiButton>
+      <UiButton v-if="selectedIds.size > 0" @click="handleBatchRemove">移出所选（{{ selectedIds.size }}）</UiButton>
       <UiButton variant="secondary" :disabled="wrongList.length === 0" @click="handleExport">导出错题</UiButton>
     </div>
 
@@ -49,7 +47,7 @@
         >
           <div class="flex flex-wrap items-center gap-2">
             <UiCheckbox :model-value="selectedIds.has(item.question_id)" @change="(val:boolean)=>toggleSelect(item.question_id, val)" />
-            <UiTag size="small">{{ item.question?.type ? (typeMap as Record<string, string>)[item.question.type] : '' }}</UiTag>
+            <span class="text-sm text-ink-3">{{ item.question?.type ? (typeMap as Record<string, string>)[item.question.type] : '' }}</span>
             <UiTag v-if="item.is_redone" tone="success" size="small">已重做</UiTag>
             <UiIconButton
               :icon="item.favorited ? 'star-filled' : 'star'"
@@ -94,7 +92,7 @@
             </template>
             <template v-else>
               <div class="mb-2 flex items-center gap-2">
-                <UiTag size="small">{{ redoItem.question?.type ? (typeMap as Record<string, string>)[redoItem.question.type] : '' }}</UiTag>
+                <span class="text-sm text-ink-3">{{ redoItem.question?.type ? (typeMap as Record<string, string>)[redoItem.question.type] : '' }}</span>
                 <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleRedoFavorite" />
               </div>
               <QuestionOptionPicker
@@ -153,11 +151,12 @@
 </template>
 
 <script setup lang="ts">
+import StudentRelatedLinks from '@/components/student/StudentRelatedLinks.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { wrongQuestionApi, type WrongQuestionItem, type WrongQuestionCategory } from '@/api/wrongQuestion'
 import { trainingApi, type TrainingCategoryDTO } from '@/api/training'
-import { typeMap } from '@/constants/question'
+import { typeMap, questionTypeOptions } from '@/constants/question'
 import { downloadBlob } from '@/composables/useReportDownload'
 import { formatDateTime } from '@/utils/format'
 import type { Question } from '@/types/question'
@@ -184,6 +183,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 
 

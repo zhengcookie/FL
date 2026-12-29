@@ -77,12 +77,12 @@ describe('我的笔记 列表（#1078）', () => {
     expect(text).toContain('周末复习计划')
   })
 
-  it('题目笔记带可跳题的题目徽标，独立笔记带「独立笔记」标签', async () => {
+  it('保留题目笔记跳转，列表不重复显示独立笔记分类', async () => {
     const w = mountPage()
     await flushPromises()
     // 未装 router 时 RouterLink 被 VTU 桩掉，故断言桩元素上的 to 属性（跳题落点）
     expect(w.html()).toContain('/training/questions/101')
-    expect(w.text()).toContain('独立笔记')
+    expect(w.findAll('li').some(row => row.text().includes('独立笔记'))).toBe(false)
   })
 
   it('渲染更新时间', async () => {

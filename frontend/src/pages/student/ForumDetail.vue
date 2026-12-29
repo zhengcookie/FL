@@ -49,14 +49,10 @@
         </div>
         <div class="topic-body mt-4">
           <div class="topic-title-row mb-3 flex flex-wrap items-center gap-2">
-            <UiTag v-if="topic.category === 'question'" tone="success">问答</UiTag>
-            <UiTag v-else-if="topic.chapter_id" tone="warning">
-              {{ topic.chapter_title || '章节讨论' }}
-            </UiTag>
-            <UiTag v-else tone="neutral">综合</UiTag>
+            <h1 class="topic-title m-0 min-w-0 break-words text-xl font-semibold text-ink">{{ topic.title }}</h1>
             <UiTag v-if="topic.category === 'question' && (topic.accepted_reply_id || topic.solved_at)" tone="success" effect="dark"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
             <UiTag v-else-if="topic.category === 'question'" tone="neutral" effect="plain">求助</UiTag>
-            <h1 class="topic-title m-0 text-xl font-semibold text-ink">{{ topic.title }}</h1>
+            <span v-if="topic.chapter_id" class="text-sm text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
           </div>
           <div v-if="topic.category === 'question' && isTopicOwner && topic.accepted_reply_id" class="accept-actions mb-3">
             <UiButton size="small" @click="handleCancelAccept">取消采纳</UiButton>
@@ -102,7 +98,7 @@
 
       <div class="replies-card mb-4 rounded-card border border-line bg-panel p-5 ">
         <div class="replies-header mb-2 flex items-center justify-between">
-          <h3 class="replies-title m-0 text-base font-semibold text-ink">全部回复（{{ replies.length }}）</h3>
+          <h3 class="replies-title m-0 text-base font-semibold text-ink">全部回复（{{ total }}）</h3>
           <div class="flex items-center gap-2">
             <UiSegmentTabs
               :model-value="replySort"

@@ -1,8 +1,9 @@
 <template>
   <UiPageShell title="职位广场">
+    <template #actions><StudentRelatedLinks group="jobs" /></template>
     <template #toolbar>
     <div class="flex w-full flex-wrap items-center gap-2">
-      <UiSelect v-model="filters.position_id" clearable placeholder="岗位" aria-label="岗位筛选" class="!w-40" @change="applyFilters" :options="(positions).map((p) => ({ label: p.name, value: p.position_id }))" />
+      <UiSelect filterable v-model="filters.position_id" clearable placeholder="岗位" aria-label="岗位筛选" class="!w-40" @change="applyFilters" :options="(positions).map((p) => ({ label: p.name, value: p.position_id }))" />
       <UiInput v-model="filters.region" placeholder="地区" clearable class="!w-32" @change="applyFilters" />
       <UiInput v-model.number="filters.salary_min" placeholder="最低薪资" type="number" clearable class="!w-28" @change="applyFilters" />
       <UiInput v-model.number="filters.salary_max" placeholder="最高薪资" type="number" clearable class="!w-28" @change="applyFilters" />
@@ -28,33 +29,28 @@
         <UiSkeleton v-if="items.length === 0" variant="list" :count="4" />
       </template>
 
-      <!-- #493：响应式方形网格（手机 1 列 → 平板 2-3 列 → 桌面 4 列）。
-           追加走 loadMore，run 不覆盖已累积条目，翻页时旧列表原地保持。 -->
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      <router-link
-        v-for="item in items"
-        :key="String(item.id)"
-        :to="href('JobDetail', { id: String(item.id) })"
-        class="flex aspect-[4/3] flex-col rounded-card border border-line bg-panel p-4 hover:border-ui-200  transition-colors"
-      >
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0 flex-1 text-sm font-semibold text-ink line-clamp-1">{{ item.title }}</div>
-          <!-- #488：状态角标 -->
-          <UiTag v-if="item.apply_state === 'applied'" tone="success" size="small">已投递</UiTag>
-          <UiTag v-else-if="item.apply_state === 'not_hired'" tone="neutral" size="small">未录用</UiTag>
-        </div>
-        <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
-          <span v-if="item.position_name">{{ item.position_name }}</span>
-          <span v-if="item.region">{{ item.region }}</span>
-          <span v-if="item.salary_text">{{ item.salary_text }}</span>
-          <span v-if="item.experience_req">经验：{{ item.experience_req }}</span>
-        </div>
-        <div class="mt-auto pt-2">
-          <div v-if="item.company_name" class="text-xs text-ink-2 truncate">{{ item.company_name }}</div>
-          <div class="mt-1 text-xs text-ink-3">发布于 {{ item.published_at.slice(0, 10) }}</div>
-        </div>
-      </router-link>
-    </div>
+      <div class="divide-y divide-line rounded-card border border-line bg-panel">
+        <router-link
+          v-for="item in items"
+          :key="String(item.id)"
+          :to="href('JobDetail', { id: String(item.id) })"
+          class="grid gap-x-6 gap-y-2 px-4 py-5 transition-colors hover:bg-canvas sm:grid-cols-[minmax(0,1fr)_auto] sm:px-5"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="m-0 min-w-0 break-words text-base font-semibold text-ink">{{ item.title }}</h2>
+            <UiTag v-if="item.apply_state === 'applied'" tone="success" size="small">已投递</UiTag>
+            <UiTag v-else-if="item.apply_state === 'not_hired'" tone="neutral" size="small">未录用</UiTag>
+          </div>
+          <strong class="text-base tabular-nums text-ui-soft-ink sm:text-right">{{ item.salary_text }}</strong>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
+            <span v-if="item.company_name">{{ item.company_name }}</span>
+            <span v-if="item.region">{{ item.region }}</span>
+            <span v-if="item.position_name">{{ item.position_name }}</span>
+            <span v-if="item.experience_req">经验：{{ item.experience_req }}</span>
+          </div>
+          <time class="text-xs text-ink-3 sm:text-right">{{ item.published_at.slice(0, 10) }}</time>
+        </router-link>
+      </div>
     </UiAsyncSection>
 
     <!-- 加载更多（#493）：每批 20，不足一批即到底 -->
@@ -66,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import StudentRelatedLinks from '@/components/student/StudentRelatedLinks.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { href } from '@/config/pages'
 import { jobApi, type JobPosting } from '@/api/job'

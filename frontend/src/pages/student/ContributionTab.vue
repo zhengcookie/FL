@@ -376,7 +376,7 @@ defineExpose({ loadMine })
             </div>
           </div>
                   <template #empty>
-            <UiEmptyState description="暂无学员投稿，快来上传第一份" />
+            <UiEmptyState description="暂无学员投稿" />
                     </template>
           </UiAsyncSection>
       </div>
@@ -411,7 +411,7 @@ defineExpose({ loadMine })
             </div>
           </div>
         </template>
-        <UiEmptyState v-else description="还没有投稿，传一份资料赚积分吧" />
+        <UiEmptyState v-else description="暂无投稿记录" />
       </div>
     </template>
 

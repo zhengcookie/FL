@@ -5,37 +5,46 @@
         <UiSearchField v-model="keyword" aria-label="搜索课程" placeholder="搜索课程" @submit="search" @clear="search('')" />
         <div class="flex flex-wrap items-center gap-2">
           <UiSegmentTabs :model-value="filter ?? 'all'" :options="filterOptions" @update:model-value="selectFilter" />
-          <UiSelect class="w-full sm:ml-auto sm:w-60" aria-label="课程分类" :model-value="categoryId ?? 0"
+          <UiSegmentTabs
+            v-if="categoryOptions.length > 1 && categoryOptions.length <= 5"
+            class="sm:ml-auto"
+            aria-label="课程分类"
+            :model-value="String(categoryId ?? 0)"
+            :options="categoryOptions.map(o => ({ label: o.label, value: String(o.value) }))"
+            @update:model-value="selectCategory(Number($event))"
+          />
+          <UiSelect v-else filterable class="w-full sm:ml-auto sm:w-60" aria-label="课程分类" :model-value="categoryId ?? 0"
             :options="categoryOptions" @update:model-value="selectCategory" />
         </div>
       </div>
     </template>
 
     <section v-if="personal?.courses.length || recent" class="flex flex-col gap-3" aria-label="个人学习">
-      <h2 class="m-0 font-heading text-base font-semibold text-ink">我的课程</h2>
-      <div class="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <h2 class="m-0 font-heading text-lg font-semibold text-ink">我的课程</h2>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <RouterLink v-if="recent" :to="detail(recent.course_id, true)" @click.capture="remember"
-          class="flex min-h-40 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-line-strong">
-          <span class="text-xs font-medium text-ui-soft-ink">继续学习</span>
+          class="flex min-h-40 min-w-0 flex-col gap-2 rounded-card bg-ui-soft p-5 text-ink no-underline sm:col-span-2">
           <strong class="m-0 line-clamp-2 break-all text-sm font-semibold" :title="recent.course_name">{{ recent.course_name }}</strong>
-          <span class="mt-auto truncate text-xs text-ink-2">{{ recent.last_chapter_title }}</span>
+          <span class="truncate text-sm text-ink-2">{{ recent.last_chapter_title }}</span>
           <div class="flex items-center gap-2 text-xs text-ink-2">
             <div class="h-1.5 flex-1 overflow-hidden rounded-ctl bg-canvas">
-              <div class="h-full rounded-ctl bg-ui-accent-600" :style="{ width: recent.progress + '%' }" />
+              <div class="h-full rounded-ctl bg-ui-600" :style="{ width: recent.progress + '%' }" />
             </div>
             {{ Math.round(recent.progress) }}%
           </div>
+          <span class="mt-auto flex items-center gap-2 text-sm font-semibold text-ui-soft-ink">继续学习 <UiIcon name="arrow-right" /></span>
         </RouterLink>
         <RouterLink v-for="item in otherCourses" :key="item.course_id" :to="detail(item.course_id, true)" @click.capture="remember"
-          class="flex min-h-40 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-line-strong">
-          <UiIcon name="book-open" :size="24" class="my-2 text-ui-soft-ink" />
+          class="flex min-w-0 flex-col gap-2 text-ink no-underline hover:text-ui-soft-ink">
+          <img v-if="item.cover && !failedImages.has(item.cover)" :src="item.cover" loading="lazy" alt="" class="h-24 w-full rounded-card object-cover" @error="failedImages.add(item.cover)" />
+          <span v-else class="grid h-24 place-items-center rounded-card bg-canvas text-ui-soft-ink"><UiIcon name="book-open" :size="28" /></span>
           <strong class="m-0 line-clamp-2 break-all text-sm font-semibold" :title="item.course_name">{{ item.course_name }}</strong>
-          <span class="mt-auto text-xs text-ink-2">已学 {{ item.completed_chapters }} / {{ item.total_chapters }} 章</span>
+          <span v-if="item.total_chapters > 0" class="mt-auto text-xs text-ink-2">已学 {{ item.completed_chapters }} / {{ item.total_chapters }} 章</span>
         </RouterLink>
       </div>
     </section>
     <section v-else-if="picks.length" class="grid gap-4 sm:grid-cols-2" aria-label="课程推荐">
-      <div v-for="group in picks" :key="group.title" class="rounded-card border border-line bg-panel p-4">
+      <div v-for="group in picks" :key="group.title" class="border-b border-line pb-4">
         <h2 class="m-0 mb-2 font-heading text-sm font-semibold text-ink">{{ group.title }}</h2>
         <RouterLink v-for="item in group.items" :key="item.course_id" :to="detail(item.course_id)" @click.capture="remember"
           class="flex items-center gap-3 py-2 text-sm text-ink-2 no-underline hover:text-ink">
@@ -49,13 +58,14 @@
       <template #empty>
         <UiList empty empty-text="暂无课程，可切换分类或稍后再试" />
       </template>
-      <div class="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
+        <h2 class="col-span-full m-0 text-lg font-semibold text-ink">{{ term ? '搜索结果' : '课程目录' }}</h2>
         <RouterLink v-for="item in courses" :key="item.course_id" :to="detail(item.course_id)" @click.capture="remember"
-          class="flex min-h-48 min-w-0 flex-col gap-2 overflow-hidden rounded-card border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-line-strong">
+          class="group flex min-w-0 flex-col gap-2 text-ink no-underline">
           <img v-if="item.cover_image && !failedImages.has(item.cover_image)" :src="item.cover_image" loading="lazy" alt=""
-            class="-mx-4 -mt-4 h-22 w-[calc(100%+2rem)] max-w-none object-cover" @error="failedImages.add(item.cover_image)" />
-          <UiIcon v-else name="book-open" :size="24" class="my-2 text-ui-soft-ink" />
-          <h2 class="m-0 line-clamp-2 break-all text-sm font-semibold" :title="item.name">{{ item.name }}</h2>
+            class="aspect-video w-full rounded-card object-cover" @error="failedImages.add(item.cover_image)" />
+          <span v-else class="grid h-20 place-items-center rounded-card bg-canvas text-ui-soft-ink"><UiIcon name="book-open" :size="32" /></span>
+          <h3 class="m-0 line-clamp-2 break-all text-base font-semibold group-hover:text-ui-soft-ink" :title="item.name">{{ item.name }}</h3>
           <span v-if="item.points_price" class="mt-auto text-xs text-ink-2">{{ item.points_price }} 积分解锁</span>
         </RouterLink>
       </div>

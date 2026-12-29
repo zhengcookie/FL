@@ -31,7 +31,7 @@ describe('学员课程目录', () => {
       expect(card.find('.cc-cover-placeholder').exists()).toBe(false)
       expect(wrapper.get('a[href="/training/course/18#learn-0"]').text()).toContain('已学课程')
 
-      wrapper.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 5)
+      await wrapper.get('[aria-label="课程分类"]').findAll('button').find(button => button.text() === '安全')!.trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.query.category_id).toBe('5')
       expect(courseApi.getPublicCourses).toHaveBeenLastCalledWith({ category_id: 5, page: 1, filter: undefined })

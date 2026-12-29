@@ -159,6 +159,7 @@ describe('详情页回复分页（#854）', () => {
 
     const wrapper = await mountDetail()
     expect(wrapper.findAll('.reply-item').length).toBe(20)
+    expect(wrapper.get('.replies-title').text()).toBe('全部回复（25）')
 
     const more = wrapper.findAll('button').find((b) => b.text().includes('加载更多'))
     expect(more).toBeTruthy()

@@ -1,5 +1,6 @@
 <template>
   <UiPageShell v-if="!mode" title="题库练习">
+    <template #actions><StudentRelatedLinks group="practice" /></template>
     <template #toolbar>
       <UiButton variant="ghost" :aria-expanded="showHistory" @click="showHistory = !showHistory">
         {{ showHistory ? '收起练习记录' : '练习记录与统计' }}
@@ -17,7 +18,7 @@
 
     <PracticeHistoryPanel v-if="showHistory" />
 
-    <div class="rounded-card border border-line bg-panel p-4">
+    <div class="bg-canvas px-5 py-4 rounded-card">
       <UiStatStrip
         :columns="3"
         aria-label="练习统计"
@@ -29,8 +30,8 @@
       />
     </div>
 
-    <div class="overflow-hidden rounded-card border border-line bg-panel">
-      <section class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+    <div class="overflow-hidden">
+      <section class="flex flex-wrap items-center gap-3 rounded-card bg-ui-soft px-4 py-6 sm:px-5">
         <UiIcon name="arrow-up-down" :size="18" class="shrink-0 text-ui-soft-ink" aria-hidden="true" />
         <h2 class="m-0 min-w-0 flex-1 font-heading text-base font-semibold text-ink">顺序练习</h2>
         <UiButton
@@ -44,37 +45,36 @@
       </section>
 
       <ul class="m-0 flex list-none flex-col p-0">
-        <li class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+        <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] border-b border-line px-4 py-5">
+          <div class="flex min-w-0 items-center gap-2">
             <UiIcon name="wand-sparkles" :size="18" class="shrink-0 text-ink-3" aria-hidden="true" />
             <h3 class="m-0 min-w-0 font-heading text-sm font-semibold text-ink">随机练习</h3>
           </div>
-          <UiSelect
-            v-model="randomCount"
-            size="small"
+          <UiSegmentTabs
+            class="col-span-full row-start-2 w-fit lg:col-auto lg:row-auto"
+            :model-value="String(randomCount)"
             aria-label="随机练习每次题量"
-            class="w-[110px]"
-            :options="randomCountOptions.map((o) => ({ label: o.label, value: o.value }))"
+            :options="randomCountOptions.map(o => ({ label: o.label, value: String(o.value) }))"
+            @update:model-value="randomCount = Number($event)"
           />
-          <UiButton :loading="launching" :disabled="!categoryId" @click="beginPractice('free', 'random', randomCount)">
+          <UiButton class="col-start-2 row-start-1 lg:col-start-3" :loading="launching" :disabled="!categoryId" @click="beginPractice('free', 'random', randomCount)">
             开始练习
           </UiButton>
         </li>
 
-        <li class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+        <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] border-b border-line px-4 py-5">
+          <div class="flex min-w-0 items-center gap-2">
             <UiIcon name="funnel" :size="18" class="shrink-0 text-ink-3" aria-hidden="true" />
             <h3 class="m-0 min-w-0 font-heading text-sm font-semibold text-ink">专项练习</h3>
           </div>
-          <UiSelect
-            v-model="specialType"
-            size="small"
-            placeholder="选择题型"
+          <UiSegmentTabs
+            class="col-span-full row-start-2 w-fit lg:col-auto lg:row-auto"
+            :model-value="specialType"
             aria-label="专项练习题型"
-            class="w-[130px]"
-            :options="questionTypeOptions.map((o) => ({ label: o.label, value: o.value }))"
+            :options="questionTypeOptions"
+            @update:model-value="specialType = $event as QuestionType"
           />
-          <UiButton
+          <UiButton class="col-start-2 row-start-1 lg:col-start-3"
             :loading="launching"
             :disabled="!categoryId || !specialType"
             @click="beginPractice('free', 'special:' + specialType)"
@@ -83,8 +83,8 @@
           </UiButton>
         </li>
 
-        <li class="flex flex-wrap items-center gap-3 px-4 py-3">
-          <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+        <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] px-4 py-5">
+          <div class="flex min-w-0 items-center gap-2">
             <UiIcon name="bookmark" :size="18" class="shrink-0 text-ink-3" aria-hidden="true" />
             <h3 class="m-0 min-w-0 font-heading text-sm font-semibold text-ink">标签练习</h3>
           </div>
@@ -94,12 +94,12 @@
             filterable
             placeholder="选择标签"
             aria-label="标签练习考点标签"
-            class="w-[130px]"
+            class="col-span-full row-start-2 w-full lg:col-auto lg:row-auto lg:w-[180px]"
             :loading="tagsLoading"
             :options="tags.map(tag => ({ label: tag.name, value: tag.id }))"
           />
-          <UiButton
-            variant="primary"
+          <UiButton class="col-start-2 row-start-1 lg:col-start-3"
+            variant="secondary"
             :loading="launching"
             :disabled="!categoryId || !tagPracticeId"
             @click="beginPractice('tag', 'tag:' + tagPracticeId)"
@@ -116,19 +116,20 @@
       <div class="text-base text-ink">
         第 {{ currentIdx + 1 }}/{{ questions.length }} 题
         <span class="ml-3 text-sm text-ink-3">已答对 {{ correctCount }} · 已答错 {{ wrongCount }}</span>
-        <UiTag size="small" class="ml-2">{{ activeCategoryName }}</UiTag>
-        <UiTag v-if="mode === 'sequential'" size="small" tone="primary" class="ml-2">顺序练习</UiTag>
-        <UiTag v-else-if="mode === 'tag'" size="small" class="ml-2">标签：{{ currentTagName }}</UiTag>
-        <UiTag v-else-if="specialType && selectedMode?.startsWith('special:')" size="small" tone="warning" class="ml-2">
-          {{ typeMap[specialType] }}
-        </UiTag>
+        <div class="mt-1 text-sm text-ink-3">
+          {{ activeCategoryName }}
+          <span v-if="mode === 'sequential'"> · 顺序练习</span>
+          <span v-else-if="mode === 'tag'"> · {{ currentTagName }}</span>
+          <span v-else-if="selectedMode?.startsWith('special:')"> · 专项练习</span>
+          <span v-else-if="selectedMode === 'random'"> · 随机练习</span>
+        </div>
       </div>
       <UiButton size="small" @click="confirmQuit">退出练习</UiButton>
     </div>
 
     <UiCard v-if="currentQuestion" class="mb-4">
       <div class="mb-4 flex items-center gap-2">
-        <UiTag size="small">{{ typeMap[currentQuestion.type] || '题目' }}</UiTag>
+        <span class="text-sm text-ink-2">{{ typeMap[currentQuestion.type] || '题目' }}</span>
         <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleFavorite" />
       </div>
       <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" class="mb-3 max-h-[250px] max-w-full rounded-ctl" loading="lazy" decoding="async" />
@@ -183,7 +184,7 @@
         <UiButton variant="primary" v-if="!submitted" :disabled="!canSubmit" @click="handleSubmit">
           提交答案
         </UiButton>
-        <UiButton variant="primary" v-if="currentIdx < questions.length - 1" @click="nextQuestion">
+        <UiButton :variant="submitted ? 'primary' : 'secondary'" v-if="currentIdx < questions.length - 1" @click="nextQuestion">
           下一题
         </UiButton>
       </div>
@@ -192,6 +193,7 @@
 </template>
 
 <script setup lang="ts">
+import StudentRelatedLinks from '@/components/student/StudentRelatedLinks.vue'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -223,9 +225,9 @@ import CommentCard from '@/components/practice/CommentCard.vue'
 import NoteCard from '@/components/practice/NoteCard.vue'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { useConfirm } from '@/composables/useConfirm'
-import UiTag from '@/components/ui/UiTag.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 
 const categoryId = ref<number | null>(null)

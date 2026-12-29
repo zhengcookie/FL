@@ -103,7 +103,6 @@
         >
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <UiTag size="small" tone="info">回复</UiTag>
               <h3 class="m-0 truncate text-base font-semibold text-ink">{{ reply.topic_title || '原帖已删除' }}</h3>
             </div>
             <p class="mt-1.5 mb-2 line-clamp-2 text-sm text-ink-2">{{ summaryOfReply(reply) }}</p>
@@ -144,18 +143,15 @@
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
+              <h3 class="m-0 truncate text-base font-semibold text-ink">{{ topic.title }}</h3>
               <template v-if="topic.category === 'question'">
                 <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
                 <UiTag v-else size="small" tone="info" effect="plain" class="bg-canvas text-ink-2 border-[var(--color-border-dark)]">求助</UiTag>
               </template>
-              <UiTag v-else-if="topic.chapter_id" size="small" tone="warning">
-                {{ topic.chapter_title || '章节讨论' }}
-              </UiTag>
-              <UiTag v-else size="small" tone="info">综合</UiTag>
               <!-- 认定两轴分开渲染（ADR-0040）：经验蕴含精选，故经验帖两个标签都在 -->
-              <UiTag v-if="topic.is_experience" size="small" tone="warning" effect="dark" class="font-semibold">备考经验</UiTag>
+              <UiTag v-if="topic.is_experience" size="small" tone="neutral" effect="plain">备考经验</UiTag>
               <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
-              <h3 class="m-0 truncate text-base font-semibold text-ink">{{ topic.title }}</h3>
+              <span v-if="topic.chapter_id" class="truncate text-xs text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
             </div>
             <p class="mt-1.5 mb-2 line-clamp-2 text-sm text-ink-2">{{ summaryOf(topic) }}</p>
             <div class="flex items-center gap-1.5 text-xs text-ink-3">

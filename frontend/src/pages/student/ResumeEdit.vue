@@ -9,11 +9,12 @@
         @retry="load()"
       />
       <el-form v-else v-loading="loading" label-width="96px" @submit.prevent>
+        <h2 class="m-0 mb-4 text-base font-semibold text-ink">联系方式</h2>
         <el-form-item label="真实姓名">
-          <UiInput v-model="form.real_name" :maxlength="20" placeholder="填写真实姓名" />
+          <UiInput v-model="form.real_name" :maxlength="20" placeholder="姓名" />
         </el-form-item>
         <el-form-item label="联系电话">
-          <UiInput v-model="form.contact_phone" :maxlength="50" placeholder="给招聘方拨打的号码" />
+          <UiInput v-model="form.contact_phone" :maxlength="50" placeholder="手机号" />
         </el-form-item>
         <el-form-item label="微信">
           <UiInput v-model="form.wechat" :maxlength="50" placeholder="微信号" />
@@ -29,6 +30,7 @@
             @change="onRegionChange"
           />
         </el-form-item>
+        <h2 class="m-0 mb-4 mt-8 text-base font-semibold text-ink">求职意向</h2>
         <el-form-item label="期望岗位">
           <UiSelect v-model="form.expected_position_id" clearable placeholder="选择岗位" :options="(positions).map((p) => ({ label: p.name, value: p.position_id }))" />
         </el-form-item>
@@ -44,7 +46,7 @@
           />
         </el-form-item>
         <el-form-item label="期望薪资">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <el-input-number v-model="form.salary_min" :min="0" placeholder="最低" controls-position="right" />
             <span class="text-ink-3">-</span>
             <el-input-number v-model="form.salary_max" :min="0" placeholder="最高" controls-position="right" />
@@ -52,11 +54,20 @@
           </div>
         </el-form-item>
         <el-form-item label="到岗时间">
-          <UiSelect v-model="form.available_in" clearable placeholder="选择" :options="[{ label: '随时', value: 'immediate' }, { label: '1周内', value: '1w' }, { label: '2周内', value: '2w' }, { label: '1月内', value: '1m' }]" />
+          <UiSegmentTabs
+            v-model="form.available_in"
+            aria-label="到岗时间"
+            :options="[{ label: '未填写', value: '' }, { label: '随时', value: 'immediate' }, { label: '1周内', value: '1w' }, { label: '2周内', value: '2w' }, { label: '1月内', value: '1m' }]"
+          />
         </el-form-item>
         <el-form-item label="用工性质">
-          <UiSelect v-model="form.job_nature" clearable placeholder="选择" :options="[{ label: '全职', value: 'fulltime' }, { label: '兼职', value: 'parttime' }, { label: '合同', value: 'contract' }]" />
+          <UiSegmentTabs
+            v-model="form.job_nature"
+            aria-label="用工性质"
+            :options="[{ label: '未填写', value: '' }, { label: '全职', value: 'fulltime' }, { label: '兼职', value: 'parttime' }, { label: '合同', value: 'contract' }]"
+          />
         </el-form-item>
+        <h2 class="m-0 mb-4 mt-8 text-base font-semibold text-ink">工作经历与资质</h2>
         <el-form-item label="工作年限">
           <el-input-number v-model="form.experience_years" :min="0" :max="50" />
         </el-form-item>
@@ -131,6 +142,7 @@ import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiErrorState from '@/components/ui/UiErrorState.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 
 const router = useRouter()

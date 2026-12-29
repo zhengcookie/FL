@@ -1,5 +1,6 @@
 <template>
   <UiPageShell title="我的投递">
+    <template #actions><StudentRelatedLinks group="jobs" /></template>
     <UiAsyncSection
       :error="loadError"
       :loading="firstLoading"
@@ -63,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import StudentRelatedLinks from '@/components/student/StudentRelatedLinks.vue'
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { jobApi, type JobApplication } from '@/api/job'

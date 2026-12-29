@@ -1,5 +1,6 @@
 <template>
   <UiPageShell title="真题练习">
+    <template #actions><StudentRelatedLinks group="practice" /></template>
     <template #toolbar>
       <UiSelect v-model="categoryId" aria-label="真题卷分类" class="w-[190px]" :options="categoryOptions" />
     </template>
@@ -25,7 +26,7 @@
         <div class="timeline-year-head mb-2.5 flex items-center gap-2.5">
           <span class="timeline-dot size-2.5 shrink-0 rounded-pill bg-ui-500 ring-4 ring-ui-100"></span>
           <span class="timeline-year-label text-base font-bold text-ink">{{ year }}</span>
-          <span class="timeline-year-count rounded-pill border border-line bg-canvas px-2 py-0.5 text-xs text-ink-3">{{ list.length }}套</span>
+          <span class="timeline-year-count text-xs text-ink-3">{{ list.length }}套</span>
         </div>
         <div class="timeline-cards ml-5 flex flex-col gap-2.5 border-l border-dashed border-line-strong pl-4">
           <UiCard
@@ -59,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import StudentRelatedLinks from '@/components/student/StudentRelatedLinks.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

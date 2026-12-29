@@ -277,7 +277,7 @@ watch(() => props.chapterId, () => {
       <div
         v-for="topic in topics"
         :key="topic.id"
-        class="mb-3 overflow-hidden rounded-ctl border border-line last:mb-0"
+        class="overflow-hidden border-b border-line last:border-b-0"
       >
         <button
           type="button"

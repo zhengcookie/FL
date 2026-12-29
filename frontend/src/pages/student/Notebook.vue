@@ -29,18 +29,15 @@
           :key="n.id"
           class="flex flex-col gap-2 border-b border-line px-4 py-3 last:border-b-0"
         >
-          <div class="flex flex-wrap items-center gap-2">
-            <RouterLink
-              v-if="n.question_id"
-              :to="href('StudentQuestionDetail', { id: String(n.question_id) })"
-              class="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-            >
-              <UiTag size="small">{{ questionLabel(n) }}</UiTag>
-            </RouterLink>
-            <UiTag v-else size="small" tone="info">独立笔记</UiTag>
-            <span class="ml-auto text-xs text-ink-3">{{ formatDateTime(n.updated_at) }}</span>
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p class="m-0 min-w-0 break-words text-base font-semibold text-ink">{{ noteTitle(n.content) }}</p>
+            <span class="text-xs text-ink-3">{{ formatDateTime(n.updated_at) }}</span>
           </div>
-          <p class="m-0 text-sm font-semibold text-ink">{{ noteTitle(n.content) }}</p>
+          <RouterLink
+            v-if="n.question_id"
+            :to="href('StudentQuestionDetail', { id: String(n.question_id) })"
+            class="w-fit text-xs text-ui-soft-ink hover:underline"
+          >{{ questionLabel(n) }}</RouterLink>
           <p v-if="noteExcerpt(n.content)" class="m-0 text-xs leading-relaxed text-ink-2">
             {{ noteExcerpt(n.content) }}
           </p>
@@ -95,7 +92,6 @@ import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
-import UiTag from '@/components/ui/UiTag.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
 // 分段控件的三态口径与后端 scope 参数同名（ADR-0055），不另造端上词表。

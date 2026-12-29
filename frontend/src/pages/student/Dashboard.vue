@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-6 sm:gap-8">
     <UiAsyncSection
       :error="pageError"
       :loading="pageLoading"
@@ -7,145 +7,115 @@
       error-title="页面加载失败"
       @retry="handleRetry"
     >
-      <!-- 首屏骨架：指标行 + 主分栏 + 最近学习 -->
       <template #skeleton>
-        <div class="h-8 w-40 rounded-ctl bg-canvas" />
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div v-for="n in 4" :key="n" class="h-28 rounded-card border border-line bg-panel" />
+        <div class="h-60 rounded-card bg-canvas" />
+        <div class="h-16 rounded-card bg-canvas" />
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="h-24 rounded-card bg-canvas" />
+          <div class="h-24 rounded-card bg-canvas" />
         </div>
-        <div class="grid gap-4 lg:grid-cols-7">
-          <div class="h-[320px] rounded-card border border-line bg-panel lg:col-span-4" />
-          <div class="h-[320px] rounded-card border border-line bg-panel lg:col-span-3" />
-        </div>
-        <div class="h-[220px] rounded-card border border-line bg-panel" />
+        <div class="h-48 rounded-card bg-canvas" />
       </template>
 
-      <UiPageHeader title="学习概览" class="mb-0!">
-        <template #actions>
-          <router-link
-            v-if="continueLearning"
-            :to="continueLearningPath"
-            class="inline-flex items-center gap-1 rounded-ctl bg-ui-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-ui-700"
+      <section class="relative isolate grid min-h-56 items-center overflow-hidden rounded-card bg-ui-soft px-5 py-6 sm:grid-cols-[3fr_2fr] sm:px-9 lg:px-12 lg:py-9">
+        <div class="min-w-0">
+          <h1 class="m-0 break-words text-2xl font-bold leading-snug text-ink lg:text-3xl">{{ continueLearning?.course_name || '叉车维修课程' }}</h1>
+          <p v-if="continueLearning?.last_chapter_title" class="mt-2 text-sm text-ink-2 sm:text-base">{{ continueDescription }}</p>
+          <div v-if="continueLearning?.progress != null" class="mt-5 flex max-w-sm max-sm:mr-24 items-center gap-3 text-sm tabular-nums text-ui-soft-ink">
+            <div class="h-1.5 flex-1 overflow-hidden rounded-ctl bg-panel">
+              <div class="h-full bg-ui-600" :style="{ width: Math.min(100, Math.max(0, continueLearning.progress)) + '%' }" />
+            </div>
+            已学 {{ Math.round(continueLearning.progress) }}%
+          </div>
+          <RouterLink
+            :to="continueLearning ? continueLearningPath : href('CourseList')"
+            class="mt-7 inline-flex items-center gap-3 rounded-ctl bg-ui-600 px-5 py-3 text-sm font-semibold text-white no-underline hover:bg-ui-700"
           >
-            继续学习
+            {{ continueLearning ? '继续学习' : '开始学习' }}
             <UiIcon name="arrow-right" />
-          </router-link>
-          <router-link
-            v-else
-            :to="href('CourseList')"
-            class="inline-flex items-center gap-1 rounded-ctl bg-ui-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-ui-700"
-          >
-            开始学习
-            <UiIcon name="arrow-right" />
-          </router-link>
-          <router-link
-            v-if="continueLearning"
-            :to="href('CourseList')"
-            class="inline-flex items-center gap-1 rounded-ctl border border-line-strong bg-panel px-4 py-2 text-sm text-ink-2 transition-colors duration-150 hover:border-ui-300 hover:underline"
-          >
-            浏览全部课程
-            <UiIcon name="arrow-right" />
-          </router-link>
-        </template>
-      </UiPageHeader>
+          </RouterLink>
+        </div>
+        <img src="@/assets/student-forklift.webp" width="900" height="600" alt=""
+          class="pointer-events-none absolute right-3 bottom-3 -z-10 h-auto w-24 object-contain sm:static sm:mx-auto sm:w-full sm:max-w-none sm:max-h-52 lg:max-h-60" />
+      </section>
 
-      <!-- 概览指标（数值滚动进场；reduced-motion 下 UiCountTo 直出终值） -->
-      <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <UiStatCard
-          label="学习时长"
-          :value="overviewStats.minutes"
-          unit="分钟"
-          icon="clock"
-          tone="brand"
-          :loading="statsLoading"
-          count-to
-        />
-        <UiStatCard
-          label="活跃天数"
-          :value="overviewStats.activeDays"
-          unit="天"
-          icon="calendar"
-          tone="ok"
-          :loading="statsLoading"
-          count-to
-        />
-        <UiStatCard
-          label="日均学习"
-          :value="overviewStats.perDay"
-          unit="分钟/天"
-          icon="chart-line"
-          tone="warn"
-          :loading="statsLoading"
-          count-to
-        />
-        <UiStatCard
-          label="进行中课程"
-          :value="activeCourseCount"
-          unit="门"
-          icon="book-open"
-          tone="neutral"
-        />
-      </div>
+      <nav v-if="shortcuts.length" aria-label="学习快捷入口" class="grid grid-cols-2 gap-x-4 gap-y-5 border-b border-line pb-6 sm:grid-cols-4 sm:pb-8">
+        <RouterLink v-for="item in shortcuts" :key="item.routeName" :to="href(item.routeName)"
+          class="group flex items-center justify-center gap-3 text-base font-semibold text-ink no-underline hover:text-ui-soft-ink">
+          <span class="grid size-11 shrink-0 place-items-center rounded-ctl bg-ui-soft text-ui-soft-ink group-hover:bg-ui-soft-strong">
+            <UiIcon :name="item.icon" :size="23" />
+          </span>
+          {{ item.label }}
+        </RouterLink>
+      </nav>
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-7">
-        <DashboardPanel class="lg:col-span-4" title="学习趋势" :description="summary || undefined">
-          <template #actions>
-            <!-- #511：时间范围分段控件（滑动指示） -->
-            <UiSegmentTabs
-              :model-value="currentTab"
-              :options="timeTabOptions"
-              aria-label="学习统计时间范围"
-              @update:model-value="currentTab = $event"
-            />
-          </template>
+      <section v-if="activeCourses.length" aria-label="进行中的课程">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="m-0 text-xl font-semibold text-ink">我的课程</h2>
+          <RouterLink :to="href('CourseList')" class="inline-flex items-center gap-1 text-sm text-ui-soft-ink hover:underline">
+            全部课程 <UiIcon name="arrow-right" />
+          </RouterLink>
+        </div>
+        <div class="dashboard-list grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+          <RouterLink v-for="course in activeCourses" :key="course.course_id"
+            :to="course.last_chapter_id ? href('ChapterView', { courseId: course.course_id, chapterId: course.last_chapter_id }) : href('PublicCourseDetail', { courseId: course.course_id })"
+            class="group flex min-w-0 items-center gap-4 text-ink no-underline">
+            <img v-if="course.cover && !brokenCovers.has(course.cover)" :src="course.cover" alt="" loading="lazy"
+              class="aspect-[4/3] w-28 shrink-0 rounded-card object-cover" @error="brokenCovers.add(course.cover)" />
+            <span v-else class="grid aspect-[4/3] w-28 shrink-0 place-items-center rounded-card bg-canvas text-ui-soft-ink"><UiIcon name="book-open" :size="30" /></span>
+            <div class="min-w-0 flex-1">
+              <h3 class="m-0 truncate text-base font-semibold group-hover:text-ui-soft-ink">{{ course.course_name || '未命名课程' }}</h3>
+              <p v-if="course.last_chapter_title" class="mt-1 truncate text-sm text-ink-3">{{ course.last_chapter_title }}</p>
+              <div class="mt-2 flex items-center gap-3 text-xs tabular-nums text-ink-2">
+                <div class="h-1 flex-1 overflow-hidden rounded-ctl bg-line"><div class="h-full bg-ui-600" :style="{ width: course.progress + '%' }" /></div>
+                {{ Math.round(course.progress) }}%
+              </div>
+            </div>
+          </RouterLink>
+        </div>
+      </section>
 
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+        <section class="min-w-0">
+          <h2 class="m-0 mb-4 text-xl font-semibold text-ink">最近学习</h2>
+          <DashboardList :items="recentLearning" empty-text="暂无学习记录" />
+        </section>
+        <section class="min-w-0">
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 class="m-0 text-xl font-semibold text-ink">学习趋势</h2>
+            <UiSegmentTabs :model-value="currentTab" :options="timeTabOptions" aria-label="学习统计时间范围" @update:model-value="currentTab = $event" />
+          </div>
+          <UiStatStrip :columns="4" label="学习统计" :items="[
+            { key: 'minutes', label: '学习时长', value: statsLoading ? '—' : overviewStats.minutes, suffix: '分钟' },
+            { key: 'days', label: '活跃天数', value: statsLoading ? '—' : overviewStats.activeDays, suffix: '天' },
+            { key: 'average', label: '日均学习', value: statsLoading ? '—' : overviewStats.perDay, suffix: '分钟/天' },
+            { key: 'courses', label: '进行中课程', value: activeCourseCount, suffix: '门' }
+          ]" />
           <UiSkeleton v-if="statsLoading" variant="chart" />
           <UiEmptyState v-else-if="statsEmpty" description="暂无学习记录" size="sm" />
           <div
             v-show="!statsLoading && !statsEmpty"
             :ref="setChartRef"
-            class="h-[260px] w-full"
+            class="h-[200px] w-full"
             role="img"
             aria-label="学习趋势图"
           ></div>
-        </DashboardPanel>
-
-        <DashboardPanel
-          class="lg:col-span-3"
-          title="进行中的课程"
-          :description="continueDescription || undefined"
-        >
-          <template #actions>
-            <router-link
-              :to="href('CourseList')"
-              class="inline-flex items-center gap-1 text-sm text-ui-soft-ink hover:underline"
-            >
-              全部课程
-              <UiIcon name="arrow-right" class="text-xs" />
-            </router-link>
-          </template>
-          <DashboardList :items="activeCourses" empty-text="暂无进行中的课程" />
-        </DashboardPanel>
+        </section>
       </div>
-
-      <DashboardPanel title="最近学习">
-        <DashboardList :items="recentLearning" empty-text="暂无学习记录" />
-      </DashboardPanel>
     </UiAsyncSection>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useStudentNavigation } from '@/components/student/useStudentNavigation'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { href } from '@/config/pages'
-import DashboardPanel from '@/components/dashboard/DashboardPanel.vue'
 import DashboardList from '@/components/dashboard/DashboardList.vue'
 import type { DashboardListItem } from '@/components/dashboard/DashboardList.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
-import UiStatCard from '@/components/ui/UiStatCard.vue'
-import UiPageHeader from '@/components/ui/UiPageHeader.vue'
+import UiStatStrip from '@/components/ui/UiStatStrip.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -157,7 +127,18 @@ import { studentApi, type StudyRecordItem, type StudentCourseItem } from '@/api/
 // 首屏三态收编（#388，详情聚合页无分页）：pageLoading 初始为 true 的语义由
 // 首次 onMounted 装载即触发保持（骨架在首个 tick 内不被穿透）
 // 进行中的课程（列表展示前 5 条，KPI 使用完整计数）
-const activeCourses = ref<DashboardListItem[]>([])
+const { links } = useStudentNavigation()
+const shortcuts = computed(() => ([
+  { routeName: 'QuestionBank', icon: 'square-pen' },
+  { routeName: 'RealExamPapers', icon: 'clipboard-list' },
+  { routeName: 'MockExam', icon: 'list-checks' },
+  { routeName: 'WrongQuestions', icon: 'notebook' }
+] as const).flatMap(item => {
+  const link = links.value.find(link => link.routeName === item.routeName)
+  return link ? [{ ...item, label: link.label }] : []
+}))
+const brokenCovers = ref(new Set<string>())
+const activeCourses = ref<StudentCourseItem[]>([])
 const activeCourseCount = ref(0)
 
 // 继续学习（最后学习时间最新的课程，ADR-0017）
@@ -188,7 +169,6 @@ const {
   stats,
   statsLoading,
   statsEmpty,
-  summary,
   fetchStats,
   applyStats
 } = useRoleDashboard({
@@ -231,7 +211,7 @@ const overviewStats = computed(() => {
 /** 进行中的课程与「继续学习」入口：同一次 getStudentCourses 响应的两个面（#1355：只回传、不写回）。 */
 interface CoursesBundle {
   continueLearning: StudentCourseItem | null
-  activeCourses: DashboardListItem[]
+  activeCourses: StudentCourseItem[]
   activeCourseCount: number
 }
 
@@ -243,19 +223,7 @@ async function fetchCourses(): Promise<CoursesBundle> {
       const p = c.progress ?? 0
       return p > 0 && p < 100
     })
-    const activeCourses: DashboardListItem[] = active
-      .slice(0, 5)
-      .map((c) => ({
-        key: c.course_id,
-        title: c.course_name || '未命名课程',
-        subtitle: c.last_chapter_title || '',
-        icon: 'notebook',
-        badge: `${Math.round(c.progress ?? 0)}%`,
-        badgeTone: 'neutral',
-        to: c.last_chapter_id
-          ? href('ChapterView', { courseId: c.course_id, chapterId: c.last_chapter_id })
-          : href('PublicCourseDetail', { courseId: c.course_id })
-      }))
+    const activeCourses = active.slice(0, 5)
     return { continueLearning: res?.continue_learning || null, activeCourses, activeCourseCount: active.length }
   } catch (error) {
     console.error('加载课程失败:', error)
@@ -283,8 +251,7 @@ async function fetchRecentLearning(): Promise<DashboardListItem[]> {
       title: r.course_name || '未知课程',
       subtitle: [r.chapter_title, r.study_date ? r.study_date.slice(0, 10) : ''].filter(Boolean).join(' · ') || `${r.study_duration || 0} 分钟`,
       icon: 'clock',
-      badge: r.study_duration ? `${r.study_duration}分钟` : '',
-      badgeTone: 'neutral',
+      value: r.study_duration ? `${r.study_duration}分钟` : '',
       to: r.chapter_id
         ? href('ChapterView', { courseId: r.course_id, chapterId: r.chapter_id })
         : href('PublicCourseDetail', { courseId: r.course_id })

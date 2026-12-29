@@ -1,12 +1,20 @@
 <template>
   <UiPageShell title="我的收藏">
     <template #toolbar>
-      <UiSelect v-model="categoryId" aria-label="收藏分类" class="w-[190px]" :options="categoryOptions" @change="handleTabChange" />
       <UiSegmentTabs
+        aria-label="收藏类型"
         :model-value="activeType"
         :options="typeTabOptions"
         @update:model-value="(v: string) => { activeType = v as 'all' | FavoriteTargetType; handleTabChange() }"
       />
+      <UiSegmentTabs
+        v-if="categoryOptions.length > 1 && categoryOptions.length <= 5"
+        aria-label="收藏分类"
+        :model-value="String(categoryId)"
+        :options="categoryOptions.map(o => ({ label: o.label, value: String(o.value) }))"
+        @update:model-value="value => { categoryId = value === 'all' ? 'all' : Number(value); handleTabChange() }"
+      />
+      <UiSelect v-else filterable v-model="categoryId" aria-label="收藏分类" class="w-[190px]" :options="categoryOptions" @change="handleTabChange" />
     </template>
 
     <UiAsyncSection

@@ -7,13 +7,23 @@
             <UiSelect v-model="categoryId" placeholder="选择培训分类" aria-label="本次考试分类" :options="categories.map(category => ({ label: category.name, value: category.id }))" />
           </el-form-item>
           <el-form-item label="题目数量">
-            <UiSelect v-model="examForm.count" aria-label="题目数量" :options="[{ label: '20 题', value: 20 }, { label: '40 题（默认）', value: 40 }, { label: '60 题', value: 60 }]" />
+            <UiSegmentTabs
+              :model-value="String(examForm.count)"
+              aria-label="题目数量"
+              :options="[20, 40, 60].map(n => ({ value: String(n), label: n + ' 题' }))"
+              @update:model-value="examForm.count = Number($event)"
+            />
           </el-form-item>
           <el-form-item label="考试时长">
-            <UiSelect v-model="examForm.duration" aria-label="考试时长" :options="[{ label: '60分钟', value: 60 }, { label: '90分钟', value: 90 }, { label: '120分钟', value: 120 }]" />
+            <UiSegmentTabs
+              :model-value="String(examForm.duration)"
+              aria-label="考试时长"
+              :options="[60, 90, 120].map(n => ({ value: String(n), label: n + ' 分钟' }))"
+              @update:model-value="examForm.duration = Number($event)"
+            />
           </el-form-item>
           <el-form-item>
-            <UiButton variant="primary" @click="startExam()" :loading="loading" :disabled="!categoryId">开始考试</UiButton>
+            <UiButton :variant="ongoing.length ? 'secondary' : 'primary'" @click="startExam()" :loading="loading" :disabled="!categoryId">开始考试</UiButton>
           </el-form-item>
         </el-form>
         <div v-else class="flex justify-end">
@@ -22,7 +32,7 @@
       </div>
 
       <section v-if="ongoing.length > 0" class="overflow-hidden rounded-card border border-line bg-panel">
-        <h2 class="m-0 border-b border-line px-4 py-3 font-heading text-base font-semibold text-ink">在途考试</h2>
+        <h2 class="m-0 border-b border-line px-4 py-3 font-heading text-base font-semibold text-ink">未完成的考试</h2>
         <el-table :data="ongoing" stripe>
           <el-table-column label="分类" min-width="100">
             <template #default="{ row }">{{ historyCategoryName(row.category_id) }}</template>
@@ -32,7 +42,7 @@
           </el-table-column>
           <el-table-column label="操作" min-width="100">
             <template #default="{ row }">
-              <UiButton size="small" :disabled="loading" @click="startExam(row.id)">继续考试</UiButton>
+              <UiButton :variant="row === ongoing[0] && !paperMode ? 'primary' : 'secondary'" size="small" :disabled="loading" @click="startExam(row.id)">继续考试</UiButton>
             </template>
           </el-table-column>
         </el-table>
@@ -83,12 +93,19 @@
     <UiPageShell v-if="examFinished" title="考试结果">
       <div class="rounded-card border border-line bg-panel p-4 sm:p-5">
         <div class="my-2 text-center">
-          <div class="score-circle mb-3 inline-flex size-[132px] flex-col items-center justify-center rounded-pill border-[6px]" :class="examResult.accuracy >= 60 ? 'border-ok' : 'border-warn'">
-            <span class="font-heading text-3xl font-semibold tabular-nums text-ink">{{ examResult.total_score }}</span>
-            <span class="text-sm text-ink-3">/{{ examResult.max_score }}</span>
+          <div class="flex items-baseline justify-center gap-2 font-heading tabular-nums">
+            <strong class="text-3xl text-ink">{{ examResult.total_score }}</strong>
+            <span class="text-sm text-ink-3">/ {{ examResult.max_score }} 分</span>
           </div>
-          <p class="m-0 text-sm text-ink">正确率：{{ examResult.accuracy }}%</p>
-          <p class="m-0 mt-1 text-sm text-ink-3">正确：{{ examResult.correct_count }}/{{ examResult.total_questions }} 题</p>
+          <div class="mx-auto mt-4 max-w-sm">
+            <div class="flex flex-wrap justify-between gap-2 text-sm text-ink-2">
+              <span>答对 {{ examResult.correct_count }} / {{ examResult.total_questions }} 题</span>
+              <span>正确率 {{ examResult.accuracy }}%</span>
+            </div>
+            <div class="mt-2 h-2 overflow-hidden rounded-ctl bg-line" aria-hidden="true">
+              <div class="h-full bg-ui-600" :style="{ width: examResult.accuracy + '%' }" />
+            </div>
+          </div>
         </div>
         <div class="mt-4 flex justify-center">
           <UiButton variant="primary" @click="resetExam">返回</UiButton>
@@ -102,9 +119,14 @@
           :key="idx"
           class="border-b border-line py-3 text-sm last:border-b-0"
         >
-          <p class="m-0"><strong>第{{ Number(idx) + 1 }}题：</strong>{{ d.content }}</p>
-          <p class="m-0 mt-1 text-ink-2">你的答案：{{ d.user_answer || '未作答' }} | 正确答案：{{ d.correct_answer }}</p>
-          <p class="m-0 mt-1 text-ink-2">本题得分：{{ d.score }} / {{ d.max_score }}</p>
+          <div class="flex items-start justify-between gap-4">
+            <strong class="min-w-0 break-words">第{{ Number(idx) + 1 }}题　{{ d.content }}</strong>
+            <span class="shrink-0 tabular-nums text-ink-2">{{ d.score }} / {{ d.max_score }} 分</span>
+          </div>
+          <dl class="my-3 grid gap-3 sm:grid-cols-2">
+            <div><dt class="text-xs text-ink-3">你的答案</dt><dd class="m-0 mt-1 whitespace-pre-wrap break-words">{{ d.user_answer || '未作答' }}</dd></div>
+            <div><dt class="text-xs text-ink-3">正确答案</dt><dd class="m-0 mt-1 whitespace-pre-wrap break-words text-ui-soft-ink">{{ d.correct_answer }}</dd></div>
+          </dl>
           <p v-if="d.ai_comment" class="m-0 mt-1 text-xs text-ink-3">AI 评语：{{ d.ai_comment }}</p>
           <p v-if="d.explanation" class="m-0 mt-1 text-xs text-ink-3">解析：{{ d.explanation }}</p>
         </div>
@@ -126,6 +148,7 @@ import AnsweringSessionShell from '@/components/student/AnsweringSessionShell.vu
 import UiButton from '@/components/ui/UiButton.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
+import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 
