@@ -1,7 +1,9 @@
 <template>
   <main class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6">
     <nav class="flex items-center justify-between gap-2" aria-label="课程导航">
-      <RouterLink :to="href('CourseList')" class="text-sm font-medium text-ui-soft-ink">返回课程中心</RouterLink>
+      <UiButton variant="text" icon="arrow-left" @click="returnFromLearning(router, entry)">
+        {{ readEntry(entry).school ? '返回课程目录' : '返回课程中心' }}
+      </UiButton>
       <ThemeToggle variant="ghost" />
     </nav>
     <UiAsyncSection :loading="loading" :error="loadError" :empty="isEmpty" :retrying="retrying"
@@ -11,16 +13,14 @@
           <RouterLink :to="href('CourseList')" class="text-ui-soft-ink">浏览其他课程</RouterLink>
         </UiEmptyState>
       </template>
-      <template v-if="course">
+      <UiSkeleton v-if="entering" variant="list" :count="3" />
+      <template v-else-if="course">
         <UiCard>
           <div class="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <img v-if="course.cover_image" :src="course.cover_image" alt="" class="aspect-video w-full rounded-card object-cover" />
             <div class="min-w-0 space-y-4" :class="{ 'sm:col-span-2': !course.cover_image }">
-              <div class="flex flex-wrap gap-2">
-                <UiTag>{{ course.category.name }}</UiTag>
-                <UiTag v-if="course.points_price" tone="warning">{{ course.points_price }} 积分解锁</UiTag>
-              </div>
               <h1 class="m-0 break-words text-2xl font-semibold text-ink">{{ course.name }}</h1>
+              <p v-if="course.points_price && !study?.course_info.entitled" class="text-sm text-ink-2">{{ course.points_price }} 积分解锁</p>
               <p v-if="course.description" class="whitespace-pre-wrap break-words text-ink-2">{{ course.description }}</p>
               <p v-if="study?.is_enrolled" class="text-sm text-ink-3">已学 {{ Math.round(study.progress) }}%</p>
               <div class="flex flex-wrap gap-2">
@@ -35,11 +35,17 @@
           </div>
         </UiCard>
         <UiCard>
-          <h2 class="m-0 text-lg font-semibold text-ink">章节目录</h2>
+          <div class="flex items-center justify-between border-b border-line pb-3">
+            <h2 class="m-0 text-lg font-semibold text-ink">章节目录</h2>
+            <span class="text-sm text-ink-2">共 {{ course.chapters.length }} 章</span>
+          </div>
           <UiEmptyState v-if="!course.chapters.length" size="sm" description="暂无已发布章节" />
           <ol v-else class="m-0 list-none divide-y divide-line p-0">
             <li v-for="(chapter, index) in course.chapters" :key="chapter.chapter_id" class="flex items-center justify-between gap-4 py-2">
-              <UiButton variant="ghost" @click="begin(chapter.chapter_id)">{{ index + 1 }}. {{ chapter.title }}</UiButton>
+              <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 border-0 bg-transparent py-2 text-left text-base text-ink hover:underline" @click="begin(chapter.chapter_id)">
+                <span class="shrink-0 font-semibold tabular-nums text-ui-accent-600">{{ String(index + 1).padStart(2, '0') }}</span>
+                <span class="break-words">{{ chapter.title }}</span>
+              </button>
               <span v-if="chapter.duration > 0" class="shrink-0 text-sm text-ink-3">{{ chapter.duration }} 分钟</span>
             </li>
           </ol>
@@ -59,7 +65,8 @@ import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
-import UiTag from '@/components/ui/UiTag.vue'
+import UiSkeleton from '@/components/ui/UiSkeleton.vue'
+import { readEntry, returnFromLearning, saveEntry } from '@/utils/learningEntry'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFavorite } from '@/composables/useFavorite'
@@ -75,6 +82,12 @@ const isStudent = computed(() => auth.isLoggedIn && auth.userInfo?.role === 'hrw
 const course = ref<PublicCourseDetailDTO | null>(null)
 const study = ref<CourseDetailDTO | null>(null)
 const redeeming = ref(false)
+const intent = /^#learn-(0|[1-9]\d*)(?:-([a-z0-9]{1,16}))?$/.exec(route.hash)
+const entry = typeof route.query.school === 'string'
+  ? saveEntry({ school: route.query.school })
+  : intent?.[2] ?? history.state?.learningEntry
+const entering = ref(Boolean(intent))
+let pendingIntent = Boolean(intent)
 
 const { loading, loadError, isEmpty, retrying, retry, run } = useAsyncPage(
   async () => {
@@ -89,6 +102,10 @@ const { loading, loadError, isEmpty, retrying, retry, run } = useAsyncPage(
     apply: ({ publicDetail, studentDetail }) => {
       course.value = publicDetail
       study.value = studentDetail
+      if (pendingIntent) {
+        pendingIntent = false
+        void begin(Number(intent?.[1]) || undefined).finally(() => { entering.value = false })
+      }
     }
   }
 )
@@ -125,7 +142,8 @@ async function begin(chapterId?: number) {
         return
       }
     }
-    const redirect = router.resolve(href('PublicCourseDetail', { courseId: item.course_id })).path
+    const path = router.resolve(href('PublicCourseDetail', { courseId: item.course_id })).path
+    const redirect = path + '#learn-' + (chapterId ?? 0) + (entry ? '-' + entry : '')
     await router.push({ ...href('Login'), query: { redirect, course_auth: role ? '1' : undefined } })
     return
   }
@@ -138,17 +156,23 @@ async function begin(chapterId?: number) {
     redeeming.value = true
     try {
       await pointsApi.redeemCourse(item.course_id)
-      if (courseId.value === item.course_id) await run()
+      if (courseId.value !== item.course_id) return
+      await run()
+      if (locked.value || !course.value) return
     } catch {
       // 请求层统一报告兑换失败。
+      return
     } finally {
       redeeming.value = false
     }
-    return
   }
-  const nextChapter = chapterId ?? resumeChapter.value?.chapter_id ?? item.chapters[0]?.chapter_id
+  const chapters = course.value?.chapters ?? []
+  const nextChapter = chapterId ? chapters.find(ch => ch.chapter_id === chapterId)?.chapter_id
+    : resumeChapter.value?.chapter_id ?? chapters[0]?.chapter_id
   if (nextChapter) {
-    await router.push(href('ChapterView', { courseId: item.course_id, chapterId: nextChapter }))
+    const target = { ...href('ChapterView', { courseId: item.course_id, chapterId: nextChapter }), query: { entry } }
+    if (entering.value) await router.replace(target)
+    else await router.push(target)
   }
 }
 </script>

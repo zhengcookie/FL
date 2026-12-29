@@ -234,7 +234,7 @@ func TestLearnLink(t *testing.T) {
 	}
 
 	body := get(t, application.routes(), "/courses/11", nil).Body.String()
-	mustContain(t, body, `id="start-learning" href="http://training.localhost:18091/training/course/11"`)
+	mustContain(t, body, `id="start-learning" href="http://training.localhost:18091/training/course/11?school=%2Fcourses#learn-0"`, `#learn-101"`, `#learn-102"`)
 	// 不得从请求头推断：带一个伪造的 Host / X-Forwarded-Host 也不该改变链接
 	req := httptest.NewRequest(http.MethodGet, "/courses/11", nil)
 	req.Host = "evil.example.com"

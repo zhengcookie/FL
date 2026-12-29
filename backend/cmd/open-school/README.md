@@ -95,7 +95,8 @@ Compose 的 `open_school` 服务从后端镜像启动独立进程，通过容器
   必须回整页——回片段会让整页被一段 `<section>` 顶掉。
 - 详情页：权益区（免费 / N 积分解锁）+「进入学习」主操作 + 已发布章节元数据
   （序号 / 标题 / 类型 / 时长）。**无匿名试看**：不渲染章节正文、文件地址，也不渲染进度与权益态。
-- 「进入学习」是普通整页导航到 `OPEN_SCHOOL_LEARN_BASE + /training/course/{course_id}`。
+- 「进入学习」整页导航到 `OPEN_SCHOOL_LEARN_BASE + /training/course/{course_id}?school={目录地址}#learn-0`。点选章节时用章节 ID 替换末尾的 0。学员站完成登录和权益确认后打开阅读器。
+  返回时恢复目录筛选和分页，同一标签页还会尝试恢复滚动位置。
   基址只来自环境变量，不从 `Host` / `X-Forwarded-*` 推断，也不在这里探测角色或权益。
 - 返回目录恢复原筛选：目录页把「当前筛选视图地址」写进卡片链接的 `back` 参数；
   服务端只接受本站 `/`、`/courses`、`/video` 或 `/illustrated` 的相对地址，绝对 URL、协议相对 URL、反斜杠、

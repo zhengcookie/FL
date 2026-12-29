@@ -5,6 +5,7 @@
 // 「有人把 ChapterView 改回 v-html + marked」这种回退。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { epLite } from '@/test/element-lite'
 
 vi.mock('@/api/course', () => ({
@@ -70,7 +71,7 @@ const CHAPTER_CONTENT = [
 function mountPage() {
   return mount(ChapterView, {
     global: {
-      plugins: [epLite()],
+      plugins: [createPinia(), epLite()],
       stubs: {
         ChapterDiscussion: true,
         VideoPlayer: true,

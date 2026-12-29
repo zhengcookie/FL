@@ -1,5 +1,8 @@
 <template>
-  <div class="mx-auto max-w-[900px] px-5 pb-10 max-md:px-3 max-md:pb-[30px]">
+  <LearningReader :course="courseName" :chapters="chapters" :chapter="chapterDetail?.chapter_id ?? 0"
+    :content="activeTab === 'content' ? chapterDetail?.content ?? '' : ''"
+    :previous="chapterDetail?.previous_chapter_id" :next="chapterDetail?.next_chapter_id"
+    @back="goBackToCourse" @navigate="navigateToChapter">
     <UiAsyncSection
       :error="loadError"
       :loading="loading"
@@ -18,7 +21,7 @@
       <template #empty>
         <UiEmptyState
           title="章节不存在或已删除"
-          action-text="返回课程"
+          action-text="返回列表"
           @action="goBackToCourse"
         />
       </template>
@@ -49,9 +52,9 @@
         </div>
       </div>
 
-      <div class="chapter-content-area mb-5 min-h-[300px] rounded-card border border-line bg-panel p-6  max-md:p-4">
+      <div class="chapter-content-area mb-5 min-h-[300px]">
         <UiSegmentTabs
-          v-if="chapterDetail.content || chapterFiles.length > 0"
+          v-if="tabOptions.length > 1"
           v-model="activeTab"
           :options="tabOptions"
           class="mb-4"
@@ -71,7 +74,7 @@
 
         <template v-if="activeTab === 'content' && chapterDetail.content">
           <PublishMarkdown
-            class="content-text mb-5 text-base leading-[1.8] text-ink"
+            class="reading-content mb-5"
             :content="chapterDetail.content"
           />
         </template>
@@ -140,10 +143,12 @@
       </div>
     </template>
     </UiAsyncSection>
-  </div>
+  </LearningReader>
 </template>
 
 <script setup lang="ts">
+import LearningReader from '@/components/student/LearningReader.vue'
+import { returnFromLearning } from '@/utils/learningEntry'
 import type { IconName } from '@/icons/registry'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
@@ -374,12 +379,13 @@ function navigateToChapter(targetChapterId: string | number) {
   if (!targetChapterId) return
   router.push({
     name: 'ChapterView',
-    params: { courseId: courseId.value, chapterId: targetChapterId }
+    params: { courseId: courseId.value, chapterId: targetChapterId },
+    query: { entry: route.query.entry }
   })
 }
 
 function goBackToCourse() {
-  router.push({ name: 'PublicCourseDetail', params: { courseId: courseId.value } })
+  returnFromLearning(router, route.query.entry)
 }
 
 // 标记完成（ADR-0017 显式完成路径）：置章节 progress=100 并刷新章节详情
@@ -422,20 +428,13 @@ async function markCompleted() {
 // 章节收藏（#1132）：入口此前两端都缺 —— 收藏表里 chapter 是「没有创建点的类型」，
 // 而收藏页早已把章节当一等公民（Web 的类型标签色、移动端的「章节」筛选 chip）。
 // 交互形状对齐 ForumDetail 的帖子收藏（同一 UiActionChip 写法）；查询—切换—提示的状态机
-// 在 useFavorite（ADR-0060 决策 3），页面只留「何时查」这一本地事实：onMounted 与
-// 章节 id 变化各查一次（见下方 watch 与 onMounted）。
+// 收藏状态由 useFavorite（ADR-0060 决策 3）管理，按章节路由重新挂载。
 const {
   favorited: chapterFavorited,
   load: loadChapterFavoriteState,
   toggle: toggleChapterFavorite
 } = useFavorite('chapter', () => Number(chapterId.value))
 
-watch(() => route.params.chapterId, (newVal) => {
-  if (newVal) {
-    loadChapterDetail()
-    loadChapterFavoriteState()
-  }
-})
 
 // 页面可见性变化：切到后台暂停计时并上报，回到前台恢复（时序收敛进 composable）
 function handleVisibilityChange() {

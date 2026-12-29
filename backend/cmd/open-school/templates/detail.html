@@ -9,16 +9,14 @@
 <article class="course">
   {{with .Course.CoverImage}}<img class="course-cover" src="{{.}}" alt="">{{end}}
   <div class="course-body">
-    <p class="course-tags">
-      <span class="tag tag-type tag-type-{{.Course.CourseType}}">{{courseTypeLabel .Course.CourseType}}</span>
-      <span class="tag">{{.Course.Category.Name}}</span>
-      {{if .Free}}<span class="tag tag-free">免费</span>{{else}}<span class="tag tag-points">{{.Points}} 积分解锁</span>{{end}}
-      <span class="tag tag-plain">{{.ChapterCnt}} 个已发布章节</span>
-    </p>
     <h1>{{.Course.Name}}</h1>
+    <p class="muted">
+      {{.Course.Category.Name}}{{if .Course.CourseType}} · <span class="tag-type-{{.Course.CourseType}}">{{courseTypeLabel .Course.CourseType}}</span>{{end}}
+      · {{if .Free}}免费{{else}}{{.Points}} 积分解锁{{end}}
+    </p>
     {{with .Course.Description}}<p class="course-desc">{{.}}</p>{{end}}
 
-    <a class="btn btn-primary btn-large course-action" id="start-learning" href="{{.Learn}}" rel="external">进入学习</a>
+    <a class="btn btn-primary btn-large course-action" id="start-learning" href="{{.Learn}}?school={{urlquery .Back}}#learn-0" rel="external">进入学习</a>
   </div>
 </article>
 
@@ -29,9 +27,9 @@
     {{range .Course.Chapters}}
     <li>
       <span class="chapter-order">{{.OrderNum}}</span>
-      <span class="chapter-title">{{.Title}}</span>
+      <a class="chapter-title" rel="external" href="{{$.Learn}}?school={{urlquery $.Back}}#learn-{{.ChapterID}}">{{.Title}}</a>
       <span class="chapter-meta">
-        {{with chapterType .ContentType}}<span class="tag tag-plain">{{.}}</span>{{end}}
+        {{with chapterType .ContentType}}<span class="muted">{{.}}</span>{{end}}
         {{if gt .Duration 0}}<span class="muted">{{.Duration}} 分钟</span>{{end}}
       </span>
     </li>

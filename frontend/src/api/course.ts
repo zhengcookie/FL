@@ -81,7 +81,7 @@ export const courseApi = {
     return unwrappedRequest.get<PublicCourseDetailDTO>(`/courses/${id}`, SILENT)
   },
 
-  getPublicCourses(params: { category_id?: number; page?: number; filter?: 'hot' | 'featured' }) {
+  getPublicCourses(params: { q?: string; category_id?: number; page?: number; filter?: 'hot' | 'featured' }) {
     return unwrappedRequest.get<PublicCoursePageDTO>('/catalog/courses', { ...SILENT, params })
   },
 

@@ -6,6 +6,7 @@
 // seam 同 ChapterContentView.spec：mount 真实页面，只 mock 网络层与重子组件。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { epLite } from '@/test/element-lite'
 
 vi.mock('@/api/course', () => ({
@@ -54,7 +55,7 @@ import ChapterView from '../ChapterView.vue'
 function mountPage() {
   return mount(ChapterView, {
     global: {
-      plugins: [epLite()],
+      plugins: [createPinia(), epLite()],
       stubs: {
         ChapterDiscussion: true,
         VideoPlayer: true,

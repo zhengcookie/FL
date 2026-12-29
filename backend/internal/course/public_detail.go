@@ -2,10 +2,12 @@ package course
 
 import (
 	"context"
+	"strings"
 
 	"gorm.io/gorm"
 
 	"forklift-training/internal/model"
+	"forklift-training/internal/textx"
 	"forklift-training/pkg/paging"
 	"forklift-training/pkg/response"
 )
@@ -55,6 +57,7 @@ type publicCourseListRequest struct {
 	pageSize   int
 	categoryID *int
 	filter     string
+	keyword    string
 }
 
 func (s *Service) ListPublicCourses(ctx context.Context, req publicCourseListRequest) (*PublicCoursePageDTO, error) {
@@ -66,6 +69,10 @@ func (s *Service) ListPublicCourses(ctx context.Context, req publicCourseListReq
 				Select("course.course_id, course.name, course.description, course.cover_image, course.points_price, category.id AS category_id, category.name AS category_name")
 			if req.categoryID != nil {
 				query = query.Where("course.category_id = ?", *req.categoryID)
+			}
+			if keyword := strings.TrimSpace(req.keyword); keyword != "" {
+				pattern := textx.LikePattern(keyword)
+				query = query.Where(publicSchoolKeywordHit, pattern, pattern)
 			}
 			return filterCourseHighlights(query, req.filter)
 		},

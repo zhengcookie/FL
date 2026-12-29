@@ -98,6 +98,8 @@ func TestPublicCourseDetailDoesNotExposeLessonContent(t *testing.T) {
 		want int
 	}{
 		{"/api/catalog/courses", 1},
+		{"/api/catalog/courses?q=已发布&filter=hot", 1},
+		{"/api/catalog/courses?q=未发布", 0},
 		{fmt.Sprintf("/api/catalog/courses?category_id=%d", category.ID), 1},
 		{"/api/catalog/courses?category_id=99999", 0},
 		{"/api/catalog/courses?filter=hot", 1},

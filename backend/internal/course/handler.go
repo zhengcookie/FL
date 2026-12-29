@@ -83,7 +83,7 @@ func (h *handler) ListPublicCourses(c *gin.Context) {
 			}
 			return &publicCourseListRequest{
 				page: httpx.QueryIntDefault(c, "page", 1), pageSize: httpx.QueryIntDefault(c, "page_size", 12),
-				categoryID: categoryID, filter: filter,
+				categoryID: categoryID, filter: filter, keyword: c.Query("q"),
 			}, nil
 		},
 		Invoke: func(ctx context.Context, req *publicCourseListRequest) (*PublicCoursePageDTO, error) {

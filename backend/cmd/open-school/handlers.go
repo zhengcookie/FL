@@ -37,6 +37,7 @@ func (a *app) routes() http.Handler {
 
 	// 静态资源只服务这两个具名文件：不挂目录，避免把 templates/ 里的源模板
 	// （含未转义的占位）暴露出去。
+	mux.HandleFunc("GET /assets/directory.js", serveEmbedded("static/directory.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET "+pathHTMX, serveEmbedded("static/htmx.min.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET "+pathStyleCSS, serveEmbedded("static/style.css", "text/css; charset=utf-8"))
 	// 许可证与上游说明单独可达：自托管分发 htmx 时要求随附许可。

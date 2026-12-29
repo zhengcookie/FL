@@ -45,7 +45,7 @@ export function isSafeRedirect(role: string | undefined, target: string): boolea
 
 export function courseLearningReturn(target: unknown): string | undefined {
   if (typeof target !== 'string') return undefined
-  const match = /^\/training\/course\/[1-9][0-9]*(?:\/chapter\/[1-9][0-9]*)?$/.exec(target)
+  const match = /^\/training\/course\/[1-9][0-9]*(?:\/chapter\/[1-9][0-9]*)?(?:#learn-(?:0|[1-9][0-9]*)(?:-[a-z0-9]{1,16})?)?$/.exec(target)
   return match?.[0] === target ? target : undefined
 }
 

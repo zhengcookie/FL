@@ -1,0 +1,45 @@
+.reading-content .markdown-body {
+  font-size: var(--text-reading);
+  line-height: 1.9;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.reading-content .markdown-body :is(h1,h2,h3,h4,h5,h6) {
+  margin-block: 1.65em .65em;
+  line-height: 1.45;
+  scroll-margin-block-start: 24px;
+  color: inherit;
+  border-color: var(--color-border-light);
+}
+.reading-content .markdown-body h1 { font-size: var(--text-3xl); }
+.reading-content .markdown-body h2 { font-size: var(--text-2xl); }
+.reading-content .markdown-body h3 { font-size: var(--text-xl); }
+.reading-content .markdown-body :is(h4,h5,h6) { font-size: inherit; }
+.reading-content .markdown-body > :first-child { margin-top: 0; }
+.reading-content .markdown-body :is(p,ul,ol) { margin-block: 1em; }
+.reading-content .markdown-body li { margin-block: .45em; }
+.reading-content .markdown-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.4em auto;
+  cursor: zoom-in;
+}
+.reading-content .markdown-body table {
+  display: block;
+  overflow-x: auto;
+  font-size: inherit;
+}
+.reading-content .markdown-body :is(th,td) {
+  min-width: 7em;
+  color: inherit;
+  border-color: var(--color-border-seam);
+}
+.reading-content .markdown-body :is(thead th,tbody tr:hover,blockquote,pre,code) {
+  color: inherit;
+  background: var(--color-bg-page);
+  border-color: var(--color-border-seam);
+}
+.reading-content .markdown-body blockquote { border-left-color: var(--color-accent-500); }
+.reading-content .markdown-body :is(strong,pre code) { color: inherit; }
+.reading-content .markdown-body a { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-accent-500); }

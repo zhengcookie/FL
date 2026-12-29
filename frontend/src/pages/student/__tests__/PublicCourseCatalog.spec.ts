@@ -6,6 +6,7 @@ import { trainingApi } from '@/api/training'
 import { testRouter } from '@/test/router'
 import PublicCourseCatalog from '../PublicCourseCatalog.vue'
 
+vi.mock('@/api/student', () => ({ studentApi: { getStudentCourses: vi.fn().mockResolvedValue({ courses: [{ course_id: 18, course_name: '已学课程' }] }) } }))
 vi.mock('@/api/course', () => ({ courseApi: { getPublicCourses: vi.fn() } }))
 vi.mock('@/api/training', () => ({ trainingApi: { getCategories: vi.fn() } }))
 
@@ -24,7 +25,11 @@ describe('学员课程目录', () => {
     try {
       await flushPromises()
       expect(courseApi.getPublicCourses).toHaveBeenLastCalledWith({ category_id: 4, page: 1, filter: undefined })
-      expect(wrapper.get('a[href="/training/course/17"]').text()).toContain('电路维修')
+      const card = wrapper.get('a[href="/training/course/17"]')
+      expect(card.text()).toContain('电路维修')
+      expect(card.find('img').exists()).toBe(false)
+      expect(card.find('.cc-cover-placeholder').exists()).toBe(false)
+      expect(wrapper.get('a[href="/training/course/18#learn-0"]').text()).toContain('已学课程')
 
       wrapper.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 5)
       await flushPromises()

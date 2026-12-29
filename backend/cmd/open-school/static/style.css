@@ -28,12 +28,11 @@
   --brand-soft: #f0fdfa;
   --accent: #0369a1;
   --accent-soft: #f0f9ff;
-  --gradient-brand: linear-gradient(135deg, var(--brand), var(--accent));
   --warn: #92400e;
   --warn-soft: #fef3c7;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
-  --radius: 0.75rem;
+  --radius: 0.5rem;
   --control-radius: 0.5rem;
   --font-body: "Noto Sans SC", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-display: "DM Sans", var(--font-body);
@@ -115,7 +114,7 @@ h2 {
 /* ---------- 页头 / 页脚 ---------- */
 
 .site-header {
-  background: var(--bg);
+  background: var(--surface);
   border-bottom: 1px solid var(--seam);
 }
 
@@ -209,7 +208,7 @@ a:focus-visible {
 }
 
 .btn-primary {
-  background: var(--brand) var(--gradient-brand);
+  background: var(--brand);
   border-color: transparent;
   color: var(--brand-ink);
 }
@@ -242,11 +241,12 @@ a:focus-visible {
 
 /* auto-fill + minmax(min(100%, …))：窄屏一列、宽屏多列，列永不撑破容器。 */
 .cards {
+  align-items: start;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: 1rem;
 }
 
@@ -271,8 +271,8 @@ a:focus-visible {
 .card-link {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.9rem;
+  gap: 0.65rem;
+  padding: 0 1rem 1rem;
   min-width: 0;
   height: 100%;
   color: inherit;
@@ -280,77 +280,38 @@ a:focus-visible {
 }
 
 .card-cover {
-  width: 100%;
+  margin-inline: -1rem;
+  width: calc(100% + 2rem);
+  max-width: none;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: var(--control-radius);
+  border-radius: 0;
 }
 
-.card-tags {
+.card-line {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-3);
 }
 
-.tag {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.375rem;
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 0.75rem;
-  line-height: 1.6;
-}
-
-.tag-free {
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
-.tag-points {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.tag-plain {
-  background: var(--bg);
-  color: var(--ink-2);
-}
+.card-line:first-child { margin-top: 1rem; }
+.card-line svg { flex-shrink: 0; }
+.format-icon { color: var(--accent); }
+.card-cover + .card-line .format-icon { display: none; }
 
 .card-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
   font-weight: 600;
-  font-size: 1.125rem;
-  line-height: 1.4;
 }
 
-.card-desc {
+.price {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
   color: var(--ink-2);
-  font-size: 0.875rem;
-  /* 卡片高度由内容决定，但简介最多 3 行：长简介不让一列比别的高出一截。 */
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.card-more {
-  margin-top: auto;
-  color: var(--brand);
-  font-size: 0.875rem;
-}
-
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  justify-content: center;
-  margin-top: 1.25rem;
-}
-
-.pager-status {
-  color: var(--ink-3);
-  font-size: 0.875rem;
 }
 
 /* ---------- 空态 / 错误态 ---------- */
@@ -423,13 +384,6 @@ a:focus-visible {
   min-width: 0;
 }
 
-.course-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-bottom: 0.5rem;
-}
-
 .course-desc {
   color: var(--ink-2);
   white-space: pre-wrap;
@@ -472,7 +426,12 @@ a:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.chapter-title:hover { text-decoration: underline; }
+
 .chapter-title {
+  color: var(--accent);
+  text-decoration: none;
+  padding-block: 0.5rem;
   flex: 1 1 12rem;
   min-width: 0;
 }
@@ -517,8 +476,9 @@ a:focus-visible {
 }
 
 .typenav-current {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -534,22 +494,6 @@ a:focus-visible {
   .typenav-item {
     padding-inline: 0.625rem;
   }
-}
-
-/* 类型徽标：视频与图文必须一眼分得开（色相 + 深浅两轴都不同，
-   不靠颜色区分时可读文字「视频课程 / 图文课程」也仍在）。 */
-.tag-type {
-  font-weight: 600;
-}
-
-.tag-type-video {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.tag-type-illustrated {
-  background: var(--brand-soft);
-  color: var(--brand);
 }
 
 /* 题库目录：一列卡片，每张一个证件。
