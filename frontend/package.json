@@ -12,7 +12,7 @@
     "audit": "better-npm-audit audit --level high --require-notes --require-expiry"
   },
   "dependencies": {
-    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/dm-sans": "^6.0.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-list": "^3.35.2",
