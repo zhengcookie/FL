@@ -73,6 +73,9 @@ export type UseLoginFormResult = {
     togglePasswordVisible : () => void
     toggleRecruiterPasswordVisible : () => void
     showAgreement : (name : string) => void
+    onCodeFocus : () => void
+    setPhone : (value : string) => void
+    setEmail : (value : string) => void
     onSendCode : (channel : string) => Promise<void>
     onSubmit : () => Promise<void>
     onConfirm : () => void
@@ -127,22 +130,31 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
     const captchaFailed = ref<boolean>(false)
     // 人机验证行是否展开（#2517 延迟展开：默认收起，点「获取验证码」就地展开）
     const captchaOpen = ref<boolean>(false)
+    const sentPhones : string[] = []
+    const sentEmails : string[] = []
+    let contextVersion : number = 0
+    let channelVersion : number = 0
 
     /** 加载图形验证码（展开人机验证行/点击图片刷新）；失败展示"点击重试"占位 */
     async function loadCaptcha() : Promise<void> {
         if (captchaLoading.value) return
         captchaLoading.value = true
+        captchaId.value = ''
+        const version = contextVersion
         try {
             const data = await getCaptchaApi()
+            if (version != contextVersion) return
             captchaId.value = data.id
             captchaImage.value = data.image
             captchaValue.value = ''
             captchaFailed.value = false
         } catch (e) {
+            if (version != contextVersion) return
             console.error('[login] load captcha failed:', e)
             captchaFailed.value = true
         } finally {
             captchaLoading.value = false
+            if (version != contextVersion && captchaOpen.value) loadCaptcha()
         }
     }
 
@@ -169,12 +181,37 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
 
     /** 收起人机验证行并清空已填图形码（切通道 / 切角色 / 发码成功后） */
     function closeCaptcha() : void {
+        contextVersion += 1
         captchaOpen.value = false
         captchaValue.value = ''
     }
 
+    function setPhone(value : string) : void {
+        if (phone.value != value) phoneCode.value = ''
+        phone.value = value
+        if (captchaOpen.value && sentPhones.indexOf(value) >= 0) closeCaptcha()
+    }
+
+    function setEmail(value : string) : void {
+        if (email.value != value) emailCode.value = ''
+        email.value = value
+        if (captchaOpen.value && sentEmails.indexOf(value.trim()) >= 0) closeCaptcha()
+    }
+
+    function onCodeFocus() : void {
+        const alreadySent = mode.value == 'phone'
+            ? sentPhones.indexOf(phone.value) >= 0
+            : sentEmails.indexOf(email.value.trim()) >= 0
+        if (captchaOpen.value) return
+        if (alreadySent) return
+        captchaOpen.value = true
+        loadCaptcha()
+        uni.showToast({ title: '请先输入图形验证码', icon: 'none' })
+    }
+
     function switchMode(m : string) : void {
         if (m == mode.value) return
+        channelVersion += 1
         mode.value = m
         clearCountdownTimer()
         countdown.value = 0
@@ -185,6 +222,7 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
     /** 角色切换（学员 / 招聘者）：清倒计时与验证码态，表单值保留（切回不丢已填内容） */
     function switchRole(r : string) : void {
         if (r == role.value) return
+        channelVersion += 1
         role.value = r
         clearCountdownTimer()
         countdown.value = 0
@@ -245,7 +283,7 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
             uni.showToast({ title: '请先完成人机验证', icon: 'none' })
             return
         }
-        if (captchaId.value.length == 0 || captchaValue.value.length == 0) {
+        if (captchaLoading.value || captchaId.value.length == 0 || captchaValue.value.length == 0) {
             uni.showToast({ title: '请先输入图形验证码', icon: 'none' })
             return
         }
@@ -270,15 +308,28 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
             target = t
         }
         sendingCode.value = true
+        const version = contextVersion
+        const sendChannelVersion = channelVersion
         uni.showLoading({ title: '发送中...', mask: true })
         try {
             await sendCodeApi(target, channel, 'login', captchaId.value, captchaValue.value)
+            if (channel == 'phone') {
+                if (sentPhones.indexOf(target) < 0) sentPhones.push(target)
+            } else {
+                if (sentEmails.indexOf(target) < 0) sentEmails.push(target)
+            }
             // 发送成功后刷新图形验证码（答案用后即焚，防止重放）并收起验证行
-            wrongAttempts.value = 0
             uni.hideLoading()
-            uni.showToast({ title: '验证码已发送，请查收', icon: 'none' })
-            closeCaptcha()
-            startCountdown()
+            if (sendChannelVersion == channelVersion) {
+                wrongAttempts.value = 0
+                uni.showToast({ title: '验证码已发送，请查收', icon: 'none' })
+            }
+            if (version == contextVersion) {
+                const currentTarget = channel == 'phone' ? phone.value : email.value.trim()
+                if (currentTarget == target) closeCaptcha()
+                else loadCaptcha()
+            }
+            if (sendChannelVersion == channelVersion) startCountdown()
         } catch (e) {
             uni.hideLoading()
             console.error('[login] send code failed:', e)
@@ -290,10 +341,10 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
                     msg = m
                 }
             }
-            uni.showToast({ title: msg, icon: 'none' })
+            if (sendChannelVersion == channelVersion) uni.showToast({ title: msg, icon: 'none' })
             // 失败后刷新图形验证码：后端校验即消费（无论对错都会删除答案），
             // 不做刷新会留下已失效的旧图，重试必报"图形验证码错误或已过期"，导致无法登录
-            loadCaptcha()
+            if (version == contextVersion) loadCaptcha()
         } finally {
             sendingCode.value = false
         }
@@ -523,6 +574,9 @@ export function useLoginForm(biometric : UseBiometricResult) : UseLoginFormResul
         togglePasswordVisible: () => togglePasswordVisible(),
         toggleRecruiterPasswordVisible: () => toggleRecruiterPasswordVisible(),
         showAgreement: (name : string) => showAgreement(name),
+        onCodeFocus: () => onCodeFocus(),
+        setPhone: (value : string) => setPhone(value),
+        setEmail: (value : string) => setEmail(value),
         onSendCode: (channel : string) => onSendCode(channel),
         onSubmit: () => onSubmit(),
         onConfirm: () => onConfirm(),
