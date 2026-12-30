@@ -1,24 +1,22 @@
+<!-- Lucian UX/UI Prompt #046 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#046 -->
 <template>
+  <div ref="palette" class="u046 mx-auto w-full max-w-4xl" @keydown="navigate">
   <UiPageShell title="全局搜索" hide-title>
     <template #toolbar>
       <div class="flex w-full flex-col gap-3">
+        <h1 v-if="!searched" class="m-0 mb-2 text-2xl font-semibold text-ink">全局搜索</h1>
         <UiSearchField
           ref="inputRef"
           v-model="keyword"
           size="large"
           :loading="loading"
           aria-label="全局搜索"
-          placeholder="搜索课程、章节、题目、内容、帖子"
+          placeholder="搜索课程、章节、题目、内容或帖子"
           @submit="submitSearch"
           @clear="resetSearch"
         />
-        <UiFilterChips
-          v-if="categories.length > 0"
-          :model-value="String(categoryId)"
-          :options="categoryChipOptions"
-          label="搜索分类"
-          @update:model-value="onCategoryChipChange"
-        />
+        <StudyChoices v-if="categories.length" :model-value="categoryId" :items="categoryChipOptions"
+          label="搜索分类" @update:model-value="onCategoryChange" />
         <UiSegmentTabs
           v-if="searched"
           :model-value="activeType"
@@ -30,17 +28,26 @@
     </template>
 
     <div v-if="!searched">
-      <template v-if="history.length > 0">
+      <nav v-if="destinations.length" aria-label="快速前往" class="u046-nav mb-6">
+        <h2 class="m-0 mb-2 text-sm font-semibold text-ink-2">快速前往</h2>
+        <RouterLink v-for="item in destinations" :key="item.key" :to="href(item.routeName)" data-choice
+          class="flex min-h-12 items-center gap-3 rounded-ctl px-3 text-base text-ink no-underline">
+          <UiIcon v-if="typeof item.icon === 'string'" :name="item.icon" :size="18" class="text-ui-soft-ink" />
+          {{ item.label }}
+          <UiIcon name="arrow-right" :size="16" class="ml-auto text-ink-3" />
+        </RouterLink>
+      </nav>
+      <template v-if="matchedHistory.length > 0">
         <UiList aria-label="最近搜索">
           <li class="flex items-center justify-between border-b border-line px-4 py-2">
             <h2 class="m-0 font-heading text-sm font-semibold text-ink">最近搜索</h2>
             <UiIconButton icon="trash-2" label="清空搜索历史" size="sm" variant="text" @click="onClearHistory" />
           </li>
-          <li v-for="kw in history" :key="kw" class="flex items-center gap-2 border-b border-line px-4 py-1.5 last:border-b-0">
+          <li v-for="kw in matchedHistory" :key="kw" class="flex items-center gap-2 border-b border-line px-4 py-1.5 last:border-b-0">
             <button
               type="button"
               class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent px-0 py-1.5 text-left text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-              @click="searchWith(kw)"
+              data-choice @click="searchWith(kw)"
             >
               <UiIcon name="clock" class="shrink-0 text-ink-3" aria-hidden="true" />
               <span class="truncate">{{ kw }}</span>
@@ -65,7 +72,7 @@
         <template v-else>
           <template v-if="activeType === 'all' && allResult">
             <template v-if="!isAllEmpty">
-              <div class="overflow-hidden rounded-card border border-line bg-panel">
+              <div class="overflow-hidden">
                 <section
                   v-for="section in visibleSections"
                   :key="section.key"
@@ -91,7 +98,7 @@
                         type="button"
                         :aria-label="itemAriaLabel(item)"
                         class="block w-full cursor-pointer rounded-ctl border-0 bg-transparent px-2 py-2.5 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-                        @click="goItem(item)"
+                        data-choice @click="goItem(item)"
                       >
                         <SearchResultRow :item="item" :keyword="keyword" />
                       </button>
@@ -113,7 +120,7 @@
 
           <template v-else-if="pageResult">
             <template v-if="pageResult.items.length > 0">
-              <div class="overflow-hidden rounded-card border border-line bg-panel">
+              <div class="overflow-hidden">
                 <div class="flex flex-col">
                   <div v-for="item in pageResult.items" :key="item.type + '-' + item.id" class="border-b border-line last:border-b-0">
                     <button
@@ -121,7 +128,7 @@
                       type="button"
                       :aria-label="itemAriaLabel(item)"
                       class="block w-full cursor-pointer border-0 bg-transparent px-4 py-2.5 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-                      @click="goItem(item)"
+                      data-choice @click="goItem(item)"
                     >
                       <SearchResultRow :item="item" :keyword="keyword" />
                     </button>
@@ -152,6 +159,7 @@
       </UiAsyncSection>
     </template>
   </UiPageShell>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -159,7 +167,7 @@ import UiIcon from '@/components/ui/UiIcon.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiList from '@/components/ui/UiList.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchApi, type SearchAllResult, type SearchItem, type SearchPageResult, type SearchType } from '@/api/search'
 import { contentObjectBySearchType, searchableContentObjects, type ContentObjectTarget } from '@/config/contentObjects'
@@ -175,7 +183,9 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import UiSearchField from '@/components/ui/UiSearchField.vue'
-import UiFilterChips from '@/components/ui/UiFilterChips.vue'
+import StudyChoices from './StudyChoices.vue'
+import { studentLinksKey } from '@/components/student/useStudentNavigation'
+import { href } from '@/config/pages'
 
 const route = useRoute()
 const router = useRouter()
@@ -187,14 +197,44 @@ const keyword = ref('')
 const categoryId = ref<number | 'all'>('all')
 const categories = ref<TrainingCategoryDTO[]>([])
 const categoryChipOptions = computed(() => [
-  { label: '全部分类', value: 'all' },
-  ...categories.value.map(category => ({ label: category.name, value: String(category.id) }))
+  { name: '全部分类', id: 'all' as const },
+  ...categories.value
 ])
 const searched = ref(false)
 /** 输入框 ref：供 ⌘/Ctrl+K 跳到本页后聚焦（#984） */
 const inputRef = ref<{ focus?: () => void } | null>(null)
 const activeType = ref<TypeKey>('all')
 const history = ref<string[]>(loadSearchHistory())
+
+const palette = ref<HTMLElement>()
+const links = inject(studentLinksKey, null)
+const matchedHistory = computed(() => history.value.filter(kw => kw.toLowerCase().includes(keyword.value.trim().toLowerCase())))
+const destinations = computed(() => {
+  const term = keyword.value.trim().toLowerCase()
+  const defaults = ['CourseList', 'QuestionBank', 'MockExam', 'StudentMaterials', 'JobPlaza']
+  return (links?.value ?? []).filter(item => item.routeName !== 'StudentSearch' &&
+    (term ? item.label.toLowerCase().includes(term) : defaults.includes(item.routeName))).slice(0, 6)
+})
+
+function navigate(event: KeyboardEvent) {
+  if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+  const target = event.target as HTMLElement
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    if (keyword.value || searched.value) resetSearch()
+    focusInput()
+    return
+  }
+  if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return
+  if (!target.matches('input, [data-choice]')) return
+  const choices = Array.from(palette.value?.querySelectorAll<HTMLElement>('[data-choice]') ?? [])
+  if (!choices.length) return
+  event.preventDefault()
+  const index = choices.indexOf(target)
+  const next = index === -1 && event.key === 'ArrowUp' ? choices.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1)
+  if (choices[next]) choices[next].focus()
+  else focusInput()
+}
 
 const allResult = ref<SearchAllResult | null>(null)
 const pageResult = ref<SearchPageResult | null>(null)
@@ -342,9 +382,6 @@ function onTypeChange(value: string) {
   void run()
 }
 
-function onCategoryChipChange(value: string) {
-  onCategoryChange(value === 'all' ? 'all' : Number(value))
-}
 
 function onCategoryChange(value: unknown) {
   if (value !== 'all' && typeof value !== 'number') return
@@ -436,3 +473,17 @@ watch(
   restoreUrl
 )
 </script>
+
+<style scoped>
+.u046 [data-choice]:is(:hover, :focus-visible) {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .u046-nav { animation: u046-open .6s cubic-bezier(.2,.8,.2,1); }
+  .u046 [data-choice] { transition: background-color .2s, color .2s; }
+  .u046-nav [data-choice] > :last-child { transition: transform .4s cubic-bezier(.34,1.45,.64,1); }
+  .u046-nav [data-choice]:is(:hover, :focus-visible) > :last-child { transform: translateX(4px); }
+}
+@keyframes u046-open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+</style>

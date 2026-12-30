@@ -232,10 +232,11 @@ export function usePracticeSession(adapters: PracticeSessionAdapters) {
         user_answer: userAnswer,
         practice_type: mode.value
       })
+      if (!res) return
       resultMap.value[q.id] = res
       submittedMap.value[q.id] = true
-      if (resultMap.value[q.id]?.is_correct) correctCount.value++
-      else wrongCount.value++
+      if (res.is_correct === true) correctCount.value++
+      else if (res.is_correct === false) wrongCount.value++
       // 提交后持久化答题状态（游标不变，仅更新 answers_state）
       await saveCurrentProgress(currentIdx.value)
     } catch (e) {

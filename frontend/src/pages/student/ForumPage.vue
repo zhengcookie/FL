@@ -81,7 +81,7 @@
 
     <!-- 我的帖子 / 赞过 / 围观 / 浏览记录共用主题列表渲染（仅我的回复走独立分支） -->
     <!-- 我的回复列表（条目带主题标题回填，点击跳对应帖子） -->
-    <div v-if="showReplies" class="min-h-[300px] rounded-card border border-line bg-panel ">
+    <div v-if="showReplies" class="mx-auto w-full max-w-5xl min-h-[300px]">
       <UiAsyncSection
         :error="loadError"
         :loading="firstLoading"
@@ -97,7 +97,7 @@
           v-for="reply in myReplies"
           :key="reply.id"
           type="button"
-          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-4 py-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
+          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-1 py-5 sm:px-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
           @click="goDetail(reply.topic_id)"
         >
           <div class="min-w-0 flex-1">
@@ -105,7 +105,7 @@
               <h3 class="m-0 truncate text-base font-semibold text-ink">{{ reply.topic_title || '原帖已删除' }}</h3>
             </div>
             <p class="mt-1.5 mb-2 line-clamp-2 text-sm text-ink-2">{{ summaryOfReply(reply) }}</p>
-            <div class="flex items-center gap-1.5 text-xs text-ink-3">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
               <span>{{ formatRelativeTime(reply.created_at) }}</span>
             </div>
           </div>
@@ -116,7 +116,7 @@
       </UiAsyncSection>
     </div>
 
-    <div v-else class="min-h-[300px] rounded-card border border-line bg-panel ">
+    <div v-else class="mx-auto w-full max-w-5xl min-h-[300px]">
       <UiAsyncSection
         :error="loadError"
         :loading="firstLoading"
@@ -132,17 +132,20 @@
           v-for="topic in topics"
           :key="topic.id"
           type="button"
-          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-4 py-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
+          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-1 py-5 sm:px-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
           @click="goDetail(topic.id)"
         >
-          <div>
+          <img v-if="topic.images?.[0] && !failed.has(topic.images[0])" :src="resolveFileUrl(topic.images[0])"
+            alt="" loading="lazy" class="order-last aspect-[4/3] w-20 shrink-0 self-center rounded-ctl object-cover sm:w-40"
+            @error="failed.add(topic.images[0])" />
+          <div v-else class="hidden sm:block">
             <el-avatar :size="42" :src="topic.author.avatar_url || undefined">
               {{ authorLetter(topic.author) }}
             </el-avatar>
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h3 class="m-0 truncate text-base font-semibold text-ink">{{ topic.title }}</h3>
+              <h3 class="m-0 line-clamp-2 break-words text-base font-semibold text-ink sm:text-lg">{{ topic.title }}</h3>
               <template v-if="topic.category === 'question'">
                 <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
                 <UiTag v-else size="small" tone="info" effect="plain" class="bg-canvas text-ink-2 border-[var(--color-border-dark)]">求助</UiTag>
@@ -152,8 +155,8 @@
               <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
               <span v-if="topic.chapter_id" class="truncate text-xs text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
             </div>
-            <p class="mt-1.5 mb-2 line-clamp-2 text-sm text-ink-2">{{ summaryOf(topic) }}</p>
-            <div class="flex items-center gap-1.5 text-xs text-ink-3">
+            <p class="mt-2 mb-3 line-clamp-2 text-sm leading-relaxed text-ink-2">{{ summaryOf(topic) }}</p>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
               <span>{{ displayName(topic.author) }}</span>
               <span class="text-[var(--color-border-dark)]">·</span>
               <span>{{ formatRelativeTime(topic.created_at) }}</span>
@@ -217,6 +220,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { forumApi, forumTabQuery, type ForumCategory, type ForumTopicItem, type MyReplyItem } from '@/api/forum'
 import { formatRelativeTime } from '@/utils/format'
 import { markdownToPlainText } from '@/utils/markdownText'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import { displayName, authorLetter } from '@/utils/forumDisplay'
 import ForumPostForm from '@/components/student/ForumPostForm.vue'
 import { useAsyncPage } from '@/composables/useAsyncPage'
@@ -338,6 +342,7 @@ function toggleTopicOrder() {
   loadTopics()
 }
 
+const failed = ref(new Set<string>())
 const createDialogVisible = ref(false)
 // 发帖表单体（#389）：字段/校验/提交在 ForumPostForm，本页只留壳与发布后刷新
 const postForm = ref<InstanceType<typeof ForumPostForm> | null>(null)

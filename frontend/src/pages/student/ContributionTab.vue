@@ -23,15 +23,14 @@ import { useConfirm } from '@/composables/useConfirm'
 import UiRadioGroup from '@/components/ui/UiRadioGroup.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiInput from '@/components/ui/UiInput.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import StudyChoices from '@/pages/student/StudyChoices.vue'
 import UiMoreMenu from '@/components/ui/UiMoreMenu.vue'
 
 const activeView = ref<'plaza' | 'mine'>('plaza')
 const sort = ref<'latest' | 'hot'>('latest')
 const browseCategoryId = ref<number | 'all'>('all')
 const categories = ref<TrainingCategoryDTO[]>([])
-const categoryOptions = computed(() => categories.value.map(category => ({ label: category.name, value: category.id })))
-const browseOptions = computed(() => [{ label: '全部分类', value: 'all' }, ...categoryOptions.value])
+const browseOptions = computed(() => [{ name: '全部分类', id: 'all' as const }, ...categories.value])
 const contributions = ref<ContributionItem[]>([])
 
 /** 我的投稿（全部状态） */
@@ -322,7 +321,7 @@ defineExpose({ loadMine })
         :options="[{ label: '广场', value: 'plaza' }, { label: '我的投稿', value: 'mine' }]"
         @update:model-value="onViewChange"
       />
-      <UiSelect v-model="browseCategoryId" aria-label="投稿分类" class="w-[160px]" :options="browseOptions" />
+      <StudyChoices v-model="browseCategoryId" class="order-last" label="投稿分类" :items="browseOptions" />
       <UiButton v-if="activeView === 'plaza'" variant="primary" size="small" @click="openUpload">
         上传资料
       </UiButton>
@@ -421,7 +420,7 @@ defineExpose({ loadMine })
       <div class="flex flex-col gap-4">
         <div>
           <label for="upload-category" class="mb-1 block text-sm text-ink-2">投稿分类</label>
-          <UiSelect id="upload-category" v-model="uploadCategoryId" placeholder="选择资料所属分类" class="w-full" :options="categoryOptions" />
+          <StudyChoices id="upload-category" v-model="uploadCategoryId" label="资料所属分类" :items="categories" />
         </div>
         <div>
           <label class="mb-1 block text-sm text-ink-2">标题</label>

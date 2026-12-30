@@ -63,8 +63,7 @@ async function mountAndStart() {
   // CommentCard/NoteCard（结果区）依赖 auth store，mount 需挂 Pinia
   const wrapper = mount(QuestionBank, { global: { plugins: [epLite(), createPinia()] } })
   await flushPromises()
-  const category = wrapper.findAllComponents({ name: 'ElSelect' }).find(select => select.props('placeholder') === '选择培训分类')
-  category!.vm.$emit('update:modelValue', 9)
+  await wrapper.get('[aria-label="本次练习分类"] button[value="9"]').trigger('click')
   await flushPromises()
   const startBtn = wrapper.findAll('button').find(b => b.text().includes('开始或继续练习'))
   await startBtn!.trigger('click')
@@ -133,8 +132,7 @@ describe('QuestionBank 分类启动', () => {
     expect(trainingApi.getTags).toHaveBeenCalledWith()
     const button = wrapper.findAll('button').find(b => b.text().includes('开始或继续练习'))!
     expect(button.attributes('disabled')).toBeDefined()
-    const category = wrapper.findAllComponents({ name: 'ElSelect' }).find(select => select.props('placeholder') === '选择培训分类')
-    category!.vm.$emit('update:modelValue', 9)
+    await wrapper.get('[aria-label="本次练习分类"] button[value="9"]').trigger('click')
     await flushPromises()
     await button.trigger('click')
     await flushPromises()

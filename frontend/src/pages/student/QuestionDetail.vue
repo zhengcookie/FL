@@ -15,7 +15,7 @@
       @retry="retry"
     >
       <template #skeleton>
-        <UiSkeleton variant="card" :count="1"  />
+        <LearningSkeleton variant="question" label="正在加载题目" />
       </template>
 
       <template #empty>
@@ -47,7 +47,7 @@
           <AnswerResultCard
             :correct-answer="lastResult.correct_answer || ''"
             :user-answer="lastResult.user_answer"
-            :is-correct="!!lastResult.is_correct"
+            :is-correct="lastResult.is_correct"
             :duration-seconds="lastDuration"
             :accuracy-rate="lastResult.accuracy_rate"
             :common-wrong="lastResult.common_wrong"
@@ -111,7 +111,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
-import UiSkeleton from '@/components/ui/UiSkeleton.vue'
+import LearningSkeleton from './LearningSkeleton.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 

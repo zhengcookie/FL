@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-chat-shell relative flex h-screen overflow-hidden bg-canvas">
+  <div class="ai-chat-shell relative flex h-dvh overflow-hidden bg-canvas">
     <ChatSidebar
       :logo-sub="logoSub"
       :login-redirect="loginRedirect"
@@ -43,26 +43,26 @@
              由列表滚 —— 两层都 overflow-y-auto 会出现互相抢滚的双滚动条。 -->
         <div
           v-if="isWelcome"
-          class="welcome-area w-full px-6 pb-3 pt-6 text-center"
+          class="welcome-area w-full px-1 pb-3 pt-4 sm:px-4 text-center"
           :class="gridWelcome ? 'overflow-y-auto' : ''"
           :style="gridWelcome ? 'max-height: 100%; scrollbar-width: thin' : 'scrollbar-width: thin'"
         >
           <div class="welcome-head mx-auto flex max-w-[760px] items-center justify-center gap-3 text-left">
-            <div class="welcome-icon inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-card bg-ui-soft-strong text-ui-soft-ink">
+            <div class="welcome-icon inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-card bg-ui-soft text-ui-soft-ink">
               <UiIcon :name="welcomeIcon" :size="28" />
             </div>
-            <h2 class="welcome-title m-0 text-xl font-bold leading-snug text-ink">{{ welcomeTitle }}</h2>
+            <h2 class="welcome-title m-0 text-xl sm:text-2xl font-bold leading-snug text-ink">{{ welcomeTitle }}</h2>
           </div>
 
           <slot name="welcome-top" />
 
           <!-- 预设提示词：全部渲染成两列网格（长句可换行、不省略）；点一下即发 -->
-          <div v-if="suggestions.length" class="suggestion-grid mx-auto mt-5 grid w-full max-w-[600px] gap-2 sm:grid-cols-2">
+          <div v-if="suggestions.length" class="suggestion-grid mx-auto mt-5 grid w-full max-w-[680px] gap-3 sm:grid-cols-2">
             <button
               v-for="s in suggestions"
               :key="s"
               type="button"
-              class="suggestion-bubble cursor-pointer whitespace-normal break-words rounded-card border border-line bg-panel px-3.5 py-2.5 text-left text-sm leading-[1.5] text-ink-2 transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft hover:text-ui-soft-ink"
+              class="suggestion-bubble cursor-pointer whitespace-normal break-words rounded-ctl border-0 bg-canvas px-4 py-3 text-left text-sm leading-[1.5] text-ink-2 transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft hover:text-ui-soft-ink"
               :title="s"
               @click="emit('suggest', s)"
             >
@@ -75,7 +75,7 @@
           <button
             v-if="!store.isLoggedIn"
             type="button"
-            class="guest-hint mt-8 inline-block cursor-pointer border-0 bg-transparent p-0 text-sm text-ink-3 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:text-ui-soft-ink"
+            class="guest-hint mt-4 inline-block cursor-pointer border-0 bg-transparent p-0 text-sm text-ink-3 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:text-ui-soft-ink"
             @click="goLogin"
           >登录后保存对话历史</button>
         </div>

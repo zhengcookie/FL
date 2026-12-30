@@ -12,6 +12,7 @@
     </nav>
     <UiAsyncSection :loading="firstLoading" :error="loadError" :empty="isEmpty" :retrying="retrying"
       error-title="课程加载失败" @retry="retry">
+      <template #skeleton><LearningSkeleton variant="lesson" label="正在加载课程内容" /></template>
       <template #empty>
         <UiEmptyState
           title="课程不存在"
@@ -20,16 +21,21 @@
           @action="goCourseList"
         />
       </template>
-      <UiSkeleton v-if="entering" variant="list" :count="3" />
+      <LearningSkeleton v-if="entering" variant="lesson" label="正在加载课程内容" />
       <template v-else-if="course">
-        <UiCard>
-          <div class="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <img v-if="course.cover_image" :src="course.cover_image" alt="" class="aspect-video w-full rounded-card object-cover" />
-            <div class="min-w-0 space-y-4" :class="{ 'sm:col-span-2': !course.cover_image }">
-              <h1 class="m-0 break-words text-2xl font-semibold text-ink">{{ course.name }}</h1>
+        <section class="py-4">
+          <div class="grid items-center gap-6 lg:gap-10 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <CourseCover :src="course.cover_image" :title="course.name" class="aspect-video w-full" />
+            <div class="min-w-0 space-y-4">
+              <h1 class="m-0 break-words text-2xl lg:text-3xl font-semibold text-ink">{{ course.name }}</h1>
               <p v-if="course.points_price && !study?.course_info.entitled" class="text-sm text-ink-2">{{ course.points_price }} 积分解锁</p>
               <p v-if="course.description" class="whitespace-pre-wrap break-words text-ink-2">{{ course.description }}</p>
-              <p v-if="study?.is_enrolled" class="text-sm text-ink-3">已学 {{ Math.round(study.progress) }}%</p>
+              <div v-if="study?.is_enrolled" class="flex items-center gap-3 text-sm text-ink-2">
+                <div class="h-1.5 flex-1 overflow-hidden rounded-ctl bg-line">
+                  <div class="h-full bg-ui-600" :style="{ width: Math.max(0, Math.min(100, study.progress)) + '%' }" />
+                </div>
+                已学 {{ Math.round(study.progress) }}%
+              </div>
               <div class="flex flex-wrap gap-2">
                 <UiButton v-if="course.chapters.length || locked" variant="primary" :loading="redeeming" @click="begin()">
                   {{ actionLabel }}
@@ -40,23 +46,25 @@
               </div>
             </div>
           </div>
-        </UiCard>
-        <UiCard>
+        </section>
+        <section class="py-4">
           <div class="flex items-center justify-between border-b border-line pb-3">
             <h2 class="m-0 text-lg font-semibold text-ink">章节目录</h2>
             <span class="text-sm text-ink-2">共 {{ course.chapters.length }} 章</span>
           </div>
           <UiEmptyState v-if="!course.chapters.length" size="sm" description="暂无已发布章节" />
           <ol v-else class="m-0 list-none divide-y divide-line p-0">
-            <li v-for="(chapter, index) in course.chapters" :key="chapter.chapter_id" class="flex items-center justify-between gap-4 py-2">
+            <li v-for="(chapter, index) in course.chapters" :key="chapter.chapter_id" class="flex items-center justify-between gap-4 px-3 py-3 hover:bg-canvas"
+              :class="{ 'bg-ui-soft': chapter.chapter_id === resumeChapter?.chapter_id }">
               <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 border-0 bg-transparent py-2 text-left text-base text-ink hover:underline" @click="begin(chapter.chapter_id)">
-                <span class="shrink-0 font-semibold tabular-nums text-ui-accent-600">{{ String(index + 1).padStart(2, '0') }}</span>
-                <span class="break-words">{{ chapter.title }}</span>
+                <span class="shrink-0 font-semibold tabular-nums text-ui-soft-ink">{{ String(index + 1).padStart(2, '0') }}</span>
+                <span class="min-w-0 break-words">{{ chapter.title }}</span>
+                <span v-if="chapter.chapter_id === resumeChapter?.chapter_id" class="shrink-0 text-sm text-ui-soft-ink">上次学到</span>
               </button>
               <span v-if="chapter.duration > 0" class="shrink-0 text-sm text-ink-3">{{ chapter.duration }} 分钟</span>
             </li>
           </ol>
-        </UiCard>
+        </section>
       </template>
     </UiAsyncSection>
   </main>
@@ -71,9 +79,9 @@ import ThemeToggle from '@/components/ui/ThemeToggle.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import CourseCover from './CourseCover.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
-import UiSkeleton from '@/components/ui/UiSkeleton.vue'
+import LearningSkeleton from './LearningSkeleton.vue'
 import { readEntry, returnFromLearning, saveEntry } from '@/utils/learningEntry'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { useConfirm } from '@/composables/useConfirm'

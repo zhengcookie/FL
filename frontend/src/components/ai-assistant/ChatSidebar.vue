@@ -96,7 +96,7 @@
     <!-- 新建会话（登录可见，DeepSeek 胶囊样式） -->
     <div v-if="store.isLoggedIn" class="px-3 pt-1">
       <button
-        class="new-chat-btn flex w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-line bg-panel px-4 py-2.5 text-sm font-medium text-ink  transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40"
+        class="new-chat-btn flex w-full cursor-pointer items-center justify-center gap-2 rounded-ctl border-0 bg-ui-soft px-4 py-3 text-sm font-semibold text-ui-soft-ink  transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="store.streaming"
         :title="newSessionTitle"
         @click="emit('new-session')"
@@ -106,7 +106,7 @@
     </div>
 
     <!-- 会话列表（五档时间分组；加载态只描述列表本身，消息加载态在消息区） -->
-    <div class="sidebar-title px-4 pb-1 pt-4 text-xs font-medium text-ink-3">会话历史</div>
+    <div class="sidebar-title px-4 pb-2 pt-6 text-xs font-medium text-ink-3">会话历史</div>
     <div v-loading="store.sessionsLoading" class="session-list flex-1 overflow-y-auto px-2 pb-2">
       <UiSkeleton v-if="store.sessionsLoading" variant="list" :count="4" :rows="1" class="px-2 pt-2" />
       <div v-else-if="store.isLoggedIn && store.sessions.length === 0" class="empty-sessions px-3 py-8 text-center text-sm text-ink-3">

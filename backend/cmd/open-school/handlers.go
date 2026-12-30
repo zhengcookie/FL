@@ -37,6 +37,11 @@ func (a *app) routes() http.Handler {
 
 	// 静态资源只服务这两个具名文件：不挂目录，避免把 templates/ 里的源模板
 	// （含未转义的占位）暴露出去。
+	for _, name := range []string{"student-forklift", "lesson-0", "lesson-1", "lesson-2", "lesson-3", "workshop-0", "workshop-1", "workshop-2", "workshop-3"} {
+		mux.HandleFunc("GET /assets/"+name+".webp", serveEmbedded("static/"+name+".webp", "image/webp"))
+	}
+	mux.HandleFunc("GET /assets/HRWAIlogo.jpg", serveEmbedded("static/HRWAIlogo.jpg", "image/jpeg"))
+	mux.HandleFunc("GET /assets/Lucian-UXUI-LICENSE.txt", serveEmbedded("static/Lucian-UXUI-LICENSE.txt", "text/plain; charset=utf-8"))
 	mux.HandleFunc("GET /assets/directory.js", serveEmbedded("static/directory.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET "+pathHTMX, serveEmbedded("static/htmx.min.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET "+pathStyleCSS, serveEmbedded("static/style.css", "text/css; charset=utf-8"))

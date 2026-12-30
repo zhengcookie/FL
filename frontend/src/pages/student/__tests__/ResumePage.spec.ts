@@ -13,7 +13,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { epLite } from '@/test/element-lite'
 
 vi.mock('@/api/resume', () => ({
-  resumeApi: { get: vi.fn(), getViewStats: vi.fn(), listContactRequests: vi.fn(), approveContactRequest: vi.fn(), rejectContactRequest: vi.fn(), revokeContactRequest: vi.fn() },
+  resumeApi: { get: vi.fn(), uploadPdf: vi.fn(), getViewStats: vi.fn(), listContactRequests: vi.fn(), approveContactRequest: vi.fn(), rejectContactRequest: vi.fn(), revokeContactRequest: vi.fn() },
 }))
 vi.mock('@/api/request', () => ({
   unwrappedRequest: { get: vi.fn() },
@@ -38,14 +38,29 @@ beforeEach(() => {
 })
 
 describe('ResumePage 未建简历空态（#415）', () => {
-  it('契约内 404（kind=notfound）：不弹错误提示，渲染「完善后可被招聘企业看到」引导', { timeout: 15000 }, async () => {
+  it('契约内 404（kind=notfound）：不弹错误提示，渲染「保存后可选择是否公开」引导', { timeout: 15000 }, async () => {
     const err = Object.assign(new Error('简历不存在'), { kind: 'notfound' })
     vi.mocked(resumeApi.get).mockRejectedValue(err)
     const wrapper = mountPage()
     await flushPromises()
     expect(wrapper.text()).toContain('简历尚未创建')
-    expect(wrapper.text()).toContain('完善后可被招聘企业看到')
+    expect(wrapper.text()).toContain('保存后可选择是否公开')
     expect(wrapper.text()).toContain('去填写')
+  })
+
+  it('空白简历先引导填写，拖入 PDF 后刷新附件', async () => {
+    const blank = { visibility: 'hidden', resume_file_url: '' }
+    const url = '/static/uploads/attachment.pdf'
+    vi.mocked(resumeApi.get).mockResolvedValueOnce(blank as never).mockResolvedValueOnce({ ...blank, resume_file_url: url } as never)
+    vi.mocked(resumeApi.uploadPdf).mockResolvedValue({ url } as never)
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.text()).toContain('还没有填写在线简历')
+    const file = new File(['pdf'], 'resume.pdf', { type: 'application/pdf' })
+    await wrapper.get('.u432-dz').trigger('drop', { dataTransfer: { files: [file] } })
+    await flushPromises()
+    expect(resumeApi.uploadPdf).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('a').attributes('href')).toBe(url)
   })
 
   it('已建简历：预览页展示编辑按钮/我的联系方式/内嵌 PDF（#491）', { timeout: 15000 }, async () => {

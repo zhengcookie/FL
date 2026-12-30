@@ -7,6 +7,8 @@
         <UiButton variant="text" :aria-expanded="left" @click="left = !left">目录</UiButton>
       </div>
       <strong class="min-w-0 flex-1 truncate text-base">{{ course }}</strong>
+      <LearningRing v-if="content" :value="progress" label="本章阅读进度" />
+      <span v-if="active >= 0" class="shrink-0 text-sm tabular-nums text-ink-2">第 {{ active + 1 }} / {{ chapters.length }} 章</span>
       <div v-if="headings.length" class="hidden md:block">
         <UiButton variant="text" @click="toggleOutline">本章导航</UiButton>
       </div>
@@ -15,8 +17,8 @@
       </div>
       <div class="hidden md:block"><UiButton variant="ghost" @click="toggleFocus">专注阅读</UiButton></div>
     </header>
-    <div v-if="content" class="h-1 shrink-0 bg-canvas" role="progressbar" aria-label="本章阅读进度" :aria-valuenow="progress">
-      <div class="h-full bg-ui-accent-600" :style="{ width: progress + '%' }" />
+    <div v-if="content" class="h-1 shrink-0 bg-canvas" aria-hidden="true">
+      <div class="h-full bg-ui-600" :style="{ width: progress + '%' }" />
     </div>
     <div class="flex min-h-0 flex-1">
       <aside v-if="left && !focus" class="hidden w-60 shrink-0 overflow-y-auto border-r border-line p-4 md:block xl:w-72">
@@ -24,7 +26,7 @@
       </aside>
       <main ref="view" class="min-w-0 flex-1 overflow-y-auto overscroll-contain" :style="{ '--text-reading': sizes[size] }"
         @scroll.passive="scroll" @click="tap">
-        <div class="mx-auto w-full max-w-[860px] px-4 pb-24 pt-5 md:px-8 md:py-8">
+        <div class="mx-auto w-full max-w-[1024px] px-4 pb-24 pt-5 md:px-8 md:py-10">
           <slot />
         </div>
       </main>
@@ -64,6 +66,7 @@ import { computed, ref, onBeforeUnmount } from 'vue'
 import { ElDrawer, ElImageViewer } from 'element-plus'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import LearningRing from './LearningRing.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import ReadingNav from './ReadingNav.vue'
 import { useReadingPosition } from './useReadingPosition'

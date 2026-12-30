@@ -1,3 +1,4 @@
+<!-- Lucian UX/UI Prompt #002 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#002 -->
 <template>
   <div class="flex flex-col gap-6 sm:gap-8">
     <UiAsyncSection
@@ -8,13 +9,7 @@
       @retry="handleRetry"
     >
       <template #skeleton>
-        <div class="h-60 rounded-card bg-canvas" />
-        <div class="h-16 rounded-card bg-canvas" />
-        <div class="grid gap-4 lg:grid-cols-2">
-          <div class="h-24 rounded-card bg-canvas" />
-          <div class="h-24 rounded-card bg-canvas" />
-        </div>
-        <div class="h-48 rounded-card bg-canvas" />
+        <LearningSkeleton variant="home" label="正在加载学习首页" />
       </template>
 
       <section class="relative isolate grid min-h-56 items-center overflow-hidden rounded-card bg-ui-soft px-5 py-6 sm:grid-cols-[3fr_2fr] sm:px-9 lg:px-12 lg:py-9">
@@ -29,20 +24,28 @@
           </div>
           <RouterLink
             :to="continueLearning ? continueLearningPath : href('CourseList')"
-            class="mt-7 inline-flex items-center gap-3 rounded-ctl bg-ui-600 px-5 py-3 text-sm font-semibold text-white no-underline hover:bg-ui-700"
+            class="u002-btn mt-7 inline-flex items-center gap-4 rounded-ctl bg-ui-600 py-2 pr-2 pl-5 text-sm font-semibold text-white no-underline"
+            @pointermove="followPointer" @pointerleave="resetPointer" @pointercancel="resetPointer" @blur="resetPointer"
           >
-            {{ continueLearning ? '继续学习' : '开始学习' }}
+            <span class="u002-fill" aria-hidden="true" />
+            <span class="u002-txt">{{ continueLearning ? '继续学习' : '开始学习' }}</span>
+            <span class="u002-orb" aria-hidden="true">
+              <UiIcon name="arrow-right" :size="18" />
+              <UiIcon name="arrow-right" :size="18" />
+            </span>
           </RouterLink>
         </div>
-        <img src="@/assets/student-forklift.webp" width="900" height="600" alt=""
+        <CourseCover v-if="continueLearning?.cover" :src="continueLearning.cover" :title="continueLearning.course_name"
+          class="hidden aspect-video max-h-60 w-full sm:block" />
+        <img v-else src="@/assets/student-forklift.webp" width="900" height="600" alt=""
           class="pointer-events-none absolute right-3 bottom-3 -z-10 h-auto w-24 object-contain sm:static sm:mx-auto sm:w-full sm:max-w-none sm:max-h-52 lg:max-h-60" />
       </section>
 
-      <nav v-if="shortcuts.length" aria-label="学习快捷入口" class="grid grid-cols-2 gap-x-4 gap-y-5 border-b border-line pb-6 sm:grid-cols-4 sm:pb-8">
+      <nav v-if="shortcuts.length" aria-label="学习快捷入口" class="grid grid-cols-2 gap-y-4 sm:flex sm:justify-center sm:gap-x-12">
         <RouterLink v-for="item in shortcuts" :key="item.routeName" :to="href(item.routeName)"
-          class="group flex items-center justify-center gap-3 text-base font-semibold text-ink no-underline hover:text-ui-soft-ink">
-          <span class="grid size-11 shrink-0 place-items-center rounded-ctl bg-ui-soft text-ui-soft-ink group-hover:bg-ui-soft-strong">
-            <UiIcon :name="item.icon" :size="23" />
+          class="group flex items-center justify-center gap-2 text-sm font-semibold text-ink no-underline hover:text-ui-soft-ink">
+          <span class="grid shrink-0 place-items-center text-ui-soft-ink">
+            <UiIcon :name="item.icon" :size="19" />
           </span>
           {{ item.label }}
         </RouterLink>
@@ -56,23 +59,28 @@
         <div class="dashboard-list grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
           <RouterLink v-for="course in activeCourses" :key="course.course_id"
             :to="course.last_chapter_id ? href('ChapterView', { courseId: course.course_id, chapterId: course.last_chapter_id }) : href('PublicCourseDetail', { courseId: course.course_id })"
-            class="group flex min-w-0 items-center gap-4 text-ink no-underline">
-            <img v-if="course.cover && !brokenCovers.has(course.cover)" :src="course.cover" alt="" loading="lazy"
-              class="aspect-[4/3] w-28 shrink-0 rounded-card object-cover" @error="brokenCovers.add(course.cover)" />
-            <span v-else class="grid aspect-[4/3] w-28 shrink-0 place-items-center rounded-card bg-canvas text-ui-soft-ink"><UiIcon name="book-open" :size="30" /></span>
-            <div class="min-w-0 flex-1">
-              <h3 class="m-0 truncate text-base font-semibold group-hover:text-ui-soft-ink">{{ course.course_name || '未命名课程' }}</h3>
-              <p v-if="course.last_chapter_title" class="mt-1 truncate text-sm text-ink-3">{{ course.last_chapter_title }}</p>
-              <div class="mt-2 flex items-center gap-3 text-xs tabular-nums text-ink-2">
-                <div class="h-1 flex-1 overflow-hidden rounded-ctl bg-line"><div class="h-full bg-ui-600" :style="{ width: course.progress + '%' }" /></div>
-                {{ Math.round(course.progress) }}%
-              </div>
-            </div>
+            class="flex min-w-0 text-ink no-underline">
+            <CourseTile compact :title="course.course_name || '未命名课程'" :cover="course.cover"
+              :progress="course.progress" :subtitle="course.last_chapter_title" action="继续学习" />
           </RouterLink>
         </div>
       </section>
 
-      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+      <section v-if="links.some(link => link.routeName === 'CourseList')" aria-label="按系统找课">
+        <h2 class="m-0 mb-4 text-xl font-semibold text-ink">按系统找课</h2>
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
+          <RouterLink v-for="system in systems" :key="system.query"
+            :to="{ ...href('CourseList'), query: { q: system.query } }"
+            class="text-ink no-underline hover:text-ui-soft-ink" :class="{ 'flex items-center gap-3': activeCourses.length }">
+            <img :src="system.image" alt="" loading="lazy" class="rounded-card object-cover" :class="activeCourses.length ? 'size-12 sm:size-16' : 'aspect-[2/1] w-full'" />
+            <span class="flex flex-1 items-center justify-between text-sm sm:text-base font-semibold" :class="{ 'mt-3': !activeCourses.length }">
+              {{ system.label }} <UiIcon name="arrow-right" :size="18" class="hidden sm:block" />
+            </span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 gap-8 border-t border-line pt-8 lg:grid-cols-2 lg:gap-12">
         <section class="min-w-0">
           <h2 class="m-0 mb-4 text-xl font-semibold text-ink">最近学习</h2>
           <DashboardList :items="recentLearning" empty-text="暂无学习记录" />
@@ -80,7 +88,7 @@
         <section class="min-w-0">
           <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 class="m-0 text-xl font-semibold text-ink">学习趋势</h2>
-            <UiSegmentTabs :model-value="currentTab" :options="timeTabOptions" aria-label="学习统计时间范围" @update:model-value="currentTab = $event" />
+            <LearningSwitch :model-value="currentTab" :options="timeTabOptions" aria-label="学习统计时间范围" @update:model-value="currentTab = $event" />
           </div>
           <UiStatStrip :columns="4" label="学习统计" :items="[
             { key: 'minutes', label: '学习时长', value: statsLoading ? '—' : overviewStats.minutes, suffix: '分钟' },
@@ -104,6 +112,10 @@
 </template>
 
 <script setup lang="ts">
+import CourseTile from './CourseTile.vue'
+import LearningSkeleton from './LearningSkeleton.vue'
+import CourseCover from './CourseCover.vue'
+import { systems } from './workshop'
 import { useStudentNavigation } from '@/components/student/useStudentNavigation'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import { ref, computed, onMounted } from 'vue'
@@ -114,7 +126,7 @@ import type { DashboardListItem } from '@/components/dashboard/DashboardList.vue
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiStatStrip from '@/components/ui/UiStatStrip.vue'
-import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
+import LearningSwitch from './LearningSwitch.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { useRoleDashboard } from '@/composables/useRoleDashboard'
@@ -125,6 +137,23 @@ import { studentApi, type StudyRecordItem, type StudentCourseItem } from '@/api/
 // 首屏三态收编（#388，详情聚合页无分页）：pageLoading 初始为 true 的语义由
 // 首次 onMounted 装载即触发保持（骨架在首个 tick 内不被穿透）
 // 进行中的课程（列表展示前 5 条，KPI 使用完整计数）
+function followPointer(event: PointerEvent) {
+  if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const link = event.currentTarget as HTMLElement
+  const rect = link.getBoundingClientRect()
+  const dx = event.clientX - rect.left - rect.width / 2
+  const dy = event.clientY - rect.top - rect.height / 2
+  const factor = Math.max(0, 1 - Math.hypot(dx, dy) / 240)
+  link.style.setProperty('--dx', dx * factor + 'px')
+  link.style.setProperty('--dy', dy * factor + 'px')
+}
+
+function resetPointer(event: Event) {
+  const link = event.currentTarget as HTMLElement
+  link.style.removeProperty('--dx')
+  link.style.removeProperty('--dy')
+}
+
 const { links } = useStudentNavigation()
 const shortcuts = computed(() => ([
   { routeName: 'QuestionBank', icon: 'square-pen' },
@@ -135,7 +164,7 @@ const shortcuts = computed(() => ([
   const link = links.value.find(link => link.routeName === item.routeName)
   return link ? [{ ...item, label: link.label }] : []
 }))
-const brokenCovers = ref(new Set<string>())
+
 const activeCourses = ref<StudentCourseItem[]>([])
 const activeCourseCount = ref(0)
 
@@ -191,7 +220,7 @@ function setChartRef(el: unknown) {
   chartRef.value = el instanceof HTMLElement ? el : null
 }
 
-// #511：UiSegmentTabs 只消费 {label,value}，剥离 timeTabs 的 days 字段
+// #511：LearningSwitch 只消费 {label,value}，剥离 timeTabs 的 days 字段
 const timeTabOptions = computed(() => timeTabs.map((t) => ({ label: t.label, value: t.value })))
 
 /** 顶部概览三指标：时长 / 活跃天数 / 日均。跟随 statsLoading 一起进骨架 */
@@ -295,3 +324,49 @@ const {
 
 onMounted(loadAll)
 </script>
+
+<style scoped>
+.u002-btn {
+  --spring: cubic-bezier(.34,1.45,.64,1);
+  --ease: cubic-bezier(.2,.8,.2,1);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  translate: calc(var(--dx, 0px) * .12) calc(var(--dy, 0px) * .22);
+  transition: translate .9s var(--spring), transform .6s var(--spring);
+}
+.u002-btn:active { transform: scale(.96); }
+.u002-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-primary-700);
+  clip-path: circle(16px at calc(100% - 24px) 50%);
+  transition: clip-path .8s var(--ease);
+}
+.u002-btn:is(:hover, :focus-visible) .u002-fill { clip-path: circle(160% at calc(100% - 24px) 50%); }
+.u002-txt {
+  translate: calc(var(--dx, 0px) * .05) calc(var(--dy, 0px) * .08);
+  transition: translate .7s var(--spring);
+}
+.u002-orb {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  translate: calc(var(--dx, 0px) * .1) calc(var(--dy, 0px) * .14);
+  transition: translate .7s var(--spring);
+}
+.u002-orb > * { grid-area: 1 / 1; }
+.u002-orb > :last-child { transform: translateX(-46px); }
+@media (prefers-reduced-motion: no-preference) {
+  .u002-btn:is(:hover, :focus-visible) .u002-orb > :first-child { animation: u002-out .55s var(--ease) forwards; }
+  .u002-btn:is(:hover, :focus-visible) .u002-orb > :last-child { animation: u002-in .6s var(--spring) .28s forwards; }
+}
+@keyframes u002-out { to { transform: translateX(46px); } }
+@keyframes u002-in { to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .u002-btn, .u002-btn > * { transition: none; }
+}
+</style>

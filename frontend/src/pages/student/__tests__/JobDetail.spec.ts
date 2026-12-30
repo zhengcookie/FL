@@ -53,6 +53,8 @@ describe('JobDetail 投递确认弹窗（#452 决定 1 UI 落点）', () => {
     await confirmBtn.trigger('click')
     await flushPromises()
     expect(jobApi.applyJob).toHaveBeenCalledWith(1)
+    expect(wrapper.text()).toContain('你已投递过该职位')
+    expect(wrapper.findAll('button').some(b => b.text() === '投递')).toBe(false)
   })
 })
 

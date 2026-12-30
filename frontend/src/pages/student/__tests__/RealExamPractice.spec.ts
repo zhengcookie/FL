@@ -83,6 +83,8 @@ describe('RealExamPractice 外围交互接入（#616）', () => {
     expect(questionInteractionApi.listKnowledge).toHaveBeenCalledTimes(1)
     expect(questionInteractionApi.listKnowledge).toHaveBeenCalledWith(201)
     expect(wrapper.text()).toContain('2024 真题卷')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('1')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuemax')).toBe(String(QUESTIONS.length))
   })
 
   it('点击收藏星：add 成功后提示「已收藏」且星标点亮', async () => {

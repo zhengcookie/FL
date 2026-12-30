@@ -96,6 +96,27 @@ describe('usePracticeSession（断点恢复）', () => {
 })
 
 describe('usePracticeSession（答题/编排）', () => {
+  it('待批改的答案已提交，不计入答对或答错', async () => {
+    const s = usePracticeSession(makeAdapters({
+      submit: async () => ({ is_correct: null, correct_answer: '', explanation: '', question_id: 1, user_answer: 'A' })
+    }))
+    await s.start('sequential')
+    s.answers.value[1] = 'A'
+    await s.submitAnswer()
+    expect(s.submittedMap.value[1]).toBe(true)
+    expect(s.correctCount.value + s.wrongCount.value).toBe(0)
+  })
+
+  it('提交未返回结果时可以重试', async () => {
+    const s = usePracticeSession(makeAdapters({ submit: async () => null }))
+    await s.start('sequential')
+    s.answers.value[1] = 'A'
+    await s.submitAnswer()
+    expect(s.submittedMap.value[1]).toBeFalsy()
+    expect(s.wrongCount.value).toBe(0)
+    expect(s.canSubmit.value).toBe(true)
+  })
+
   it('提交答案写回 resultMap/submittedMap 并推进统计', async () => {
     const adapters = makeAdapters()
     const s = usePracticeSession(adapters)

@@ -97,6 +97,20 @@ async function openRedo(wrapper: VueWrapper<any>) {
 }
 
 describe('WrongQuestions 筛选刷新', () => {
+  it('收藏和多次答错可以组合筛选', async () => {
+    const w = mountPage()
+    await flushPromises()
+    for (const label of ['仅收藏', '多次答错']) {
+      const button = w.findAll('button').find(b => b.text() === label)!
+      await button.trigger('click')
+      await flushPromises()
+      expect(button.attributes('aria-pressed')).toBe('true')
+    }
+    expect(wrongQuestionApi.getWrongQuestions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, favorited: true, min_wrong_count: 2 })
+    )
+  })
+
   it('重置筛选只触发一次列表请求', async () => {
     const wrapper = mountPage()
     await flushPromises()
@@ -224,7 +238,7 @@ describe('WrongQuestions 错题重做（会话单题变体 #617）', () => {
     await openRedo(w)
 
     // 面板内收藏药丸（UiActionChip）点击 → add
-    const chip = w.findAll('button, [class*="chip"]').find(el => el.text().includes('收藏'))
+    const chip = w.findAll('li button, li [class*="chip"]').find(el => el.text().includes('收藏'))
     expect(chip).toBeTruthy()
     await chip!.trigger('click')
     await flushPromises()

@@ -1,77 +1,64 @@
+<!-- Lucian UX/UI Prompt #278 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#278 -->
 <template>
   <div class="w-full min-w-0">
     <UiPageShell v-if="!inExam && !examFinished" :title="paperMode ? `真题考试：${paperTitle}` : '模拟考试'">
-      <div class="rounded-card border border-line bg-panel p-4 sm:p-5">
-        <el-form v-if="!paperMode" :model="examForm" label-width="100px" @submit.prevent>
-          <el-form-item label="本次考试分类">
-            <UiSelect v-model="categoryId" placeholder="选择培训分类" aria-label="本次考试分类" :options="categories.map(category => ({ label: category.name, value: category.id }))" />
-          </el-form-item>
-          <el-form-item label="题目数量">
-            <UiSegmentTabs
-              :model-value="String(examForm.count)"
-              aria-label="题目数量"
-              :options="[20, 40, 60].map(n => ({ value: String(n), label: n + ' 题' }))"
-              @update:model-value="examForm.count = Number($event)"
-            />
-          </el-form-item>
-          <el-form-item label="考试时长">
-            <UiSegmentTabs
-              :model-value="String(examForm.duration)"
-              aria-label="考试时长"
-              :options="[60, 90, 120].map(n => ({ value: String(n), label: n + ' 分钟' }))"
-              @update:model-value="examForm.duration = Number($event)"
-            />
-          </el-form-item>
-          <el-form-item>
-            <UiButton :variant="ongoing.length ? 'secondary' : 'primary'" @click="startExam()" :loading="loading" :disabled="!categoryId">开始考试</UiButton>
-          </el-form-item>
-        </el-form>
-        <div v-else class="flex justify-end">
-          <UiButton variant="primary" @click="startExam()" :loading="loading">开始考试</UiButton>
+      <section v-if="!paperMode" class="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+        <div class="flex min-w-0 flex-col justify-center gap-7">
+          <div>
+            <h2 class="m-0 mb-3 text-base font-semibold text-ink">选择考试分类</h2>
+            <StudyChoices v-model="categoryId" label="本次考试分类" :items="categories" />
+          </div>
+          <div class="grid gap-6 sm:grid-cols-2">
+            <div>
+              <h2 class="m-0 mb-3 text-base font-semibold text-ink">题目数量</h2>
+              <LearningSwitch :model-value="String(examForm.count)" aria-label="题目数量"
+                :options="[20, 40, 60].map(n => ({ value: String(n), label: n + ' 题' }))"
+                @update:model-value="examForm.count = Number($event)" />
+            </div>
+            <div>
+              <h2 class="m-0 mb-3 text-base font-semibold text-ink">考试时长</h2>
+              <LearningSwitch :model-value="String(examForm.duration)" aria-label="考试时长"
+                :options="[60, 90, 120].map(n => ({ value: String(n), label: n + ' 分钟' }))"
+                @update:model-value="examForm.duration = Number($event)" />
+            </div>
+          </div>
         </div>
-      </div>
-
-      <section v-if="ongoing.length > 0" class="overflow-hidden rounded-card border border-line bg-panel">
-        <h2 class="m-0 border-b border-line px-4 py-3 font-heading text-base font-semibold text-ink">未完成的考试</h2>
-        <el-table :data="ongoing" stripe>
-          <el-table-column label="分类" min-width="100">
-            <template #default="{ row }">{{ historyCategoryName(row.category_id) }}</template>
-          </el-table-column>
-          <el-table-column label="开始时间" min-width="170">
-            <template #default="{ row }">{{ formatDateTime(row.start_time, '') }}</template>
-          </el-table-column>
-          <el-table-column label="操作" min-width="100">
-            <template #default="{ row }">
-              <UiButton :variant="row === ongoing[0] && !paperMode ? 'primary' : 'secondary'" size="small" :disabled="loading" @click="startExam(row.id)">继续考试</UiButton>
-            </template>
-          </el-table-column>
-        </el-table>
+        <div class="u278 flex flex-col justify-between gap-5 rounded-card bg-ui-soft p-5 sm:p-6">
+          <div class="flex items-center gap-2 text-sm font-semibold text-ui-soft-ink">
+            <UiIcon name="timer" :size="19" />平均每题可用
+          </div>
+          <div aria-live="polite" aria-atomic="true" class="flex items-baseline gap-2 text-ink">
+            <strong :key="pace" class="u278-number text-3xl tabular-nums">{{ pace }}</strong>
+            <span class="text-sm">秒</span>
+          </div>
+          <UiButton class="w-full" :variant="ongoing.length ? 'secondary' : 'primary'" @click="startExam()"
+            :loading="loading" :disabled="!categoryId">开始考试</UiButton>
+        </div>
       </section>
+      <UiButton v-else variant="primary" class="self-start" @click="startExam()" :loading="loading">开始考试</UiButton>
 
-      <section class="overflow-hidden rounded-card border border-line bg-panel">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 class="m-0 font-heading text-base font-semibold text-ink">历史记录</h2>
-          <UiSelect v-model="historyCategory" aria-label="历史记录分类" class="w-[190px]" :options="historyOptions" />
+      <section v-if="ongoing.length">
+        <h2 class="m-0 mb-2 text-lg font-semibold text-ink">未完成的考试</h2>
+        <div v-for="row in ongoing" :key="row.id" class="flex items-center justify-between gap-3 border-b border-line py-4">
+          <div class="min-w-0">
+            <strong class="break-words text-base text-ink">{{ historyCategoryName(row.category_id) }}</strong>
+            <p class="mt-1 text-sm text-ink-2">{{ formatDateTime(row.start_time, '') }} 开始</p>
+          </div>
+          <UiButton class="shrink-0" :variant="row === ongoing[0] && !paperMode ? 'primary' : 'secondary'" size="small" :disabled="loading" @click="startExam(row.id)">继续考试</UiButton>
         </div>
-        <el-table :data="history" stripe empty-text="暂无考试记录">
-          <el-table-column prop="score" label="得分" width="80" />
-          <el-table-column label="分类" min-width="100">
-            <template #default="{ row }">{{ historyCategoryName(row.category_id) }}</template>
-          </el-table-column>
-          <el-table-column prop="created_at" label="时间" width="180">
-            <template #default="{ row }">{{ formatDateTime(row.created_at, '') }}</template>
-          </el-table-column>
-          <el-table-column label="来源" min-width="90">
-            <template #default="{ row }">
-              <UiTag v-if="row.paper_id" size="small" tone="warning" effect="plain">真题卷</UiTag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" min-width="100">
-            <template #default="{ row }">
-              <UiButton size="small" @click="viewResult(row.id)">查看成绩</UiButton>
-            </template>
-          </el-table-column>
-        </el-table>
+      </section>
+      <section class="mt-3 border-t border-line pt-6">
+        <h2 class="m-0 mb-4 text-lg font-semibold text-ink">历史记录</h2>
+        <StudyChoices v-model="historyCategory" label="历史记录分类" :items="historyOptions" />
+        <p v-if="!history.length" class="py-8 text-center text-sm text-ink-3">暂无考试记录</p>
+        <div v-for="row in history" :key="row.id" class="flex items-center gap-4 border-b border-line py-4">
+          <strong class="min-w-14 text-xl tabular-nums text-ui-soft-ink">{{ row.score }}<span class="text-xs"> 分</span></strong>
+          <div class="min-w-0 flex-1">
+            <strong class="break-words text-base text-ink">{{ historyCategoryName(row.category_id) }}</strong>
+            <p class="mt-1 text-sm text-ink-2">{{ row.paper_id ? '真题卷 · ' : '' }}{{ formatDateTime(row.created_at, '') }}</p>
+          </div>
+          <UiButton variant="ghost" class="shrink-0" size="small" @click="viewResult(row.id)">查看成绩</UiButton>
+        </div>
         <div v-if="historyTotal > HISTORY_PAGE_SIZE" class="border-t border-line p-3">
           <UiPagination v-model:current-page="historyPage" :total="historyTotal" :page-size="HISTORY_PAGE_SIZE" />
         </div>
@@ -146,10 +133,10 @@ import { useExamSession } from '@/composables/useExamSession'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import AnsweringSessionShell from '@/components/student/AnsweringSessionShell.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiTag from '@/components/ui/UiTag.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
-import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import LearningSwitch from './LearningSwitch.vue'
+import StudyChoices from '@/pages/student/StudyChoices.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 
 const route = useRoute()
@@ -163,14 +150,15 @@ const paperTitle = computed(() => (route.query.title as string) || '')
 const loading = ref(false)
 const examFinished = ref(false)
 const examForm = ref({ count: 40, duration: 90 })
+const pace = computed(() => Math.round(examForm.value.duration * 60 / examForm.value.count))
 const categories = ref<TrainingCategoryDTO[]>([])
 const historicalCategories = ref<TrainingCategoryDTO[]>([])
 const categoryId = ref<number | null>(null)
 const historyCategory = ref<NonNullable<MockExamHistoryQuery['category_id']>>('all')
 const historyOptions = computed(() => [
-  { label: '全部分类', value: 'all' },
-  ...historicalCategories.value.map(category => ({ label: category.name, value: category.id })),
-  { label: '历史未分类', value: 'unclassified' }
+  { name: '全部分类', id: 'all' as const },
+  ...historicalCategories.value.map(category => ({ name: category.name, id: category.id })),
+  { name: '历史未分类', id: 'unclassified' as const }
 ])
 const HISTORY_PAGE_SIZE = 10
 const historyPage = ref(1)
@@ -313,3 +301,10 @@ function resetExam() {
 }
 </script>
 
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .u278-number { animation: u278-roll .45s cubic-bezier(.3,1.25,.5,1); }
+}
+@keyframes u278-roll { from { opacity: 0; transform: translateY(.4em); } }
+</style>

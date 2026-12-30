@@ -1,8 +1,12 @@
 <template>
-  <UiPageShell title="真题练习">
+  <UiPageShell title="真题练习" class="mx-auto max-w-5xl">
     <template #actions><StudentRelatedLinks group="practice" /></template>
     <template #toolbar>
-      <UiSelect v-model="categoryId" aria-label="真题卷分类" class="w-[190px]" :options="categoryOptions" />
+      <StudyChoices v-model="categoryId" label="真题卷分类" :items="categoryOptions" />
+      <div class="flex w-full flex-wrap items-center justify-between gap-3">
+        <LearningSwitch v-model="scope" aria-label="试卷权限" :options="[{ label: '全部试卷', value: 'all' }, { label: '可练习', value: 'ready' }, { label: '待解锁', value: 'locked' }]" />
+        <span v-if="!firstLoading && !loadError" class="text-sm tabular-nums text-ink-2">共 {{ filtered.length }} 套</span>
+      </div>
     </template>
 
     <UiAsyncSection
@@ -14,47 +18,44 @@
       @retry="handleRetry"
     >
       <template #skeleton>
-        <div class="rounded-card border border-line bg-panel py-6">
-          <UiSkeleton variant="text" :rows="4" />
-        </div>
+        <UiSkeleton variant="list" :count="4" />
       </template>
       <template #empty>
         <UiList empty empty-text="暂无真题卷" />
       </template>
-    <div class="variant-c-timeline flex flex-col gap-5">
-      <div v-for="[year, list] in grouped" :key="year" class="timeline-year">
-        <div class="timeline-year-head mb-2.5 flex items-center gap-2.5">
-          <span class="timeline-dot size-2.5 shrink-0 rounded-pill bg-ui-500 ring-4 ring-ui-100"></span>
-          <span class="timeline-year-label text-base font-bold text-ink">{{ year }}</span>
-          <span class="timeline-year-count text-xs text-ink-3">{{ list.length }}套</span>
-        </div>
-        <div class="timeline-cards ml-5 flex flex-col gap-2.5 border-l border-dashed border-line-strong pl-4">
-          <UiCard
-            v-for="p in list"
-            :key="p.paper_id"
-            class="timeline-card transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-line-strong"
-            padding="sm"
-          >
-            <div class="timeline-card-title mb-2 text-sm font-semibold text-ink">{{ p.title }}</div>
-            <div class="timeline-card-meta flex flex-wrap items-center gap-2">
-              <span class="meta-text text-xs text-ink-3">{{ p.source || '真题' }} · {{ p.question_count }}题 · {{ p.duration_minutes }}分钟</span>
-            </div>
-            <div class="timeline-card-actions mt-2.5 flex items-center gap-2.5 border-t border-dashed border-line pt-2.5">
-              <template v-if="p.entitled">
-                <UiButton variant="primary" size="small" @click="startPractice(p)">开始练习</UiButton>
-                <UiButton variant="secondary" size="small" @click="startExam(p)">模拟考试</UiButton>
-              </template>
-              <template v-else>
-                <span class="meta-text text-xs text-ink-3">{{ p.price }} 积分/套</span>
-                <UiButton variant="primary" size="small" :loading="redeemingId === p.paper_id" @click="redeem(p)">
-                  积分解锁
-                </UiButton>
-              </template>
-            </div>
-          </UiCard>
-        </div>
+      <div v-if="!filtered.length" class="flex flex-col items-center gap-4 py-12">
+        <span class="text-base text-ink-2">{{ scope === 'ready' ? '当前分类暂无可练习的试卷' : '当前分类没有待解锁的试卷' }}</span>
+        <UiButton variant="secondary" @click="scope = 'all'">查看全部试卷</UiButton>
       </div>
-    </div>
+      <div class="space-y-9">
+        <section v-for="[year, list] in grouped" :key="year" class="grid items-start gap-x-8 border-t border-line md:grid-cols-[7rem_minmax(0,1fr)]">
+          <h2 class="m-0 flex items-baseline gap-3 pt-5 text-xl font-bold tabular-nums text-ui-soft-ink md:flex-col md:gap-2 md:pt-7">
+            {{ year }} <span class="text-sm font-normal text-ink-3">{{ list.length }} 套</span>
+          </h2>
+          <ul class="m-0 list-none divide-y divide-line p-0">
+            <li v-for="p in list" :key="p.paper_id" class="flex flex-wrap items-center justify-between gap-5 py-6">
+              <div class="min-w-0 flex-1 basis-60">
+                <h3 class="m-0 break-words text-lg font-semibold leading-relaxed text-ink">{{ p.title }}</h3>
+                <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm tabular-nums text-ink-2">
+                  <span v-if="p.source" class="break-words">{{ p.source }}</span>
+                  <span class="flex items-center gap-1.5"><UiIcon name="file-text" :size="16" />{{ p.question_count }} 题</span>
+                  <span v-if="p.duration_minutes" class="flex items-center gap-1.5"><UiIcon name="clock" :size="16" />{{ p.duration_minutes }} 分钟</span>
+                </div>
+              </div>
+              <div class="grid w-full grid-cols-2 items-center gap-3 sm:w-60">
+                <template v-if="p.entitled">
+                  <UiButton variant="secondary" @click="startExam(p)">模拟考试</UiButton>
+                  <UiButton variant="primary" @click="startPractice(p)">开始练习</UiButton>
+                </template>
+                <template v-else>
+                  <span class="text-center text-sm font-medium tabular-nums text-ink-2">{{ p.price }} 积分</span>
+                  <UiButton variant="secondary" :disabled="redeemingId !== null" :loading="redeemingId === p.paper_id" @click="redeem(p)">积分解锁</UiButton>
+                </template>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
     </UiAsyncSection>
   </UiPageShell>
 </template>
@@ -71,10 +72,11 @@ import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
+import LearningSwitch from './LearningSwitch.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import StudyChoices from '@/pages/student/StudyChoices.vue'
 
 const router = useRouter()
 
@@ -84,8 +86,8 @@ const redeemingId = ref<number | null>(null)
 const categoryId = ref<number | 'all'>('all')
 const categories = ref<TrainingCategoryDTO[]>([])
 const categoryOptions = computed(() => [
-  { label: '全部分类', value: 'all' },
-  ...categories.value.map(category => ({ label: category.name, value: category.id }))
+  { name: '全部分类', id: 'all' as const },
+  ...categories.value.map(category => ({ name: category.name, id: category.id }))
 ])
 
 // 三态收编 useAsyncPage（#439）：loader 纯装配，错误收敛 loadError
@@ -117,14 +119,16 @@ onMounted(() => {
   void loadPapers()
 })
 
+const scope = ref('all')
+const filtered = computed(() => papers.value.filter(p => scope.value === 'all' || p.entitled === (scope.value === 'ready')))
 const grouped = computed(() => {
   const map = new Map<string, RealExamPaper[]>()
-  for (const p of papers.value) {
+  for (const p of filtered.value) {
     const key = p.year ? `${p.year}` : '年份未知'
     if (!map.has(key)) map.set(key, [])
     map.get(key)!.push(p)
   }
-  return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]))
+  return [...map.entries()].sort((a, b) => (Number(b[0]) || 0) - (Number(a[0]) || 0))
 })
 
 function startPractice(p: RealExamPaper) {
@@ -148,6 +152,7 @@ async function redeem(p: RealExamPaper) {
   redeemingId.value = p.paper_id
   try {
     await realExamApi.redeemPaper(p.paper_id)
+    if (scope.value === 'locked') scope.value = 'ready'
     ElMessage.success('兑换成功，已解锁本卷')
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e)

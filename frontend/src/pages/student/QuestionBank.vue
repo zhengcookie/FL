@@ -5,15 +5,7 @@
       <UiButton variant="ghost" :aria-expanded="showHistory" @click="showHistory = !showHistory">
         {{ showHistory ? '收起练习记录' : '练习记录与统计' }}
       </UiButton>
-      <UiSelect
-        id="practice-category"
-        v-model="categoryId"
-        placeholder="选择培训分类"
-        aria-label="本次练习分类"
-        class="w-full sm:w-[220px]"
-        :disabled="launching"
-        :options="categories.map(category => ({ label: category.name, value: category.id }))"
-      />
+      <StudyChoices v-model="categoryId" label="本次练习分类" :items="categories" :disabled="launching" />
     </template>
 
     <PracticeHistoryPanel v-if="showHistory" />
@@ -111,7 +103,7 @@
     </div>
   </UiPageShell>
 
-  <div v-else class="mx-auto w-full max-w-[1200px]">
+  <div v-else class="mx-auto w-full max-w-[860px]">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="text-base text-ink">
         第 {{ currentIdx + 1 }}/{{ questions.length }} 题
@@ -124,16 +116,19 @@
           <span v-else-if="selectedMode === 'random'"> · 随机练习</span>
         </div>
       </div>
-      <UiButton size="small" @click="confirmQuit">退出练习</UiButton>
+      <UiButton size="small" variant="ghost" @click="confirmQuit">退出练习</UiButton>
     </div>
 
-    <UiCard v-if="currentQuestion" class="mb-4">
+    <div class="mb-6 h-1 overflow-hidden rounded-ctl bg-line">
+      <div class="h-full bg-ui-600" :style="{ width: ((currentIdx + 1) / Math.max(1, questions.length)) * 100 + '%' }" />
+    </div>
+    <article v-if="currentQuestion" class="mb-6">
       <div class="mb-4 flex items-center gap-2">
         <span class="text-sm text-ink-2">{{ typeMap[currentQuestion.type] || '题目' }}</span>
         <UiActionChip icon="fav" :label="favorited ? '已收藏' : '收藏'" tone="fav" :active="favorited" compact @click="toggleFavorite" />
       </div>
       <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" class="mb-3 max-h-[250px] max-w-full rounded-ctl" loading="lazy" decoding="async" />
-      <p class="mb-4 whitespace-pre-wrap text-base leading-[1.8]">{{ currentQuestion.content }}</p>
+      <p class="mb-6 whitespace-pre-wrap text-base sm:text-lg leading-[1.8]">{{ currentQuestion.content }}</p>
 
       <QuestionOptionPicker
         v-if="currentQuestion.type !== 'short_answer'"
@@ -151,29 +146,16 @@
         <AnswerResultCard
           :correct-answer="lastResult.correct_answer"
           :user-answer="lastResult.user_answer"
-          :is-correct="!!lastResult.is_correct"
+          :is-correct="lastResult.is_correct"
           :duration-seconds="lastDuration"
           :accuracy-rate="lastResult.accuracy_rate"
           :common-wrong="lastResult.common_wrong"
           :question-type="currentQuestion.type"
         />
         <AIExplanationCard :ai-explanation="(lastResult as any).ai_explanation" :fallback-explanation="lastResult.explanation" />
-        <UiAlert
-          v-if="lastResult.ai_score !== undefined && lastResult.ai_score !== null"
-          :title="lastResult.is_correct ? '回答正确' : '回答错误'"
-          :type="lastResult.is_correct ? 'success' : 'warning'"
-          :closable="false"
-          show-icon
-        >
-          <div>AI 评分：{{ lastResult.ai_score }} 分 · {{ lastResult.ai_comment || '' }}</div>
-        </UiAlert>
-        <UiAlert
-          v-else
-          :title="lastResult.is_correct ? '回答正确' : '回答错误'"
-          :type="lastResult.is_correct ? 'success' : 'error'"
-          :closable="false"
-          show-icon
-        />
+        <p v-if="lastResult.ai_score != null" class="my-3 text-sm text-ink-2">
+          AI 评分 {{ lastResult.ai_score }} 分<span v-if="lastResult.ai_comment"> · {{ lastResult.ai_comment }}</span>
+        </p>
         <KnowledgeCard :tags="knowledgeTags" />
         <CommentCard :question-id="currentQuestion.id" />
         <NoteCard :question-id="currentQuestion.id" />
@@ -188,7 +170,7 @@
           下一题
         </UiButton>
       </div>
-    </UiCard>
+    </article>
   </div>
 </template>
 
@@ -204,7 +186,7 @@ import { trainingApi } from '@/api/training'
 import type { QuestionTag, TrainingCategoryDTO } from '@/api/training'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import StudyChoices from './StudyChoices.vue'
 import UiStatStrip from '@/components/ui/UiStatStrip.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 
@@ -225,7 +207,6 @@ import CommentCard from '@/components/practice/CommentCard.vue'
 import NoteCard from '@/components/practice/NoteCard.vue'
 import { useAsyncPage } from '@/composables/useAsyncPage'
 import { useConfirm } from '@/composables/useConfirm'
-import UiAlert from '@/components/ui/UiAlert.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'

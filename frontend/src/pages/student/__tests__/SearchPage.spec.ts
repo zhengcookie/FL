@@ -78,7 +78,7 @@ describe('SearchPage 全局搜索页', () => {
     expect(w.find('input').attributes('aria-label')).toBe('全局搜索')
     expect(w.find('button[aria-label="搜索"]').exists()).toBe(true)
 
-    const categoryGroup = w.find('[role="radiogroup"][aria-label="搜索分类"]')
+    const categoryGroup = w.find('[role="group"][aria-label="搜索分类"]')
     expect(categoryGroup.exists()).toBe(true)
     expect(categoryGroup.findAll('button').map((b) => b.text())).toEqual(['全部分类', '维修'])
     expect(w.find('.el-select').exists()).toBe(false)
