@@ -47,6 +47,19 @@ beforeEach(() => {
 })
 
 describe('帮助中心 渲染（#1079）', () => {
+  it('答案命中时提供摘要，展开新问题后收起上一条', async () => {
+    const w = mountPage()
+    await flushPromises()
+    const [first, second] = w.findAll('button[aria-expanded]')
+    await first.trigger('click')
+    expect(first.attributes('aria-expanded')).toBe('true')
+    await second.trigger('click')
+    expect(first.attributes('aria-expanded')).toBe('false')
+    expect(second.attributes('aria-expanded')).toBe('true')
+    await w.get('input').setValue('验证码')
+    expect(w.get('button[aria-expanded]').text()).toContain('验证码')
+  })
+
   it('首屏一次拉整页，渲染左侧分类与右侧问题', async () => {
     const w = mountPage()
     await flushPromises()

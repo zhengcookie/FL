@@ -6,13 +6,13 @@
 {{/* action 用当前目录路径而不是写死 /courses：类型页的筛选提交必须留在本类型里
      （#2760）。写死 /courses 会让访客在视频页搜一次就掉回全部课程。 */}}
 <form class="filters" role="search" method="get" action="{{.Base}}"
-      hx-get="{{.Base}}" hx-target="#results" hx-swap="outerHTML show:#results:top"
+      hx-get="{{.Base}}" hx-target="#results" hx-swap="outerHTML"
       hx-push-url="true" hx-trigger="submit, change from:find select, input changed delay:400ms from:find input[name=q]">
   <div class="field">
     <label for="q">关键词</label>
     <input id="q" type="search" name="q" value="{{.Query.Keyword}}" placeholder="课程名称或简介" autocomplete="off">
   </div>
-  <div class="field">
+  <div class="field categories">
     <label for="category_id">培训分类</label>
     <select id="category_id" name="category_id">
       <option value="">全部分类</option>
@@ -24,7 +24,7 @@
   </div>
   <div class="field field-actions">
     <button class="btn btn-primary" type="submit">搜索</button>
-    {{if .FiltersActive}}<a class="btn btn-ghost" href="{{.Base}}">清除筛选</a>{{end}}
+    <a class="btn btn-ghost" href="{{.Base}}"{{if not .FiltersActive}} hidden{{end}}>清除筛选</a>
   </div>
   {{/* 分页与筛选共用一个 page 参数：换筛选必须回到第 1 页，
        否则「第 3 页 + 新关键词」会落到一个空结果上。 */}}

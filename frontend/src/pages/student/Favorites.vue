@@ -1,5 +1,6 @@
+<!-- Lucian UX/UI Prompt #012 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#012 -->
 <template>
-  <UiPageShell title="我的收藏">
+  <UiPageShell title="我的收藏" class="mx-auto max-w-5xl">
     <template #toolbar>
       <UiSegmentTabs
         aria-label="收藏类型"
@@ -7,14 +8,7 @@
         :options="typeTabOptions"
         @update:model-value="(v: string) => { activeType = v as 'all' | FavoriteTargetType; handleTabChange() }"
       />
-      <UiSegmentTabs
-        v-if="categoryOptions.length > 1 && categoryOptions.length <= 5"
-        aria-label="收藏分类"
-        :model-value="String(categoryId)"
-        :options="categoryOptions.map(o => ({ label: o.label, value: String(o.value) }))"
-        @update:model-value="value => { categoryId = value === 'all' ? 'all' : Number(value); handleTabChange() }"
-      />
-      <UiSelect v-else filterable v-model="categoryId" aria-label="收藏分类" class="w-[190px]" :options="categoryOptions" @change="handleTabChange" />
+      <StudyChoices v-model="categoryId" label="收藏分类" :items="categoryOptions" @change="handleTabChange" />
     </template>
 
     <UiAsyncSection
@@ -33,78 +27,35 @@
         </UiList>
       </template>
 
-      <UiList>
-        <li
-          v-for="item in favorites"
-          :key="item.favorite_id"
-          class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
-        >
-          <RouterLink
-            v-if="itemTarget(item)"
-            :to="itemTarget(item)!"
-            class="flex min-w-0 flex-1 items-center gap-3 rounded-ctl text-ink no-underline hover:text-ui-soft-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-500"
-          >
-            <el-image
-              v-if="item.cover"
-              :src="resolveFileUrl(item.cover)"
-              fit="cover"
-              class="h-12 w-16 shrink-0 rounded-ctl object-cover"
-            >
-              <template #error>
-                <div class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
-                  {{ typeLabel(item.target_type).charAt(0) }}
-                </div>
-              </template>
-            </el-image>
-            <div v-else class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
-              {{ typeLabel(item.target_type).charAt(0) }}
-            </div>
-
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <div class="flex min-w-0 items-center gap-2">
-                <UiTag size="small" :tone="typeTagColor(item.target_type)" effect="plain">
-                  {{ typeLabel(item.target_type) }}
-                </UiTag>
-                <span class="truncate text-sm font-medium text-ink">
-                  {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
-                </span>
+      <ul class="m-0 list-none divide-y divide-line border-t border-line p-0">
+        <li v-for="item in favorites" :key="item.favorite_id" class="flex items-center gap-3 py-5 sm:gap-6 sm:py-6">
+          <component :is="itemTarget(item) ? RouterLink : 'div'"
+            v-bind="itemTarget(item) ? { to: itemTarget(item) } : {}"
+            class="group flex min-w-0 flex-1 items-center gap-3 text-ink no-underline sm:gap-5">
+            <CourseCover v-if="item.target_type === 'course'" :src="item.cover ? resolveFileUrl(item.cover) : undefined"
+              :title="item.title" class="aspect-video w-20 shrink-0 sm:w-32" />
+            <img v-else-if="item.cover && !broken.has(item.cover)" :src="resolveFileUrl(item.cover)" alt=""
+              loading="lazy" class="aspect-video w-20 shrink-0 rounded-card object-cover sm:w-32" @error="broken.add(item.cover)" />
+            <span v-else class="grid size-12 shrink-0 place-items-center rounded-card bg-ui-soft text-ui-soft-ink sm:size-14">
+              <UiIcon :name="typeIcon(item.target_type)" :size="23" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <h2 class="m-0 line-clamp-2 break-words text-base font-semibold leading-relaxed" :class="{ 'group-hover:text-ui-soft-ink': itemTarget(item) }">
+                {{ item.title || typeLabel(item.target_type) + ' #' + item.target_id }}
+              </h2>
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+                <span>{{ typeLabel(item.target_type) }}</span>
+                <time v-if="item.created_at" :datetime="item.created_at">{{ formatLocaleDateTime(item.created_at) }}</time>
               </div>
-              <span v-if="item.created_at" class="text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }}</span>
             </div>
-          </RouterLink>
-          <div v-else class="flex min-w-0 flex-1 items-center gap-3">
-            <el-image
-              v-if="item.cover"
-              :src="resolveFileUrl(item.cover)"
-              fit="cover"
-              class="h-12 w-16 shrink-0 rounded-ctl object-cover"
-            >
-              <template #error>
-                <div class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
-                  {{ typeLabel(item.target_type).charAt(0) }}
-                </div>
-              </template>
-            </el-image>
-            <div v-else class="flex h-12 w-16 shrink-0 items-center justify-center rounded-ctl bg-ui-soft text-xl font-semibold text-ui-soft-ink">
-              {{ typeLabel(item.target_type).charAt(0) }}
-            </div>
-
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <div class="flex min-w-0 items-center gap-2">
-                <UiTag size="small" :tone="typeTagColor(item.target_type)" effect="plain">
-                  {{ typeLabel(item.target_type) }}
-                </UiTag>
-                <span class="truncate text-sm font-medium text-ink">
-                  {{ item.title || `${typeLabel(item.target_type)} #${item.target_id}` }}
-                </span>
-              </div>
-              <span v-if="item.created_at" class="text-xs text-ink-3">{{ formatLocaleDateTime(item.created_at) }}</span>
-            </div>
-          </div>
-
-          <UiButton variant="text" size="small" class="shrink-0" @click="removeFavorite(item)">移除</UiButton>
+          </component>
+          <button class="u012 flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-2 text-sm text-ui-soft-ink hover:bg-ui-soft"
+            type="button" :aria-label="'移除收藏 ' + (item.title || typeLabel(item.target_type))" title="移除收藏" @click="removeFavorite(item)">
+            <UiIcon name="bookmark" :size="20" aria-hidden="true" />
+            <span class="hidden sm:inline">移除</span>
+          </button>
         </li>
-      </UiList>
+      </ul>
 
       <template #empty>
         <UiList empty empty-text="暂无收藏" />
@@ -136,20 +87,21 @@ import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
-import UiButton from '@/components/ui/UiButton.vue'
+import CourseCover from './CourseCover.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
+import type { IconName } from '@/icons/registry'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
 import { useConfirm } from '@/composables/useConfirm'
-import UiTag from '@/components/ui/UiTag.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import StudyChoices from '@/pages/student/StudyChoices.vue'
 
 const favorites = ref<FavoriteItem[]>([])
 const activeType = ref<'all' | FavoriteTargetType>('all')
 const categoryId = ref<number | 'all'>('all')
 const categories = ref<TrainingCategoryDTO[]>([])
 const categoryOptions = computed(() => [
-  { label: '全部分类', value: 'all' },
-  ...categories.value.map(category => ({ label: category.name, value: category.id }))
+  { name: '全部分类', id: 'all' as const },
+  ...categories.value.map(category => ({ name: category.name, id: category.id }))
 ])
 
 // 三态 + 分页三件套收编（#388）
@@ -189,8 +141,12 @@ function typeLabel(type: string) {
   return contentObjectByKey(type)?.label || type
 }
 
-function typeTagColor(type: string) {
-  return contentObjectByKey(type)?.tone || 'info'
+const broken = ref(new Set<string>())
+const icons: Record<string, IconName> = {
+  chapter: 'book-open', question: 'square-pen', topic: 'message-square', job: 'building-2'
+}
+function typeIcon(type: string) {
+  return icons[type] ?? 'bookmark'
 }
 
 // 落点装配在表里（与 SearchPage 同一事实源）；章节的所属课程由 FavoriteDTO.course_id 给出（#1089），
@@ -235,3 +191,13 @@ onMounted(() => {
   void loadFavorites()
 })
 </script>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .u012:is(:hover, :focus-visible) > :first-child { animation: u012-drop .7s cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes u012-drop {
+  30% { transform: translateY(7px) scaleY(.9); }
+  60% { transform: translateY(-5px); }
+}
+</style>

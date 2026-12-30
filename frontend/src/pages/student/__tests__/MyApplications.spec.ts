@@ -2,6 +2,7 @@
 // 决定 10（撤回不连带）的 UI 落点，HTTP 面不可见，因此用页面 spec 守住。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { testRouter } from '@/test/router'
 import { epLite } from '@/test/element-lite'
 
 vi.mock('@/api/job', () => ({
@@ -22,7 +23,7 @@ const app = {
 }
 
 function mountPage() {
-  return mount(MyApplications, { global: { plugins: [epLite()] } })
+  return mount(MyApplications, { global: { plugins: [epLite(), testRouter()] } })
 }
 
 beforeEach(() => {
@@ -37,6 +38,7 @@ describe('MyApplications 状态词（#1103）', () => {
   it('applied 走 descriptor 文案「投递中」（旧「待处理」已按状态事实统一）', async () => {
     const wrapper = mountPage()
     await flushPromises()
+    expect(wrapper.get('li a').attributes('href')).toBe('/training/jobs/10')
     expect(wrapper.text()).toContain('投递中')
     expect(wrapper.text()).not.toContain('待处理')
   })

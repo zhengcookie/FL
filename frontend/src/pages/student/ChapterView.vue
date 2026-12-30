@@ -12,7 +12,7 @@
       @retry="retryLoadChapter"
     >
       <template #skeleton>
-        <UiSkeleton variant="list" :count="3" />
+        <LearningSkeleton variant="lesson" label="正在加载课程内容" />
       </template>
 
       <!-- 404 展示型第五态走空态槽：有明确去向，给「返回课程」而不是重试
@@ -26,9 +26,9 @@
       </template>
 
     <template v-if="chapterDetail">
-      <div class="chapter-header mb-5">
+      <div class="chapter-header mb-8">
         <div class="header-left flex flex-wrap items-center gap-2.5">
-          <h1 class="chapter-title m-0 text-2xl font-semibold text-ink max-md:text-lg">{{ chapterDetail.title }}</h1>
+          <h1 class="chapter-title m-0 mr-auto text-2xl lg:text-3xl font-semibold text-ink max-md:text-lg">{{ chapterDetail.title }}</h1>
           <UiTag
             v-if="chapterDetail.study_status === 'completed'"
             tone="success"
@@ -66,14 +66,14 @@
             <span v-else class="inline-flex items-center gap-1.5">
               <UiIcon :name="optionIcon(option as any)" :size="16" :style="{ color: optionColor(option as any) }" />
               {{ option.label }}
-              <UiTag size="small" tone="info" class="ml-0.5 scale-[0.85]">{{ optionCount(option as any) }}</UiTag>
+              <span class="ml-1 text-xs tabular-nums">{{ optionCount(option as any) }}</span>
             </span>
           </template>
         </UiSegmentTabs>
 
         <template v-if="activeTab === 'content' && chapterDetail.content">
           <PublishMarkdown
-            class="reading-content mb-5"
+            class="reading-content mx-auto mb-8 max-w-[720px]"
             :content="chapterDetail.content"
           />
         </template>
@@ -100,8 +100,8 @@
               </div>
             </template>
             <template v-else-if="activeGroup.type === 'image'">
-              <div class="image-gallery grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 max-md:grid-cols-1">
-                <div v-for="file in activeGroup.files" :key="file.file_id" class="gallery-item overflow-hidden rounded-ctl">
+              <div class="image-gallery grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div v-for="file in activeGroup.files" :key="file.file_id" class="gallery-item overflow-hidden rounded-ctl first:col-span-full">
                   <ImageViewer :src="file.file_url" :fileName="file.file_name" />
                 </div>
               </div>
@@ -161,7 +161,7 @@ import VideoPlayer from '@/components/student/VideoPlayer.vue'
 import DocumentViewer from '@/components/student/DocumentViewer.vue'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
-import UiSkeleton from '@/components/ui/UiSkeleton.vue'
+import LearningSkeleton from './LearningSkeleton.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
 import PptViewer from '@/components/student/PptViewer.vue'
 import ImageViewer from '@/components/student/ImageViewer.vue'

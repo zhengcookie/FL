@@ -1,13 +1,14 @@
+<!-- Lucian UX/UI Prompt #014 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#014 -->
 <template>
-  <UiPageShell title="任务中心">
+  <UiPageShell title="任务中心" class="mx-auto max-w-5xl">
     <template #actions>
       <UiButton variant="secondary" size="small" @click="router.push(href('PointsLedger'))">积分明细</UiButton>
     </template>
 
-    <div class="rounded-card border border-line bg-panel p-4">
+    <div class="rounded-card bg-ui-soft px-5 py-5 sm:px-8 sm:py-6">
       <UiStatStrip
         :columns="3"
-        aria-label="积分概览"
+        label="积分概览"
         :items="[
           { key: 'balance', label: '当前积分', value: points.balance, tone: 'primary' },
           { key: 'today', label: '今日可得', value: '+' + todayEarnable },
@@ -25,61 +26,51 @@
     >
       <template #skeleton>
         <UiList>
-          <li v-for="i in 5" :key="i" class="border-b border-line px-4 py-3 last:border-b-0">
+          <li v-for="i in 5" :key="i" class="border-b border-line px-4 py-6 last:border-b-0">
             <UiSkeleton variant="text" :rows="2" />
           </li>
         </UiList>
       </template>
 
-      <div class="overflow-hidden rounded-card border border-line bg-panel">
-        <section v-for="group in grouped" :key="group.key" class="border-b border-line last:border-b-0">
-          <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-            <h2 class="m-0 font-heading text-sm font-semibold text-ink">{{ group.label }}</h2>
-            <span class="text-xs text-ink-3">{{ group.desc }}</span>
-            <span class="ml-auto text-xs text-ink-3">{{ group.tasks.length }} 项</span>
+      <div class="u014 mt-3 space-y-10 sm:mt-5 sm:space-y-14">
+        <p v-if="!grouped.length" class="py-8 text-center text-sm text-ink-2">暂无任务</p>
+        <section v-for="group in grouped" :key="group.key">
+          <div class="mb-2 flex items-center gap-4 border-b border-line pb-5">
+            <LearningRing :value="100 * group.claimed / group.tasks.length" :label="group.label + '领取进度'" />
+            <div class="min-w-0">
+              <h2 class="m-0 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold leading-relaxed text-ink">
+                {{ group.label }}
+                <span class="text-sm font-normal tabular-nums text-ink-2">{{ group.claimed }} / {{ group.tasks.length }} 已领取</span>
+              </h2>
+              <p class="m-0 mt-1 text-sm leading-relaxed text-ink-2">{{ group.desc }}</p>
+            </div>
           </div>
-          <ul class="m-0 flex list-none flex-col p-0">
-            <li
-              v-for="task in group.tasks"
-              :key="task.code"
-              class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
-              :class="{ 'opacity-70': task.status === 'claimed' }"
-            >
-              <div class="flex min-w-0 flex-1 items-start gap-3">
-                <UiIcon
-                  v-if="task.status === 'claimed'"
-                  name="circle-check-filled"
-                  :size="18"
-                  class="mt-0.5 shrink-0 text-ok-strong"
-                />
-                <UiIcon
-                  v-else-if="task.status === 'claimable'"
-                  name="trophy"
-                  :size="18"
-                  class="mt-0.5 shrink-0 text-warn-strong"
-                />
-                <UiIcon v-else name="list" :size="18" class="mt-0.5 shrink-0 text-ink-3" />
-                <div class="min-w-0 flex-1">
-                  <div class="text-sm font-medium text-ink">{{ task.title }}</div>
-                  <div class="mt-0.5 text-xs leading-snug text-ink-3">{{ task.desc }}</div>
-                  <div v-if="task.total && task.total > 1" class="mt-2 flex items-center gap-2">
-                    <UiProgress
-                      :value="Math.round(((task.progress || 0) / task.total) * 100)"
-                      size="sm"
-                      tone="brand"
-                      class="w-[90px] shrink-0"
-                    />
-                    <span class="font-mono text-xs text-ink-3">{{ task.progress }}/{{ task.total }}</span>
-                  </div>
+          <ul class="m-0 list-none divide-y divide-line p-0">
+            <li v-for="task in group.tasks" :key="task.code"
+              class="u014-row grid grid-cols-[minmax(0,1fr)_4rem_5rem] items-center gap-x-3 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,20%)_5rem_6rem] sm:gap-x-6 sm:py-6 lg:gap-x-10 lg:pr-4">
+              <div class="col-span-full flex min-w-0 items-start gap-3 sm:col-span-1 sm:gap-4">
+                <span class="u014-box mt-0.5 grid size-6 shrink-0 place-items-center rounded-pill" :class="task.status" aria-hidden="true">
+                  <UiIcon v-if="task.status === 'claimed'" name="check" :size="16" />
+                  <UiIcon v-else-if="task.status === 'claimable'" name="trophy" :size="19" class="text-warn-strong" />
+                </span>
+                <div class="min-w-0 flex-1 break-words">
+                  <h3 class="m-0 text-base font-semibold leading-relaxed text-ink">{{ task.title }}</h3>
+                  <p v-if="task.desc && task.desc !== task.title" class="m-0 mt-1.5 text-sm leading-relaxed text-ink-2">{{ task.desc }}</p>
                 </div>
               </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <span class="min-w-9 text-right text-sm font-medium tabular-nums text-ink-2">+{{ task.points }}</span>
-                <UiButton variant="primary" v-if="task.status === 'claimable'" size="small" :loading="claimingCode === task.code" @click="handleClaim(task.code)">
+              <span class="col-start-2 row-start-2 text-right text-base font-semibold tabular-nums sm:col-start-3 sm:row-start-1"
+                :class="task.status === 'claimed' ? 'text-ink-2' : 'text-ui-soft-ink'">+{{ task.points }}<span class="sr-only"> 积分</span></span>
+              <div class="col-start-3 row-start-2 flex min-h-9 items-center justify-center text-sm sm:col-start-4 sm:row-start-1">
+                <UiButton v-if="task.status === 'claimable'" variant="primary" class="w-full"
+                  :aria-label="'领取' + task.title + '积分'" :loading="claimingCode === task.code" @click="handleClaim(task.code)">
                   领取
                 </UiButton>
-                <UiButton variant="ghost" v-else-if="task.status === 'todo'" size="small" disabled>去完成</UiButton>
-                <UiTag v-else tone="success" size="small" effect="plain">已领取</UiTag>
+                <span v-else-if="task.status === 'claimed'" class="text-ui-soft-ink">已领取</span>
+                <span v-else class="text-ink-2">未完成</span>
+              </div>
+              <div v-if="task.total && task.total > 1" class="col-start-1 row-start-2 flex min-w-0 max-w-60 items-center gap-3 pl-9 sm:col-start-2 sm:row-start-1 sm:pl-0">
+                <UiProgress :value="Math.round(((task.progress || 0) / task.total) * 100)" size="sm" tone="brand" class="min-w-0 flex-1" />
+                <span class="shrink-0 text-xs tabular-nums text-ink-2">{{ task.progress || 0 }} / {{ task.total }}</span>
               </div>
             </li>
           </ul>
@@ -106,7 +97,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiStatStrip from '@/components/ui/UiStatStrip.vue'
-import UiTag from '@/components/ui/UiTag.vue'
+import LearningRing from '@/components/student/LearningRing.vue'
 
 const router = useRouter()
 const tasks = ref<PointsTaskItem[]>([])
@@ -136,12 +127,13 @@ const todayEarnable = computed(() => calcTodayEarnable(tasks.value))
 
 const grouped = computed(() => {
   const order: TaskGroup[] = ['daily', 'newbie']
-  return order.map((key) => ({
-    key,
-    label: groupLabelMap[key],
-    desc: groupDescMap[key],
-    tasks: tasks.value.filter((t) => t.group === key),
-  }))
+  return order.map(key => {
+    const rows = tasks.value.filter(task => task.group === key)
+    return {
+      key, label: groupLabelMap[key], desc: groupDescMap[key], tasks: rows,
+      claimed: rows.filter(task => task.status === 'claimed').length
+    }
+  }).filter(group => group.tasks.length > 0)
 })
 
 async function handleClaim(code: string) {
@@ -181,3 +173,12 @@ onMounted(() => {
   refresh()
 })
 </script>
+
+<style scoped>
+.u014-box.todo { border: 2px solid var(--color-border-dark); }
+.u014-box.claimed { background: var(--color-primary-600); color: var(--color-white, white); }
+@media (prefers-reduced-motion: no-preference) {
+  .u014-box.claimed { animation: u014-fill .45s cubic-bezier(.34,1.45,.64,1); }
+}
+@keyframes u014-fill { from { transform: scale(.4); opacity: 0; } }
+</style>

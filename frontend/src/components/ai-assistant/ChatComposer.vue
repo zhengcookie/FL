@@ -1,7 +1,8 @@
+<!-- Lucian UX/UI Prompt #452 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#452 -->
 <template>
   <div
     class="chat-input-area mx-auto w-full bg-panel px-6 pb-5 pt-3 max-[768px]:px-3 max-[768px]:pb-3 max-[768px]:pt-2"
-    :class="gridWelcome ? 'row-start-2 max-w-[760px]' : isWelcome ? 'max-w-[760px] shrink-0' : 'max-w-[1200px] shrink-0'"
+    :class="gridWelcome ? 'row-start-2 max-w-[760px]' : isWelcome ? 'max-w-[760px] shrink-0' : 'max-w-[960px] shrink-0'"
   >
     <slot name="input-toolbar" />
     <slot name="input-above" />
@@ -14,7 +15,7 @@
       <span class="turn-error-text min-w-0 flex-1 truncate">{{ turnErrorText }}</span>
       <UiButton v-if="!external || external.retry" variant="primary" @click="handleRetry">重试</UiButton>
     </div>
-    <div class="input-wrap flex flex-col gap-2 rounded-card border border-line bg-panel p-3  transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] focus-within:border-ui-400" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd">
+    <div class="input-wrap flex flex-col gap-3 rounded-card border border-line bg-canvas p-4  transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] focus-within:border-ui-600" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd">
       <UiInput :model-value="inputText" type="textarea" :rows="2" :autosize="{ minRows: 2, maxRows: 6 }" :placeholder="composerPlaceholder" resize="none" @keydown.enter="handleEnter" @update:model-value="emit('update:inputText', $event as string)" :disabled="sending" />
       <div class="input-footer flex items-center justify-between gap-3">
         <div class="input-tools flex min-w-0 items-center gap-2">
@@ -134,7 +135,13 @@ async function handleRetry() {
   /* !important 是必需的：EP 的 `.el-textarea__inner:focus` 用伪类提权到与本类同级，
      不带它时聚焦态会把 EP 自己的 1px inset 描边画回这个已置空的输入框。 */
   box-shadow: none !important;
-  font-size: var(--text-sm);
-  line-height: 1.6;
+  font-size: var(--text-base);
+  line-height: 1.65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .input-wrap :deep(.el-textarea__inner) { transition: height .34s cubic-bezier(.3,1.25,.5,1); }
+  .input-actions :deep(button) { transition: background-color .2s cubic-bezier(.2,.8,.2,1), transform .45s cubic-bezier(.34,1.45,.64,1); }
+  .input-actions :deep(button:disabled) { transform: scale(.9); }
+  .input-actions :deep(button:enabled:active) { transform: scale(.94); }
 }
 </style>

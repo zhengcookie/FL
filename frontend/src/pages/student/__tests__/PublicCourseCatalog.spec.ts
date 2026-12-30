@@ -27,7 +27,7 @@ describe('学员课程目录', () => {
       expect(courseApi.getPublicCourses).toHaveBeenLastCalledWith({ category_id: 4, page: 1, filter: undefined })
       const card = wrapper.get('a[href="/training/course/17"]')
       expect(card.text()).toContain('电路维修')
-      expect(card.find('img').exists()).toBe(false)
+      expect(card.get('img').attributes('src')).toContain('workshop-1')
       expect(card.find('.cc-cover-placeholder').exists()).toBe(false)
       expect(wrapper.get('a[href="/training/course/18#learn-0"]').text()).toContain('已学课程')
 

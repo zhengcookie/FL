@@ -85,6 +85,19 @@ describe('我的笔记 列表（#1078）', () => {
     expect(w.findAll('li').some(row => row.text().includes('独立笔记'))).toBe(false)
   })
 
+  it('长笔记可原地展开，切换时收起上一篇', async () => {
+    mockList([questionNote, standaloneNote].map(n => ({ ...n, content: n.content + '\n' + '学习记录'.repeat(24) })))
+    const w = mountPage()
+    await flushPromises()
+    const [first, second] = w.findAll('li button[aria-expanded]')
+    await first.trigger('click')
+    expect(w.get('#note-1').attributes('aria-hidden')).toBe('false')
+    expect(w.get('#note-1').text()).toContain('学习记录'.repeat(24))
+    await second.trigger('click')
+    expect(first.attributes('aria-expanded')).toBe('false')
+    expect(second.attributes('aria-expanded')).toBe('true')
+  })
+
   it('渲染更新时间', async () => {
     const w = mountPage()
     await flushPromises()

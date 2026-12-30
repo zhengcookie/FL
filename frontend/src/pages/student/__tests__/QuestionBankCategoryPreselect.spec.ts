@@ -70,11 +70,9 @@ async function mountPage() {
   return wrapper
 }
 
-// selectedCategoryId 读「选择培训分类」下拉绑的 modelValue。
 function selectedCategoryId(wrapper: Awaited<ReturnType<typeof mountPage>>) {
-  const select = wrapper.findAllComponents({ name: 'ElSelect' })
-    .find(item => item.props('placeholder') === '选择培训分类')
-  return select?.props('modelValue')
+  const choice = wrapper.find('[aria-label="本次练习分类"] button[aria-pressed="true"]')
+  return choice.exists() ? Number(choice.attributes('value')) : null
 }
 
 describe('QuestionBank 按 URL 预选分类（#2760）', () => {

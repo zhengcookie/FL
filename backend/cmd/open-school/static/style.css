@@ -20,13 +20,13 @@
   --ink-3: #64748b;
   --line: #e2e8f0;
   --seam: #cbd5e1;
-  --bg: #f8fafc;
+  --bg: #fff;
   --surface: #ffffff;
   --brand: #0f766e;
   --brand-hover: #115e59;
   --brand-ink: #ffffff;
   --brand-soft: #f0fdfa;
-  --accent: #0369a1;
+  --accent: var(--nav);
   --accent-soft: #f0f9ff;
   --warn: #92400e;
   --warn-soft: #fef3c7;
@@ -34,9 +34,11 @@
   --danger-soft: #fef2f2;
   --radius: 0.5rem;
   --control-radius: 0.5rem;
-  --font-body: "Noto Sans SC", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "DM Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-display: "DM Sans", var(--font-body);
-  --wrap: 72rem;
+  --wrap: 75rem;
+  --wash: #f6f8fa;
+  --nav: #0f766e;
 }
 
 *,
@@ -115,7 +117,7 @@ h2 {
 
 .site-header {
   background: var(--surface);
-  border-bottom: 1px solid var(--seam);
+  border-bottom: 1px solid var(--line);
 }
 
 .bar {
@@ -123,10 +125,22 @@ h2 {
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
   align-items: center;
-  justify-content: space-between;
+  min-height: 4.5rem;
+  column-gap: 3rem;
 }
 
+.brand::before {
+  content: "";
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius);
+  background: url(/assets/HRWAIlogo.jpg) center / cover;
+}
 .brand {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  font-size: 1.125rem;
   padding-block: 0.875rem;
   color: var(--ink);
   font-weight: 700;
@@ -136,7 +150,7 @@ h2 {
 /* ---------- 目录页 ---------- */
 
 main.wrap {
-  padding-block: 1.5rem 2rem;
+  padding-block: 2rem 4rem;
 }
 
 .filters {
@@ -144,12 +158,31 @@ main.wrap {
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
   align-items: flex-end;
-  margin: 1rem 0;
-  padding: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  margin: 1.5rem 0 2rem;
+  row-gap: 1.25rem;
 }
+[hidden] { display: none !important; }
+.field.categories { order: 2; flex-basis: 100%; }
+.filters input { background: var(--wash); border-color: transparent; min-height: 2.75rem; padding-inline: 1rem; }
+.filters label[for="q"] { position: absolute; clip-path: inset(50%); }
+.choices { display: flex; gap: .5rem; overflow-x: auto; padding: .25rem; scrollbar-width: thin; }
+.choices button {
+  flex: none;
+  background: transparent;
+  border: 0;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: .9375rem;
+  padding: .65rem .875rem;
+}
+.choices button:hover, .choices button[aria-pressed="true"] {
+  color: var(--nav);
+  background: var(--brand-soft);
+}
+.choices button[aria-pressed="true"] { font-weight: 700; }
+.filters .field:first-child { flex-basis: 8rem; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 2.5rem; }
+.pager-status { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 .field {
   display: flex;
@@ -194,8 +227,11 @@ a:focus-visible {
 }
 
 .btn {
-  display: inline-block;
-  padding: 0.5rem 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .5rem 1.25rem;
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
   background: var(--surface);
@@ -246,26 +282,16 @@ a:focus-visible {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-auto-rows: 1fr;
+
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 2rem clamp(.875rem, 2vw, 1.75rem);
 }
 
 @media (min-width: 40rem) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 56rem) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-.card {
-  min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  transition: border-color 150ms ease;
-}
-
-.card:hover {
-  border-color: var(--brand);
-}
+.card { min-width: 0; }
+.card:hover .card-title { color: var(--nav); }
 
 .card:focus-within {
   outline: 2px solid var(--brand);
@@ -275,29 +301,21 @@ a:focus-visible {
 .card-link {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.875rem;
-  min-height: 13rem;
-  height: 100%;
+  gap: .75rem;
   color: inherit;
   text-decoration: none;
 }
-
-.card-cover {
-  margin: -0.875rem -0.875rem 0;
-  width: calc(100% + 1.75rem);
-  max-width: none;
-  height: 5.5rem;
+.card-cover, .format-icon {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
   object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
 }
+.format-icon { padding: 17% 0; color: var(--nav); }
 
-.format-icon {
-  width: 2rem;
-  height: 2rem;
-  color: var(--accent);
-  margin-block: 1rem;
-}
-
+img[src$="/student-forklift.webp"] { object-fit: contain; background: var(--wash); }
 .card-cover + .format-icon { display: none; }
 
 .card-title {
@@ -363,11 +381,8 @@ a:focus-visible {
 
 .course {
   display: grid;
-  gap: 1.25rem;
-  padding: 1.1rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  gap: 2.25rem;
+  margin-block: 2rem 3rem;
 }
 
 @media (min-width: 48rem) {
@@ -389,6 +404,8 @@ a:focus-visible {
 }
 
 .course-desc {
+  line-height: 1.9;
+  margin-block: 1.25rem;
   color: var(--ink-2);
   white-space: pre-wrap;
 }
@@ -405,9 +422,7 @@ a:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-top: 1px solid var(--line);
 }
 
 .chapter-list li {
@@ -415,7 +430,7 @@ a:focus-visible {
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
   align-items: baseline;
-  padding: 0.7rem 0.9rem;
+  padding: 1rem 0;
   min-width: 0;
 }
 
@@ -458,103 +473,66 @@ a:focus-visible {
 
 /* ===== 课程类型分流与题库目录（#2760）===== */
 
-.typenav {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.25rem;
-  align-self: stretch;
-}
-
+.typenav { display: flex; align-self: stretch; gap: 1.75rem; }
 .typenav-item {
   display: flex;
   align-items: center;
-  padding: 0.625rem 0.75rem;
-  border-bottom: 2px solid transparent;
+  position: relative;
   color: var(--ink-2);
-  font-size: 0.875rem;
   text-decoration: none;
+  min-height: 2.75rem;
 }
-
-.typenav-item:hover {
-  color: var(--brand);
+.typenav-item::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 3px;
+  background: var(--nav);
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
 }
-
-.typenav-current {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+.typenav-item:is(:hover, :focus-visible, [aria-current]) { color: var(--nav); }
+.typenav-item:is(:hover, :focus-visible, [aria-current])::after { transform: scaleX(1); transform-origin: 0 50%; }
+.typenav-current { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .typenav-item::after { transition: transform .35s cubic-bezier(.6,0,.2,1); }
 }
-
-@media (max-width: 40rem) {
-  .bar {
-    gap: 0;
-  }
-
-  .typenav {
-    width: 100%;
-  }
-
-  .typenav-item {
-    padding-inline: 0.625rem;
-  }
-}
-
-/* 题库目录：一列卡片，每张一个证件。
-   网格最小列宽写 min(100%, …) —— 窄屏时列不撑破容器（响应式硬约束）。 */
-.bank-list {
-  list-style: none;
-  margin: 1.2rem 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: 1rem;
-}
-
+.bank-list { margin: 1.5rem 0; padding: 0; list-style: none; }
 .bank-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 1rem 1.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 9rem;
+  gap: .625rem 2rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-block: 1.6rem;
 }
-
-.bank-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
+.bank-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.bank-name, .bank-types { margin: 0; }
+.bank-total { color: var(--nav); white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bank-types { color: var(--ink-2); font-size: .9375rem; line-height: 1.8; }
+.bank-card .btn { grid-column: 2; grid-row: 1 / span 2; }
+@media (max-width: 42rem) {
+  .bar { gap: 0; }
+  .typenav { width: 100%; gap: .5rem; justify-content: space-between; font-size: .875rem; flex-wrap: wrap; }
+  .bank-card { display: flex; flex-direction: column; align-items: stretch; }
+  .bank-card .btn { align-self: flex-end; }
+  .btn { padding-inline: .875rem; }
 }
-
-.bank-name {
-  margin: 0;
-  font-weight: 600;
-  color: var(--ink);
-  /* 长证件名允许任意断行，不撑破卡片 */
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-.bank-total {
-  color: var(--brand);
-  font-weight: 600;
-  font: 600 1rem/1.5 var(--font-display);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.bank-types {
-  flex: 1;
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-.bank-card .btn {
-  align-self: flex-start;
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1e293b;
+    --surface: var(--bg);
+    --wash: #0f172a;
+    --ink: #f8fafc;
+    --ink-2: #cbd5e1;
+    --ink-3: #a7b7cc;
+    --line: #37475c;
+    --seam: #52647a;
+    --nav: #5eead4;
+    --brand-soft: #153f44;
+    --danger: #fecaca;
+    --danger-soft: #451a20;
+  }
+  a:not(.btn, .brand, .card-link, .typenav-item) { color: var(--nav); }
 }

@@ -15,7 +15,7 @@ results.html：目录的**局部片段**。
     {{range .Courses}}
     <li class="card">
       <a class="card-link" href="/courses/{{.CourseID}}?back={{urlquery $back}}">
-        {{with .CoverImage}}<img class="card-cover" src="{{.}}" alt="" loading="lazy">{{end}}
+        <img class="card-cover" src="{{with .CoverImage}}{{.}}{{else}}{{subjectCover .Name}}{{end}}" data-fallback="{{subjectCover .Name}}" alt="" loading="lazy">
         <svg class="format-icon tag-type-{{.CourseType}}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img">
           <title>{{courseTypeLabel .CourseType}}{{if not (pointsOf .PointsPrice)}} 免费{{end}}</title>
           {{if eq .CourseType "video"}}<path d="M3 5H16V19H3Z M16 10L22 6V18L16 14Z"/>
@@ -37,7 +37,7 @@ results.html：目录的**局部片段**。
   <div class="state state-empty">
     <h2>没有符合条件的课程</h2>
     {{if .FiltersActive}}
-    <a class="btn btn-primary" href="{{.Base}}" hx-get="{{.Base}}" hx-target="#results" hx-swap="outerHTML show:#results:top" hx-push-url="true">清除筛选</a>
+    <a class="btn btn-primary" href="{{.Base}}">清除筛选</a>
     {{else}}
     <a class="btn" href="{{.Base}}">刷新目录</a>
     {{end}}

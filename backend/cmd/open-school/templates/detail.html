@@ -7,7 +7,7 @@
 </nav>
 
 <article class="course">
-  {{with .Course.CoverImage}}<img class="course-cover" src="{{.}}" alt="">{{end}}
+  <img class="course-cover" src="{{with .Course.CoverImage}}{{.}}{{else}}{{subjectCover .Course.Name}}{{end}}" data-fallback="{{subjectCover .Course.Name}}" alt="">
   <div class="course-body">
     <h1>{{.Course.Name}}</h1>
     <p class="muted">

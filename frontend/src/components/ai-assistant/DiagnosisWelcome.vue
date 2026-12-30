@@ -9,15 +9,15 @@
        诊断服务 502 时画一堆点不动的卡片比留白更糟（票 2244 拍板）。 -->
   <div v-if="brands.length || faq.length" class="mt-5 flex flex-col gap-4 text-left">
     <!-- 品牌卡：一行两张，点卡 = 打开向导并预选品牌（不是导航） -->
-    <div v-if="brands.length" class="brand-cards mx-auto grid w-full max-w-[600px] grid-cols-2 gap-2">
+    <div v-if="brands.length" class="brand-cards mx-auto grid w-full max-w-[680px] grid-cols-2 gap-2">
       <button
         v-for="b in brands"
         :key="b.id"
         type="button"
-        class="brand-card flex cursor-pointer items-center gap-2.5 rounded-card border border-line bg-panel px-3.5 py-3 text-left transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft"
+        class="brand-card flex cursor-pointer items-center gap-2.5 rounded-ctl border-0 bg-canvas px-3.5 py-3 text-left transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft"
         @click="emit('pick-brand', b.id)"
       >
-        <span class="shrink-0 text-xl leading-none" aria-hidden="true">{{ b.icon }}</span>
+        <UiIcon name="building-2" :size="19" class="shrink-0 text-ui-soft-ink" />
         <span class="min-w-0">
           <span class="block truncate text-sm font-semibold text-ink">{{ b.name }}</span>
           <span class="block truncate text-xs leading-[1.5] text-ink-3">{{ b.tagline }}</span>
@@ -28,12 +28,12 @@
     <!-- 六张诉求卡：**硬编码**，不从上文推导（v2 的 faults 以 brand 为必填，没有跨品牌现象清单）。
          名字是对方语料的副本（`guide.js:83-90` 的 SCENES），措辞必须撞中语料才检索得到 ——
          联调时要拿 v2 真实 `/faults` 返回复核，对方改语料后表现为「点了有回答但答非所问」，不报错。 -->
-    <div class="scenario-cards mx-auto grid w-full max-w-[600px] grid-cols-3 gap-2">
+    <div class="scenario-cards mx-auto grid w-full max-w-[680px] grid-cols-3 gap-2">
       <button
         v-for="s in SCENES"
         :key="s.fault"
         type="button"
-        class="scenario-card flex cursor-pointer flex-col items-center gap-1 rounded-ctl border border-line bg-panel px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft"
+        class="scenario-card flex cursor-pointer flex-col items-center gap-1 rounded-ctl border-0 bg-canvas px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:border-ui-400 hover:bg-ui-soft"
         @click="emit('pick-scene', s.fault)"
       >
         <UiIcon :name="s.icon" :size="18" aria-hidden="true" />
@@ -43,12 +43,12 @@
   </div>
 
   <!-- FAQ：数据来自 intents.faq[]（不是本地文案），点问题 = 直接问助手 -->
-  <div v-if="faq.length" class="faq-list mx-auto mt-4 w-full max-w-[600px] text-left">
+  <div v-if="faq.length" class="faq-list mx-auto mt-4 w-full max-w-[680px] text-left">
     <button
       v-for="f in faq"
       :key="f.q"
       type="button"
-      class="faq-item group mb-1.5 flex w-full cursor-pointer items-start gap-1.5 rounded-ctl border-0 bg-transparent px-1 py-1 text-left text-sm leading-[1.6] text-ink-2 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:text-ui-soft-ink"
+      class="faq-item group mb-1.5 flex w-full cursor-pointer items-start gap-1.5 rounded-ctl border-0 bg-transparent px-1 py-2 text-left text-sm leading-[1.6] text-ink-2 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:text-ui-soft-ink"
       :title="f.a"
       @click="emit('ask', f.q)"
     >

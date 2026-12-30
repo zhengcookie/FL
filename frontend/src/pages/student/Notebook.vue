@@ -1,10 +1,11 @@
+<!-- Lucian UX/UI Prompt #044 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#044 -->
 <template>
-  <UiPageShell title="我的笔记">
+  <UiPageShell title="我的笔记" class="mx-auto max-w-4xl">
     <template #actions>
       <UiButton variant="primary" size="small" @click="openCreate">新建笔记</UiButton>
     </template>
     <template #toolbar>
-      <UiSegmentTabs v-model="scope" :options="scopeOptions" @change="handleScopeChange" />
+      <LearningSwitch aria-label="笔记类型" :model-value="scope" :options="scopeOptions" @update:model-value="handleScopeChange" />
     </template>
 
     <UiAsyncSection
@@ -23,33 +24,36 @@
         </UiList>
       </template>
 
-      <UiList>
-        <li
-          v-for="n in notes"
-          :key="n.id"
-          class="flex flex-col gap-2 border-b border-line px-4 py-3 last:border-b-0"
-        >
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <p class="m-0 min-w-0 break-words text-base font-semibold text-ink">{{ noteTitle(n.content) }}</p>
-            <span class="text-xs text-ink-3">{{ formatDateTime(n.updated_at) }}</span>
+      <ul class="m-0 list-none divide-y divide-line border-t border-line p-0">
+        <li v-for="n in notes" :key="n.id" class="py-6 sm:py-7">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-ink-2">
+            <time :datetime="n.updated_at" class="tabular-nums">{{ formatDateTime(n.updated_at) }}</time>
+            <UiButton v-if="n.question_id" tag="RouterLink"
+              :to="href('StudentQuestionDetail', { id: String(n.question_id) })" variant="ghost" size="small"
+              class="max-w-full whitespace-normal text-left">{{ questionLabel(n) }}</UiButton>
           </div>
-          <UiButton
-            v-if="n.question_id"
-            tag="RouterLink"
-            :to="href('StudentQuestionDetail', { id: String(n.question_id) })"
-            variant="ghost"
-            size="small"
-            class="w-fit"
-          >{{ questionLabel(n) }}</UiButton>
-          <p v-if="noteExcerpt(n.content)" class="m-0 text-xs leading-relaxed text-ink-2">
-            {{ noteExcerpt(n.content) }}
-          </p>
-          <div class="flex gap-2">
-            <UiButton variant="secondary" size="small" @click="openEdit(n)">编辑</UiButton>
+          <h2 class="m-0 mt-3 break-words text-lg font-semibold leading-relaxed text-ink">
+            <button v-if="canExpand(n.content)" class="u044-toggle flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent p-0 text-left hover:text-ui-soft-ink"
+              :aria-expanded="expandedId === n.id" :aria-controls="'note-' + n.id"
+              @keydown.up.prevent="moveFocus($event, -1)" @keydown.down.prevent="moveFocus($event, 1)"
+              @click="expandedId = expandedId === n.id ? null : n.id">
+              <span class="min-w-0">{{ expandedId === n.id ? n.content.split('\n')[0] : noteTitle(n.content) }}</span>
+              <span aria-hidden="true" class="u044-plus relative size-5 shrink-0 text-ui-soft-ink" />
+            </button>
+            <template v-else>{{ noteTitle(n.content) }}</template>
+          </h2>
+          <p v-if="expandedId !== n.id && noteExcerpt(n.content)" class="m-0 mt-2 break-words text-base leading-loose text-ink-2">{{ noteExcerpt(n.content) }}</p>
+          <div v-if="canExpand(n.content)" :id="'note-' + n.id" class="u044-body" :aria-hidden="expandedId !== n.id">
+            <div class="min-h-0 overflow-hidden">
+              <p v-if="noteExcerpt(n.content)" class="m-0 mt-2 whitespace-pre-wrap break-words text-base leading-loose text-ink">{{ n.content.split('\n').slice(1).join('\n') }}</p>
+            </div>
+          </div>
+          <div class="mt-3 flex justify-end gap-3">
+            <UiButton variant="ghost" size="small" @click="openEdit(n)">编辑</UiButton>
             <UiButton variant="text" size="small" @click="handleDelete(n)">删除</UiButton>
           </div>
         </li>
-      </UiList>
+      </ul>
 
       <template #empty>
         <UiList empty :empty-text="emptyText" />
@@ -74,7 +78,7 @@
       :confirm-loading="saving"
       @confirm="handleSave"
     >
-      <UiInput v-model="draft" type="textarea" :rows="6" placeholder="记点什么…" :maxlength="2000" show-word-limit />
+      <UiInput v-model="draft" type="textarea" :rows="9" placeholder="第一行写标题，换行记录学习要点" :maxlength="2000" show-word-limit />
     </UiDialog>
   </UiPageShell>
 </template>
@@ -93,7 +97,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
-import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
+import LearningSwitch from './LearningSwitch.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
@@ -105,6 +109,18 @@ const scopeOptions = [
 ]
 
 const scope = ref<NoteScope>('all')
+const expandedId = ref<number | null>(null)
+
+function canExpand(content: string) {
+  return content.split('\n')[0].trim().length > 40 || content.split('\n').slice(1).join(' ').trim().length > 80 || content.trim().split('\n').length > 2
+}
+
+function moveFocus(event: KeyboardEvent, step: number) {
+  const current = event.currentTarget as HTMLButtonElement
+  const buttons = Array.from(current.closest('ul')!.querySelectorAll<HTMLButtonElement>('.u044-toggle'))
+  buttons[(buttons.indexOf(current) + step + buttons.length) % buttons.length]?.focus()
+}
+
 const notes = ref<NoteItem[]>([])
 
 const {
@@ -123,6 +139,7 @@ const {
   return res
 }, {
   apply: (res) => {
+    expandedId.value = null
     notes.value = res?.items || []
     total.value = res?.total || 0
   }, itemsRef: notes })
@@ -152,7 +169,9 @@ function questionLabel(n: NoteItem): string {
   return t.length > 18 ? '题目：' + t.slice(0, 18) + '…' : '题目：' + t
 }
 
-function handleScopeChange() {
+function handleScopeChange(value: string) {
+  if (value === scope.value) return
+  scope.value = value as NoteScope
   page.value = 1
   void loadData()
 }
@@ -216,3 +235,20 @@ onMounted(() => {
   void loadData()
 })
 </script>
+
+<style scoped>
+.u044-toggle { font: inherit; color: inherit; }
+.u044-plus::before, .u044-plus::after {
+  content: '';
+  position: absolute;
+  inset: 9px 2px;
+  background: currentColor;
+}
+.u044-toggle[aria-expanded="false"] .u044-plus::after { transform: rotate(90deg); }
+.u044-body { display: grid; grid-template-rows: 0fr; }
+.u044-body[aria-hidden="false"] { grid-template-rows: 1fr; }
+@media (prefers-reduced-motion: no-preference) {
+  .u044-body { transition: grid-template-rows .5s cubic-bezier(.2,.8,.2,1); }
+  .u044-plus::after { transition: transform .5s cubic-bezier(.34,1.45,.64,1); }
+}
+</style>

@@ -87,6 +87,19 @@ describe('CheckInPage 打卡页（ADR-0028）', () => {
     expect(checkInApi.checkIn).not.toHaveBeenCalled()
   })
 
+  it('切到上个月后保留今日得分', async () => {
+    const { today } = shanghaiNow()
+    const summary = { streak: 1, total: 1, today_checked: true }
+    vi.mocked(checkInApi.getCalendar)
+      .mockResolvedValueOnce({ ...summary, days: [{ date: today, checked: true, points: 5 }] })
+      .mockResolvedValueOnce({ ...summary, days: [] })
+    const wrapper = await mountPage()
+    await wrapper.get('[aria-label="上个月"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[aria-current="date"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('今日得分 +5')
+  })
+
   it('连续段内已打卡格渲染主色实心 class；段外历史打卡渲染浅底 class', async () => {
     // 日期钉死成 2026-09-30，不是随手挑的一天：9 月 1 日是周二，网格前置补位是 8 月 30/31 两格，
     // 今日号数 30 与其中一枚同号 —— 那正是本用例曾经判红的形状（issue #1428）。

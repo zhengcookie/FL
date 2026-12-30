@@ -144,9 +144,33 @@ type renderer struct {
 	log       *zap.Logger
 }
 
+func subjectCover(title string) string {
+	for _, group := range []struct {
+		image string
+		terms string
+	}{
+		{"workshop-0", "液压 油缸 多路阀"},
+		{"workshop-1", "电气 电路 电控 电器 电机"},
+		{"workshop-2", "发动机 柴油 内燃"},
+		{"workshop-3", "门架 货叉 链条 起升"},
+		{"lesson-2", "安全 防护 事故"},
+		{"lesson-0", "诊断 故障 排查"},
+		{"lesson-1", "保养 点检 日常检查"},
+		{"lesson-3", "驾驶 行驶 实操 场地 操作基础"},
+	} {
+		for _, term := range strings.Fields(group.terms) {
+			if strings.Contains(title, term) {
+				return "/assets/" + group.image + ".webp"
+			}
+		}
+	}
+	return "/assets/student-forklift.webp"
+}
+
 // funcs 是模板里唯一允许的业务逻辑（值映射与取整）。
 // 复杂判断一律留在 Go 侧：模板里的表达式没有测试，错了只会静默渲染成空串。
 var funcs = template.FuncMap{
+	"subjectCover": subjectCover,
 	// pointsOf 把可缺省的点数价格摊平成 int（nil / 缺省 = 0 = 免费）。
 	"pointsOf":    derefInt,
 	"chapterType": chapterTypeLabel,

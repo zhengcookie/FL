@@ -7,7 +7,7 @@ import { formatDateTime } from '@/utils/format'
 import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiPagination from '@/components/ui/UiPagination.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import StudyChoices from '@/pages/student/StudyChoices.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 
 const categoryId = ref<number | 'all' | 'unclassified'>('all')
@@ -15,9 +15,9 @@ const categories = ref<TrainingCategoryDTO[]>([])
 const records = ref<HistoryItemDTO[]>([])
 const stats = ref<PracticeStatsDTO>()
 const categoryOptions = computed(() => [
-  { label: '全部分类', value: 'all' },
-  ...categories.value.map(category => ({ label: category.name, value: category.id })),
-  { label: '历史未分类', value: 'unclassified' }
+  { name: '全部分类', id: 'all' as const },
+  ...categories.value.map(category => ({ name: category.name, id: category.id })),
+  { name: '历史未分类', id: 'unclassified' as const }
 ])
 
 const { firstLoading, loadError, retrying, retry, page, pageSize, total, run, handlePageChange } = useAsyncPage<[HistoryResultDTO, PracticeStatsDTO]>(
@@ -55,7 +55,7 @@ function categoryName(id?: number) {
   <section class="rounded-card border border-line bg-panel p-4">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-base font-semibold text-ink">练习记录与统计</h3>
-      <UiSelect v-model="categoryId" aria-label="练习历史分类" class="w-[170px]" :options="categoryOptions" />
+      <StudyChoices v-model="categoryId" label="练习历史分类" :items="categoryOptions" />
     </div>
     <UiAsyncSection :error="loadError" :loading="firstLoading" :retrying="retrying" error-title="练习记录加载失败" @retry="retry">
       <p v-if="stats" class="mb-3 text-sm text-ink-3">作答 {{ stats.total }} 次 · 答对 {{ stats.correct }} 次 · 正确率 {{ stats.accuracy }}%</p>

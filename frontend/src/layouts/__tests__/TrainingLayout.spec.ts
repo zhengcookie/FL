@@ -54,14 +54,20 @@ afterEach(() => {
 })
 
 describe('TrainingLayout 搜索入口', () => {
-  it('顶栏保留主要频道和个人菜单，真题及外链可达', () => {
+  it('顶栏保留主要频道和个人菜单，真题及外链可达', async () => {
     const w = (wrapper = mountLayout())
     const nav = w.get('nav[aria-label="主导航"]')
     expect(nav.findAll('a').map(a => a.text())).toEqual(['首页', '课程', '资料', '刷题', '考试', '社区', '求职'])
     expect(nav.get('[aria-current="page"]').text()).toBe('课程')
+    const trigger = w.get('[aria-label="个人中心"]')
+    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    expect(trigger.attributes('aria-expanded')).toBe('true')
     expect(w.get('[data-name="RealExamPapers"]').text()).toBe('真题练习')
-    expect(w.get('[data-name="StudentProfile"]').text()).toBe('个人资料')
+    expect(w.findAll('[data-name="StudentProfile"]').map(link => link.text())).toEqual(['个人资料', '账号设置'])
+    expect(w.get('[data-name="StudentHelpCenter"]').text()).toBe('帮助中心')
     expect(w.findAll('a[target="_blank"]')).toHaveLength(2)
+    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(trigger.attributes('aria-expanded')).toBe('false')
   })
 
   it('顶栏渲染搜索入口，点击跳搜索页并带 focus=1', async () => {

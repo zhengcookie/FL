@@ -1,3 +1,5 @@
+<!-- Lucian UX/UI Prompt #408 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#408 -->
+<!-- Lucian UX/UI Prompt #373 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#373 -->
 <template>
   <router-view v-if="route.name === 'ChapterView'" :key="route.path" />
   <div v-else class="learning-site min-h-dvh bg-panel text-ink">
@@ -10,8 +12,8 @@
         <nav aria-label="主导航" class="order-last flex w-full items-stretch justify-between gap-3 overflow-x-auto lg:order-none lg:w-auto lg:gap-6">
           <RouterLink
             v-for="item in channels" :key="item.key" :to="href(item.routeName)"
-            class="inline-flex h-11 shrink-0 items-center border-b-2 text-base no-underline transition-colors lg:h-[72px]"
-            :class="active(item) ? 'border-ui-600 font-semibold text-ui-soft-ink' : 'border-transparent text-ink-2 hover:text-ui-soft-ink'"
+            class="u373-1 inline-flex h-11 shrink-0 items-center text-base no-underline transition-colors lg:h-[72px]"
+            :class="active(item) ? 'font-semibold text-ui-soft-ink' : 'text-ink-2 hover:text-ui-soft-ink'"
             :aria-current="active(item) ? 'page' : undefined"
           >{{ item.title }}</RouterLink>
         </nav>
@@ -21,24 +23,44 @@
           </div>
           <ThemeToggle variant="topbar" />
           <NotificationPanel v-if="auth.isLoggedIn && auth.userInfo?.role === 'hrwai_user'" />
-          <el-popover v-model:visible="menuOpen" placement="bottom-end" trigger="click" :width="304" :teleported="false">
+          <el-popover v-model:visible="menuOpen" placement="bottom-end" trigger="click" :width="356" :show-arrow="false" :popper-style="{ maxWidth: 'calc(100vw - 24px)' }" :teleported="false">
             <template #reference>
-              <button type="button" aria-label="个人中心" :aria-expanded="menuOpen" class="flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-ink-2">
+              <button ref="menuTrigger" type="button" aria-label="个人中心" @keydown.down.prevent="openMenu" @keydown.esc="closeMenu" :aria-expanded="menuOpen" class="flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-ink-2">
                 <img v-if="auth.userInfo?.avatar_url" :src="auth.userInfo.avatar_url" alt="" class="size-8 rounded-pill object-cover" />
                 <span v-else class="grid size-8 place-items-center rounded-pill bg-ui-soft text-sm font-semibold text-ui-soft-ink">{{ nickname.slice(0, 1) }}</span>
-                <UiIcon name="chevron-down" :size="14" class="hidden sm:block" />
+                <UiIcon name="chevron-down" :size="14" class="hidden transition-transform sm:block" :class="{ 'rotate-180': menuOpen }" />
               </button>
             </template>
-            <div class="max-h-[70dvh] overflow-y-auto" @keydown.esc="menuOpen = false">
-              <strong class="block truncate px-2 py-2 text-base text-ink">{{ nickname }}</strong>
-              <div class="grid grid-cols-2 gap-1 border-y border-line py-2">
-                <RouterLink v-for="item in personal" :key="item.key" :to="href(item.routeName)"
-                  class="rounded-ctl px-2 py-2 text-sm text-ink-2 no-underline hover:bg-canvas hover:text-ui-soft-ink"
-                  @click="menuOpen = false">{{ item.label }}</RouterLink>
-                <a v-for="item in external" :key="item.key" :href="item.externalUrl" rel="noopener noreferrer" target="_blank"
-                  class="rounded-ctl px-2 py-2 text-sm text-ink-2 hover:bg-canvas" @click="menuOpen = false">{{ item.label }} ↗</a>
+            <div v-if="menuOpen" ref="menuPanel" class="u408 max-h-[75dvh] overflow-y-auto" @keydown="navigateMenu">
+              <div class="mb-2 flex items-center gap-3 rounded-ctl bg-ui-soft p-3">
+                <img v-if="auth.userInfo?.avatar_url" :src="auth.userInfo.avatar_url" alt="" class="size-11 shrink-0 rounded-pill object-cover" />
+                <span v-else class="grid size-11 shrink-0 place-items-center rounded-pill bg-panel text-lg font-semibold text-ui-soft-ink">{{ nickname.slice(0, 1) }}</span>
+                <strong class="min-w-0 flex-1 truncate text-base text-ink">{{ nickname }}</strong>
+                <RouterLink v-if="profile" :to="href(profile.routeName)" class="flex shrink-0 items-center gap-1 py-2 text-sm text-ui-soft-ink no-underline hover:underline" @click="menuOpen = false">
+                  {{ profile.label }}<UiIcon name="chevron-right" :size="15" />
+                </RouterLink>
               </div>
-              <UiButton variant="text" class="mt-2" @click="logout">退出登录</UiButton>
+              <div v-for="group in groups" :key="group[0].key" class="grid grid-cols-2 gap-x-3 gap-y-1 border-b border-line py-2">
+                <RouterLink v-for="item in group" :key="item.key" :to="href(item.routeName)"
+                  class="u408-link flex items-center gap-3 rounded-ctl px-3 py-3 text-sm text-ink-2 no-underline hover:bg-ui-soft hover:text-ui-soft-ink"
+                  @click="menuOpen = false">
+                  <UiIcon v-if="typeof item.icon === 'string'" :name="item.icon" :size="17" />
+                  {{ item.label }}
+                </RouterLink>
+              </div>
+              <div v-if="help || external.length" class="flex flex-wrap items-center justify-between border-b border-line py-2">
+                <RouterLink v-if="help" :to="href(help.routeName)" class="px-2 py-2 text-sm text-ink-2 no-underline hover:text-ui-soft-ink" @click="menuOpen = false">{{ help.label }}</RouterLink>
+                <a v-for="item in external" :key="item.key" :href="item.externalUrl" rel="noopener noreferrer" target="_blank"
+                  class="px-2 py-2 text-sm text-ink-2 no-underline hover:text-ui-soft-ink" @click="menuOpen = false">{{ item.label }} ↗</a>
+              </div>
+              <div class="mt-2 flex items-center justify-between gap-2">
+                <RouterLink v-if="profile" :to="{ ...href(profile.routeName), query: { tab: 'settings' } }"
+                  class="flex items-center gap-2 rounded-ctl px-3 py-3 text-sm text-ink-2 no-underline hover:bg-canvas" @click="menuOpen = false">
+                  <UiIcon name="settings" :size="17" />账号设置
+                </RouterLink>
+                <button type="button" class="flex cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-3 py-3 text-sm text-ink-2 hover:bg-canvas"
+                  @click="logout"><UiIcon name="log-out" :size="17" />退出登录</button>
+              </div>
             </div>
           </el-popover>
         </div>
@@ -52,11 +74,10 @@
 
 <script setup lang="ts">
 import UiSearchTrigger from '@/components/ui/UiSearchTrigger.vue'
-import UiButton from '@/components/ui/UiButton.vue'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
-import NotificationPanel from '@/components/layout/NotificationPanel.vue'
-import { computed, provide, ref, onBeforeUnmount, onMounted } from 'vue'
+import NotificationPanel from '@/components/student/StudentNotifications.vue'
+import { computed, nextTick, provide, ref, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { href, type RouteName } from '@/config/pages'
 import { isNavRouteActive, type NavItem } from '@/config/navigation'
@@ -68,6 +89,36 @@ const logoSrc = '/images/HRWAIlogo.jpg'
 const auth = useAuthStore()
 const { confirm } = useConfirm()
 const menuOpen = ref(false)
+const menuTrigger = ref<HTMLButtonElement>()
+const menuPanel = ref<HTMLElement>()
+
+async function openMenu() {
+  menuOpen.value = true
+  await nextTick()
+  menuPanel.value?.querySelector<HTMLElement>('a,button')?.focus()
+}
+
+function closeMenu() {
+  menuOpen.value = false
+  menuTrigger.value?.focus()
+}
+
+function navigateMenu(event: KeyboardEvent) {
+  if (event.key === 'Escape') return closeMenu()
+  const entries = Array.from(menuPanel.value?.querySelectorAll<HTMLElement>('a,button') ?? [])
+  const index = entries.indexOf(event.target as HTMLElement)
+  const offset = { ArrowDown: 1, ArrowUp: -1, ArrowLeft: -1, ArrowRight: 1 }[event.key]
+  if (offset == null || index < 0) return
+  event.preventDefault()
+  const current = entries[index]
+  const step = event.key === 'ArrowDown' || event.key === 'ArrowUp' ? 2 : 1
+  const neighbor = entries[index + offset * step]
+  if (current.parentElement?.classList.contains('grid') && neighbor?.parentElement?.classList.contains('grid')) {
+    neighbor.focus()
+  } else {
+    entries[(index + offset + entries.length) % entries.length]?.focus()
+  }
+}
 const nickname = computed(() => auth.userInfo?.username || auth.userInfo?.account || '学员')
 const { links, external } = useStudentNavigation()
 const titles: Partial<Record<RouteName, string>> = {
@@ -80,6 +131,13 @@ const channels = computed(() => Object.entries(titles).flatMap(([name, title]) =
 }))
 const canSearch = computed(() => links.value.some(item => item.routeName === 'StudentSearch'))
 const personal = computed(() => links.value.filter(item => !titles[item.routeName] && item.routeName !== 'StudentSearch'))
+const profile = computed(() => personal.value.find(item => item.routeName === 'StudentProfile'))
+const help = computed(() => personal.value.find(item => item.routeName === 'StudentHelpCenter'))
+const groups = computed(() => {
+  const items = personal.value.filter(item => item !== profile.value && item !== help.value)
+  const isJob = (item: NavItem) => item.routeName === 'StudentResume' || item.routeName === 'MyApplications'
+  return [items.filter(item => !isJob(item)), items.filter(isJob)].filter(group => group.length)
+})
 provide(studentLinksKey, links)
 
 function active(item: NavItem) {
@@ -156,4 +214,35 @@ onBeforeUnmount(() => {
   column-gap: 1rem;
   row-gap: 0.75rem;
 }
+
+.u373-1 { position: relative; }
+.u373-1::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-600);
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  transition: transform .35s cubic-bezier(.6,0,.2,1);
+}
+.u373-1:is(:hover, :focus-visible, [aria-current="page"])::after {
+  transform: scaleX(1);
+  transform-origin: 0 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .u373-1::after { transition: none; }
+}
+
+.u408-link[aria-current="page"] { color: var(--color-primary-soft-ink); background: var(--color-primary-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .u408 { transform-origin: 95% 0; animation: u408-open .55s cubic-bezier(.34,1.45,.64,1); }
+  .u408 > * { animation: u408-rise .35s cubic-bezier(.34,1.45,.64,1) backwards; }
+  .u408 > :nth-child(2) { animation-delay: 105ms; }
+  .u408 > :nth-child(3) { animation-delay: 140ms; }
+  .u408 > :nth-child(4) { animation-delay: 175ms; }
+}
+@keyframes u408-open { from { opacity: 0; transform: scale(.85); } }
+@keyframes u408-rise { from { opacity: 0; transform: translateY(-6px); } }
 </style>

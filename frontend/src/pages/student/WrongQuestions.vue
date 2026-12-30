@@ -1,26 +1,29 @@
+<!-- Lucian UX/UI Prompt #019 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#019 -->
 <template>
-  <UiPageShell title="错题本">
+  <UiPageShell title="错题本" class="mx-auto max-w-5xl">
     <template #actions><StudentRelatedLinks group="practice" /></template>
     <template #toolbar>
-      <UiSelect v-model="categoryId" aria-label="错题历史分类" class="w-[170px]" :options="categoryOptions" />
+      <StudyChoices v-model="categoryId" label="错题历史分类" :items="categoryOptions" />
       <UiSegmentTabs
         v-model="filterType"
+        class="question-types"
         aria-label="题型筛选"
         :options="[{ label: '全部题型', value: '' }, ...questionTypeOptions]"
       />
-      <UiButton @click="toggleSort">
-        {{ sortOrder === 'desc' ? '最新错误在前' : '最早错误在前' }}
-      </UiButton>
-      <UiCheckbox v-model="filterFavorited">仅收藏</UiCheckbox>
-      <UiCheckbox v-model="filterMultiWrong">多次答错</UiCheckbox>
-      <UiButton variant="text" @click="resetFilters">重置筛选</UiButton>
+      <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
+        <button type="button" class="u019-chip" :aria-pressed="filterFavorited" @click="filterFavorited = !filterFavorited">
+          <i><UiIcon name="check" :size="16" /></i>仅收藏
+        </button>
+        <button type="button" class="u019-chip" :aria-pressed="filterMultiWrong" @click="filterMultiWrong = !filterMultiWrong">
+          <i><UiIcon name="check" :size="16" /></i>多次答错
+        </button>
+        <UiButton variant="text" size="small" @click="resetFilters">重置筛选</UiButton>
+        <button type="button" class="flex min-h-11 cursor-pointer items-center gap-2 border-0 bg-transparent px-0 text-sm text-ink-2 hover:text-ui-soft-ink sm:ml-auto" @click="toggleSort">
+          <UiIcon :name="sortOrder === 'desc' ? 'arrow-down' : 'arrow-up'" :size="16" />
+          {{ sortOrder === 'desc' ? '最新错误在前' : '最早错误在前' }}
+        </button>
+      </div>
     </template>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <UiCheckbox :model-value="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll" :disabled="wrongList.length === 0">全选</UiCheckbox>
-      <UiButton v-if="selectedIds.size > 0" @click="handleBatchRemove">移出所选（{{ selectedIds.size }}）</UiButton>
-      <UiButton variant="secondary" :disabled="wrongList.length === 0" @click="handleExport">导出错题</UiButton>
-    </div>
 
     <UiAsyncSection
       :error="loadError"
@@ -38,14 +41,20 @@
         </UiList>
       </template>
 
-      <UiList>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line py-3">
+        <UiCheckbox :model-value="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll">全选本页</UiCheckbox>
+        <span v-if="!selectedIds.size" class="text-sm tabular-nums text-ink-2">共 {{ total }} 道</span>
+        <UiButton v-else variant="text" size="small" @click="handleBatchRemove">移出所选（{{ selectedIds.size }}）</UiButton>
+        <UiButton class="ml-auto" variant="ghost" size="small" @click="handleExport">{{ selectedIds.size ? '导出所选' : '导出错题' }}</UiButton>
+      </div>
+      <ul class="m-0 list-none divide-y divide-line p-0">
         <li
           v-for="item in wrongList"
           :key="item.id"
-          class="flex flex-col gap-2.5 border-b border-line px-4 py-4 last:border-b-0"
+          class="flex min-w-0 flex-col gap-4 py-6 sm:py-8"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <UiCheckbox :model-value="selectedIds.has(item.question_id)" @change="(val:boolean)=>toggleSelect(item.question_id, val)" />
+            <UiCheckbox :aria-label="'选择错题 ' + item.question_id" :model-value="selectedIds.has(item.question_id)" @change="(val:boolean)=>toggleSelect(item.question_id, val)" />
             <span class="text-sm text-ink-3">{{ item.question?.type ? (typeMap as Record<string, string>)[item.question.type] : '' }}</span>
             <UiTag v-if="item.is_redone" tone="success" size="small">已重做</UiTag>
             <UiIconButton
@@ -57,11 +66,11 @@
               :class="item.favorited ? 'text-warn' : ''"
               @click="toggleFavorite(item)"
             />
-            <span class="ml-auto text-right text-xs text-ink-3">
-              错误 {{ item.wrong_count }} 次 · 最近 {{ formatDateTime(item.last_wrong_at) }}
+            <span class="ml-auto flex flex-wrap justify-end gap-x-4 gap-y-1 text-right text-sm tabular-nums text-ink-2">
+              <strong class="font-medium text-ink">答错 {{ item.wrong_count }} 次</strong><time :datetime="item.last_wrong_at">最近 {{ formatDateTime(item.last_wrong_at) }}</time>
             </span>
           </div>
-          <p class="m-0 text-sm leading-relaxed text-ink">{{ item.question?.content }}</p>
+          <p class="m-0 whitespace-pre-wrap break-words text-lg font-medium leading-loose text-ink">{{ item.question?.content }}</p>
           <img
             v-if="item.question?.image_url"
             :src="item.question.image_url"
@@ -74,7 +83,7 @@
               <AnswerResultCard
                 :correct-answer="lastResult.correct_answer || ''"
                 :user-answer="lastResult.user_answer"
-                :is-correct="!!lastResult.is_correct"
+                :is-correct="lastResult.is_correct"
                 :duration-seconds="lastDuration"
                 :accuracy-rate="lastResult.accuracy_rate"
                 :common-wrong="lastResult.common_wrong"
@@ -85,7 +94,6 @@
               <CommentCard :question-id="redoItem.question_id" />
               <NoteCard :question-id="redoItem.question_id" />
               <div class="mt-2 flex gap-2">
-                <UiButton size="small" @click="closeRedo">关闭</UiButton>
                 <UiButton variant="primary" size="small" @click="closeRedo">完成</UiButton>
               </div>
             </template>
@@ -112,28 +120,28 @@
           </div>
 
           <template v-else>
-            <div v-if="answerOpenId === item.question_id" class="border-t border-line pt-3 text-sm leading-relaxed">
+            <div v-if="answerOpenId === item.question_id" class="break-words rounded-card bg-canvas p-5 text-base leading-loose">
               <div class="text-ink-3">
                 我上次选的答案：<span class="font-medium text-ink">{{ item.last_user_answer || '（无作答记录）' }}</span>
               </div>
               <div class="mt-1 text-ink-3">
                 正确答案：<span class="font-medium text-ok-strong">{{ item.question?.answer || '—' }}</span>
               </div>
-              <div class="mt-1 text-ink-2">解析：{{ item.question?.explanation || '暂无解析' }}</div>
+              <div class="mt-3 whitespace-pre-wrap text-ink-2">解析：{{ item.question?.explanation || '暂无解析' }}</div>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <UiButton size="small" @click="toggleAnswer(item.question_id)">
+            <div class="flex flex-wrap items-center gap-3">
+              <UiButton variant="primary" size="small" @click="startRedo(item)">重做</UiButton>
+              <UiButton variant="ghost" size="small" :aria-expanded="answerOpenId === item.question_id" @click="toggleAnswer(item.question_id)">
                 {{ answerOpenId === item.question_id ? '收起答案' : '查看答案与解析' }}
               </UiButton>
-              <UiButton variant="primary" size="small" @click="startRedo(item)">重做</UiButton>
-              <UiButton variant="text" size="small" @click="removeWrong(item.question_id)">移出</UiButton>
+              <UiButton class="ml-auto" variant="text" size="small" @click="removeWrong(item.question_id)">移出</UiButton>
             </div>
           </template>
         </li>
-      </UiList>
+      </ul>
 
       <template #empty>
-        <UiList empty empty-text="暂无错题" />
+        <UiList empty :empty-text="categoryId !== 'all' || filterType || filterFavorited || filterMultiWrong ? '没有符合筛选条件的错题' : '暂无错题'" />
       </template>
     </UiAsyncSection>
 
@@ -173,6 +181,7 @@ import UiAsyncSection from '@/components/ui/UiAsyncSection.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiList from '@/components/ui/UiList.vue'
 import UiPageShell from '@/components/ui/UiPageShell.vue'
@@ -182,7 +191,7 @@ import UiTag from '@/components/ui/UiTag.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSegmentTabs from '@/components/ui/UiSegmentTabs.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
+import StudyChoices from '@/pages/student/StudyChoices.vue'
 
 
 
@@ -190,9 +199,9 @@ const wrongList = ref<WrongQuestionItem[]>([])
 const categoryId = ref<WrongQuestionCategory>('all')
 const categories = ref<TrainingCategoryDTO[]>([])
 const categoryOptions = computed(() => [
-  { label: '全部分类', value: 'all' },
-  ...categories.value.map(category => ({ label: category.name, value: category.id })),
-  { label: '历史未分类', value: 'unclassified' }
+  { name: '全部分类', id: 'all' as const },
+  ...categories.value.map(category => ({ name: category.name, id: category.id })),
+  { name: '历史未分类', id: 'unclassified' as const }
 ])
 
 // 三态 + 分页三件套收编（#388）
@@ -334,17 +343,12 @@ async function submitRedo() {
   const r = lastResult.value
   if (!r) return // 提交失败：错误已由拦截器提示，留在作答态
   if (r.is_correct === true) {
-    ElMessage.success('回答正确！已标记为已重做')
     // 更新列表中的标记
     const item = redoItem.value
     if (item) {
       const idx = wrongList.value.findIndex(w => w.id === item.id)
       if (idx >= 0) wrongList.value[idx].is_redone = true
     }
-  } else if (r.is_correct === false) {
-    ElMessage.warning('回答错误，继续加油')
-  } else {
-    ElMessage.info('简答题需要教师批改，已提交')
   }
 }
 
@@ -477,3 +481,30 @@ async function handleExport(){
   }
 }
 </script>
+
+<style scoped>
+@media (max-width: 40rem) {
+  .question-types :deep(button) { padding-inline: .5rem; min-height: 36px; }
+}
+.u019-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  background: var(--color-bg-page);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.u019-chip:hover { background: var(--color-primary-soft); color: var(--color-primary-soft-ink); }
+.u019-chip[aria-pressed="true"] { background: var(--color-text-primary); color: var(--color-bg-card); padding-left: 12px; }
+.u019-chip i { display: grid; place-items: center; width: 0; height: 18px; overflow: hidden; opacity: 0; }
+.u019-chip[aria-pressed="true"] i { width: 18px; margin-right: 6px; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .u019-chip:active { transform: scale(.94); }
+  .u019-chip i { transition: width .45s cubic-bezier(.34,1.45,.64,1), margin .45s cubic-bezier(.34,1.45,.64,1), opacity .25s cubic-bezier(.2,.8,.2,1); }
+}
+</style>

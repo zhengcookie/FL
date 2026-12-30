@@ -1,16 +1,25 @@
+<!-- Lucian UX/UI Prompt #083 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#083 -->
 <template>
-  <div class="mx-auto max-w-[1200px]">
-    <div class="practice-toolbar mb-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="progress-text text-sm text-ink-3">
-        <span class="paper-title mr-3 font-semibold text-ink">{{ paperTitle }}</span>
-        <span class="progress-stats ml-1">第 {{ currentIdx + 1 }}/{{ questions.length }} 题 · 已答对 {{ correctCount }} · 已答错 {{ wrongCount }}</span>
+  <div class="mx-auto max-w-3xl">
+    <header class="mb-8">
+      <div class="flex items-center justify-between gap-4">
+        <h1 class="m-0 min-w-0 break-words text-xl font-semibold leading-relaxed text-ink">{{ paperTitle }}</h1>
+        <UiButton variant="ghost" class="shrink-0" size="small" @click="confirmQuit">退出练习</UiButton>
       </div>
-      <UiButton size="small" @click="confirmQuit">退出练习</UiButton>
-    </div>
-
-    <UiCard v-if="currentQuestion" v-loading="loading" class="question-card">
-      <div class="question-header mb-3 flex items-center justify-between">
-        <UiTag size="small">{{ typeMap[currentQuestion.type] || '题目' }}</UiTag>
+      <div v-if="questions.length" class="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm tabular-nums text-ink-2">
+        <span>第 <strong class="text-lg text-ink">{{ currentIdx + 1 }}</strong> / {{ questions.length }} 题</span>
+        <span class="flex gap-5"><span>答对 {{ correctCount }}</span><span>答错 {{ wrongCount }}</span></span>
+      </div>
+      <div class="u083 relative mt-3 h-1.5 overflow-hidden rounded-pill bg-canvas" role="progressbar" aria-label="试卷位置"
+        :aria-valuemax="questions.length || undefined" :aria-valuenow="questions.length ? currentIdx + 1 : undefined">
+        <template v-if="!questions.length"><i class="absolute inset-y-0 bg-ui-600" /><i class="absolute inset-y-0 bg-ui-600" /></template>
+        <span v-else class="absolute inset-0 origin-left rounded-pill bg-ui-600" :style="{ transform: 'scaleX(' + (currentIdx + 1) / questions.length + ')' }" />
+      </div>
+    </header>
+    <UiSkeleton v-if="!currentQuestion" variant="list" :count="3" />
+    <section v-else v-loading="loading">
+      <div class="mb-4 flex items-center justify-between">
+        <span class="text-sm font-medium text-ui-soft-ink">{{ typeMap[currentQuestion.type] || '题目' }}</span>
         <UiActionChip
           icon="fav"
           :label="favorited ? '已收藏' : '收藏'"
@@ -21,8 +30,8 @@
           @click="handleToggleFavorite"
         />
       </div>
-      <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" class="q-image mb-2.5 max-w-full rounded-ctl" loading="lazy" decoding="async" />
-      <p class="q-content m-0 mb-4 whitespace-pre-wrap text-base leading-[1.7] text-ink">{{ currentQuestion.content }}</p>
+      <img v-if="currentQuestion.image_url" :src="currentQuestion.image_url" alt="题目配图" class="q-image mb-2.5 max-w-full rounded-ctl" loading="lazy" decoding="async" />
+      <p class="q-content m-0 mb-6 whitespace-pre-wrap break-words text-lg font-medium leading-loose text-ink">{{ currentQuestion.content }}</p>
 
       <QuestionOptionPicker
         v-if="currentQuestion.type !== 'short_answer'"
@@ -40,35 +49,29 @@
         <AnswerResultCard
           :correct-answer="lastResult.correct_answer"
           :user-answer="lastResult.user_answer"
-          :is-correct="!!lastResult.is_correct"
+          :is-correct="lastResult.is_correct"
           :duration-seconds="lastDuration"
           :accuracy-rate="lastResult.accuracy_rate"
           :common-wrong="lastResult.common_wrong"
           :question-type="currentQuestion.type"
         />
         <AIExplanationCard :ai-explanation="(lastResult as any).ai_explanation" :fallback-explanation="lastResult.explanation" />
-        <UiAlert
-          :title="lastResult.is_correct ? '回答正确' : '回答错误'"
-          :type="lastResult.is_correct ? 'success' : 'warning'"
-          :closable="false"
-          show-icon
-        />
         <KnowledgeCard :tags="knowledgeTags" />
         <CommentCard :question-id="currentQuestion.id" />
         <NoteCard :question-id="currentQuestion.id" />
       </div>
 
-      <div class="q-actions mt-[18px] flex justify-end gap-2">
+      <div class="q-actions mt-7 flex flex-wrap justify-end gap-3">
         <UiButton v-if="currentIdx > 0" @click="prevQuestion">上一题</UiButton>
         <UiButton variant="primary" v-if="!submitted" :disabled="!canSubmit" @click="handleSubmit">
           提交答案
         </UiButton>
-        <UiButton variant="primary" v-if="currentIdx < questions.length - 1" @click="nextQuestion">
+        <UiButton :variant="submitted ? 'primary' : 'secondary'" v-if="currentIdx < questions.length - 1" @click="nextQuestion">
           下一题
         </UiButton>
-        <UiButton variant="primary" v-else @click="confirmQuit">完成练习</UiButton>
+        <UiButton :variant="submitted ? 'primary' : 'secondary'" v-else @click="confirmQuit">完成练习</UiButton>
       </div>
-    </UiCard>
+    </section>
   </div>
 </template>
 
@@ -93,9 +96,7 @@ import NoteCard from '@/components/practice/NoteCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiActionChip from '@/components/ui/UiActionChip.vue'
 import { useConfirm } from '@/composables/useConfirm'
-import UiTag from '@/components/ui/UiTag.vue'
-import UiCard from '@/components/ui/UiCard.vue'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
 const route = useRoute()
@@ -192,5 +193,12 @@ start('paper')
 </script>
 
 <style scoped>
-/* 容器（圆角/描边/阴影/内距 20px）由 UiCard 承担 */
+.u083 i { left: 0; right: 65%; }
+@media (prefers-reduced-motion: no-preference) {
+  .u083 i:first-child { animation: u083-a 1.6s cubic-bezier(.65,.05,.35,1) infinite; }
+  .u083 i:nth-child(2) { animation: u083-b 1.6s cubic-bezier(.25,.6,.4,1) .55s infinite backwards; }
+  .u083 span { transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes u083-a { 0% { left: -35%; right: 100%; } 60%,100% { left: 100%; right: -90%; } }
+@keyframes u083-b { 0% { left: -200%; right: 100%; } 60%,100% { left: 107%; right: -8%; } }
 </style>
