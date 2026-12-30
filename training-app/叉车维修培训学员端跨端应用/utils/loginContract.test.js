@@ -179,7 +179,7 @@ const LINE_BUDGET = 600;
  * `v-show="!splashVisible"`，闪屏保持/淡出期间隐藏登录主体，避免占位文案透出；
  * 样式块逐字节不变 ⇒ 仅 TEMPLATE_SHA256 前进。
  */
-const TEMPLATE_SHA256 = 'cb037fb38cfa3d04671cac86d6513bc0fd8c7f43148a185afd5fb232f68826c2';
+const TEMPLATE_SHA256 = '4bd095957139cff793c35c1fae1c7b55b6543c8fcc86fa30196b3c14b318dd70';
 // #3226 B1（2026-12-11）：全仓覆盖层 calc(Nrpx)→calc(px) 机械迁移 ⇒ 样式块逐字节前进（读数见
 // docs/design/20261211-B1机械杠杆px化读数-3226.md：375 下 654/656 站严格相等）。
 // #3240 B2（2026-12-12）：闪屏主标题 .splash-title（56rpx）补进同段 MP-only 覆盖层 ⇒ 样式块逐字节前进
@@ -429,10 +429,12 @@ describe('页面壳层零自持状态 + 模板符号存在性（T09–T12 口径
     handlers.forEach((fn) => {
       expect(script).toMatch(new RegExp('function ' + fn + '\\(e : InputEvent\\) : void \\{'));
     });
-    const direct = [['onPhoneInput', 'phone'], ['onUsernameInput', 'username'], ['onPasswordInput', 'password'], ['onEmailInput', 'email'], ['onRecruiterAccountInput', 'recruiterAccount'], ['onRecruiterPasswordInput', 'recruiterPassword'], ['onCaptchaInput', 'captchaValue']];
+    const direct = [['onUsernameInput', 'username'], ['onPasswordInput', 'password'], ['onRecruiterAccountInput', 'recruiterAccount'], ['onRecruiterPasswordInput', 'recruiterPassword'], ['onCaptchaInput', 'captchaValue']];
     direct.forEach(([fn, target]) => {
       expect(script).toMatch(new RegExp('function ' + fn + '\\(e : InputEvent\\) : void \\{\\s*' + target + '\\.value = e\\.detail\\.value'));
     });
+    expect(script).toMatch(/function onPhoneInput\(e : InputEvent\) : void \{\s*setPhone\(e\.detail\.value\)/);
+    expect(script).toMatch(/function onEmailInput\(e : InputEvent\) : void \{\s*setEmail\(e\.detail\.value\)/);
     const code = fnBodyOf(script, 'onCodeInput');
     expect(code).toContain("if (mode.value == 'phone') {");
     expect(code).toContain('phoneCode.value = e.detail.value');
