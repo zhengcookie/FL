@@ -40,7 +40,7 @@ def topology_payload(release_id: str) -> dict:
         "compose_files": ["/opt/forklift/deploy/docker-compose.prod.yml"],
         "expected_containers": [
             "forklift-backend-prod", "forklift-frontend-prod",
-            "forklift-open-school-prod", "forklift-pg-prod",
+            "forklift-open-school-prod", "forklift-workbench-prod", "forklift-pg-prod",
         ],
         "migration": {"entrypoint": "docker_run", "command": ["/app/bin/migrate", "up"]},
         "backup": {"strategy": "docker_exec"},

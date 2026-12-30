@@ -10,6 +10,7 @@ function mockHostname(host: string) {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('getSubdomain', () => {
@@ -63,6 +64,16 @@ describe('buildSubdomainUrl', () => {
     const url = buildSubdomainUrl('recruit', '/recruit/resumes')
     expect(url).toContain('recruit.')
     expect(url).toContain('/recruit/resumes')
+  })
+
+  it('本地联调时三个工作台目标可用 VITE_WORKBENCH_*_URL 指向独立服务', () => {
+    mockHostname('training.localhost')
+    vi.stubEnv('VITE_WORKBENCH_ADMIN_URL', 'http://admin.localhost:5174/')
+    vi.stubEnv('VITE_WORKBENCH_MENTOR_URL', 'http://mentor.localhost:5174')
+    vi.stubEnv('VITE_WORKBENCH_RECRUIT_URL', 'http://recruit.localhost:5174')
+    expect(buildSubdomainUrl('admin', '/admin/dashboard')).toBe('http://admin.localhost:5174/admin/dashboard')
+    expect(buildSubdomainUrl('tutor', '/training/tutor')).toBe('http://mentor.localhost:5174/training/tutor')
+    expect(buildSubdomainUrl('recruit', '/recruit')).toBe('http://recruit.localhost:5174/recruit')
   })
 })
 

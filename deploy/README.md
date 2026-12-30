@@ -32,7 +32,7 @@ pwsh scripts/publish.ps1 -Apply   # 校验 HEAD 等于最新 origin/master 后�
 - DB_MODE=external 时填 DATABASE_URL。DB_MODE=docker 时沿用原 DB_USER、DB_PASSWORD、PG_VOLUME、POSTGRES_IMAGE，核对数据卷挂载位置。对象存储使用 r2 时迁移 R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY、R2_BUCKET 和自定义 R2_ENDPOINT。
 - 按原配置迁移初始账号密码、SMTP、腾讯短信、微信、诊断助手、TRUSTED_PROXIES、卷路径及 BACKUP_REMOTE_HOST / DIR / KEY 等覆盖项。不要写入镜像、发布标识或跳过备份、迁移的开关。网关切换见下方独立网关说明。
 
-脚本只打包提交内容，忽略工作区修改。按 backend、frontend 两个源码目录的 Git tree 为镜像打标签，复用服务器已缓存的标签，缺失时用 WSL 构建，经 SSH 传输并核验镜像 ID。再次核对 master 后，在服务器持有 .publish.lock 时解包部署文件并调用 deploy/production.sh → deploy.py，复用备份、迁移、健康检查和回滚。发布期间不要并行操作 Compose。无需生产 GHCR 凭证。
+脚本只打包提交内容，忽略工作区修改。按 backend、frontend、workbench 三个源码目录的 Git tree 为镜像打标签，复用服务器已缓存的标签，缺失时用 WSL 构建，经 SSH 传输并核验镜像 ID。再次核对 master 后，在服务器持有 .publish.lock 时解包部署文件并调用 deploy/production.sh → deploy.py，复用备份、迁移、健康检查和回滚。发布期间不要并行操作 Compose。无需生产 GHCR 凭证。
 
 ## 常用命令
 
@@ -46,12 +46,12 @@ python3 deploy/deploy.py --plan          # 只读计划：会动哪些容器、�
 python3 deploy/deploy.py --plan --json   # 机器可读计划（stdout 只有 JSON）
 python3 deploy/deploy.py rollback        # 从版本化发布计划恢复上一版应用与拓扑
 python3 deploy/deploy.py down            # 停栈，命名卷保留
-python3 deploy/deploy.py local           # 本地 / 手动一键：构建前端 → 迁移 → 部署
+python3 deploy/deploy.py local           # 本地 / 手动一键：构建前端与管理工作台 → 迁移 → 部署
 ```
 
 常用开关：
 
-- `--force`：重建全部**应用**服务（backend / frontend / open_school），不碰数据服务。
+- `--force`：重建全部**应用**服务（backend / frontend / open_school / workbench），不碰数据服务。
 - `--force-data-services`：允许重建 postgres（危险，仅在确认卷/配置变更时有意义）。
 - `--skip-migrate`：跳过迁移（本地模式直接用；远程仍可用 `SKIP_MIGRATION=true`）。
 - `--remove-orphans`：`up` 时移除孤儿容器（默认不做，避免误删 profile 外服务）。
@@ -87,11 +87,11 @@ python3 deploy/deploy.py local           # 本地 / 手动一键：构建前端 
 5. 确保 postgres 在运行，等待数据库就绪；
 6. 迁移兼容性预检（镜像内迁移版本不得落后于数据库）；
 7. 等待备份完成 → 清 dirty → **先迁移**；
-8. 算应用计划，只对变化的服务 `up -d`（backend 先于 frontend）。
+8. 算应用计划，只对变化的服务 `up -d`（顺序 backend → frontend → open_school → workbench）。
    **不带 `--no-deps`**：compose 的 config-hash 包含 `depends_on`，带它创建出的容器标签哈希
-   与 `compose config --hash` 永远不同，backend/frontend 会被判「配置变更」每次重建。
+   与 `compose config --hash` 永远不同，backend/frontend/open_school/workbench 会被判「配置变更」每次重建。
    数据服务仍由 `plan_data` 的 blocked 保护，`up <app>` 不会重建未变化的依赖；
-10. 后端 / 前端真实 HTTP 健康检查通过后，原子发布 `backups/deployment-topology.json`，随后原子发布
+10. 后端 / **管理工作台（直连回环 `127.0.0.1:18082/health`）** / 旧前端（`training.<DOMAIN>/health`，仍由 18081 承接）/ 公开网校真实 HTTP 健康检查通过后，原子发布 `backups/deployment-topology.json`，随后原子发布
     `backups/current-release-id`；两者属于同一发布标识，缺一、损坏或发布标识不一致都会使消费方失败关闭；
 11. 清理悬空镜像、旧镜像、旧备份。
 
@@ -103,7 +103,7 @@ python3 deploy/deploy.py local           # 本地 / 手动一键：构建前端 
 - `.env` 由 `deploy.py` 生成在 **`$DEPLOY_PATH/.env`**，通过 `--env-file` 显式传给 compose。
 - `deploy/env.defaults` 只被读进**内存默认值**（`getenv` 的最后一层兜底），**不会**写进 `os.environ`，
   更不会 `source`。发布环境传入的值（例如 `PG_VOLUME=/srv/ceph/pgdata`）永远优先。
-- 镜像引用（`BACKEND_IMAGE` / `FRONTEND_IMAGE`）只由 `.env` 控制，
+- 镜像引用（`BACKEND_IMAGE` / `FRONTEND_IMAGE` / `WORKBENCH_IMAGE`）只由 `.env` 控制，
   避免 `env.defaults` 的本地镜像名盖掉部署脚本算好的 registry + tag。
 
 ## 配置拓扑与已发布快照
@@ -268,6 +268,31 @@ $COMPOSE up -d postgres
 - `SKIP_MIGRATION=true`：整段迁移不跑（不存在失败与否）。
 - dry-run 入口：`python3 deploy/deploy.py --migration-gate`（唯一判据点 `migration_failure_action`）。
 
+## 管理工作台（workbench，18082）接入与网关切换
+
+`workbench/` 已作为第四个应用服务接入 FL 部署面：compose 服务名 `workbench`、容器 `forklift-workbench-prod`、
+镜像变量 `WORKBENCH_IMAGE`（tag 变量 `IMAGE_TAG_WORKBENCH`，缺省回退 `IMAGE_TAG`）、仅宿主机回环 `127.0.0.1:18082:8080`、
+与旧 `frontend`（18081）并存。`deploy.py` 的应用计划/重建、镜像解析与代理/镜像源回退、`.env` 写入、拉取与旧镜像清理、
+发布计划 previous/回滚、`desired_app_images`、拓扑快照 `expected_containers` 与健康检查均已包含它；部署健康检查在后端通过后
+直接探测 `http://127.0.0.1:18082/health`（HTTP 200），再检查旧前端（18081，经 `training.<DOMAIN>/health`）和公开网校。
+旧 `frontend` / `open_school` 行为保持不变；旧版已发布快照（尚未含 `forklift-workbench-prod`）仍可通过校验，
+下一次成功部署发布的新快照会包含它。
+
+配套事项：
+
+1. **镜像构建与发布链路**：服务器上必须有 `forklift-workbench:<tag>` 镜像并由 `.env` 的 `WORKBENCH_IMAGE` 指向。
+   `scripts/publish.ps1` 已按三个源码目录构建/传输镜像，`deploy/production.sh` 已接收并导出 `IMAGE_TAG_WORKBENCH`。
+   部署前确认 `WORKBENCH_IMAGE`（或 `IMAGE_WORKBENCH`）未被生产 env 固定到旧标签；未设置时按 `IMAGE_TAG_WORKBENCH`
+   解析为 `forklift-workbench:<tag>`（本地 `deploy.py local` 会在 `workbench/` 执行 `npm ci`/`npm run build`，compose 也保留了 `build: ../workbench`）。
+2. **独立仓库 `infra-gateway` 的路由**：该仓库的 `sites/fl.caddy` 已将 `admin.<domain>`、`mentor.<domain>`、`recruit.<domain>` 三个
+   工作区的 SPA 反代目标指向 `127.0.0.1:18082`（环境变量 `FL_WORKBENCH`，宿主端口变量 `WORKBENCH_HOST_PORT` 默认 18082）；
+   `/api/` 继续反代 backend（workbench 的 nginx 对 `/api/` 返回 404，网关必须保持 API 独立路由）；`training.<domain>`、
+   `ai.<domain>`、公开网校、移动端等其余入口继续指向原服务（18081 / 18090）。infra-gateway 的 `test_gateway.py` 与 watchdog 已分别
+   覆盖新路由和 admin/training 双前端健康检查。
+   上线时先发布 FL 的 `workbench` 镜像并确认 `curl -fsS http://127.0.0.1:18082/health` 返回 200（部署健康检查也会验证），
+   再发布 infra-gateway 的 gateway，并验证 admin/mentor/recruit 三个域名的登录、SPA 深链刷新与 `/api` 请求。回退只需在
+   infra-gateway 把这三个站点改回 `import spa_workspace` 并重建 gateway，工作台容器可保留运行。
+
 ## 生产巡检
 
 独立仓库 `infra-gateway/watchdog/` 维护巡检程序和 systemd 模板。FL 发布仍负责生成拓扑快照。增减服务时更新 `topology.py` 并重新发布。容器和数据库探针拒绝使用无效快照，其他探针仍继续运行。
@@ -288,7 +313,7 @@ CI 在 `.github/workflows/ci.yml` 的 `el-controls-selftest` job 里跑这些判
 
 ## 域名、资源域与独立网关
 
-公网入口由独立仓库 `infra-gateway` 管理。FL 仅发布回环端口 18081（前端）、8080（后端，测试环境用 18080）和 18090（网校）。先配置同机网关再运行依赖 HTTPS 的发布探针。更新 FL 的 DNS、CORS_ORIGINS、移动端请求和下载域名，资源地址设为 `R2_PUBLIC_DOMAIN=https://assets.gdyidao.cn`。官网继续使用 manage、api、cdn 三个子域。
+公网入口由独立仓库 `infra-gateway` 管理。FL 仅发布回环端口 18081（旧前端）、18082（管理工作台 workbench）、8080（后端，测试环境用 18080）和 18090（网校）。先配置同机网关再运行依赖 HTTPS 的发布探针。更新 FL 的 DNS、CORS_ORIGINS、移动端请求和下载域名，资源地址设为 `R2_PUBLIC_DOMAIN=https://assets.gdyidao.cn`。官网继续使用 manage、api、cdn 三个子域。
 
 LibreOffice sidecar 也归 `infra-gateway`：FL 后端只接入它创建的 `infra-sidecar` 外部网络，不再构建、发布或安装它的镜像与 AppArmor。先按网关仓库 README 启动共享 sidecar，再发布本应用接入它的版本。首次切换前保留旧的生产 Compose、sidecar 镜像和策略；跨这次移除服务的回滚需要恢复旧 Compose/镜像手工拉起旧 sidecar，`deploy.py rollback` 只覆盖当前 FL 仍声明的应用服务，不能单独把已删除的服务加回来。
 

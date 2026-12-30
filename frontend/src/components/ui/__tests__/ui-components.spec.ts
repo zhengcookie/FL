@@ -7,7 +7,6 @@ import { nextTick } from 'vue'
 import type { Component } from 'vue'
 import { epLite } from '@/test/element-lite'
 
-import UiBadge from '../UiBadge.vue'
 import UiButton from '../UiButton.vue'
 import UiCountTo from '../UiCountTo.vue'
 import UiDialog from '../UiDialog.vue'
@@ -17,14 +16,12 @@ import UiInput from '../UiInput.vue'
 import UiPageHeader from '../UiPageHeader.vue'
 import UiProgress from '../UiProgress.vue'
 import UiSelect from '../UiSelect.vue'
-import UiStatCard from '../UiStatCard.vue'
 import UiActionChip from '../UiActionChip.vue'
 import UiSegmentTabs from '../UiSegmentTabs.vue'
 import UiUnderlineTabs from '../UiUnderlineTabs.vue'
 import UiPagination from '../UiPagination.vue'
 import UiSwitch from '../UiSwitch.vue'
 import UiCheckbox from '../UiCheckbox.vue'
-import UiCheckboxGroup from '../UiCheckboxGroup.vue'
 import UiRadioGroup from '../UiRadioGroup.vue'
 import UiMoreMenu from '../UiMoreMenu.vue'
 import UiSearchField from '../UiSearchField.vue'
@@ -39,41 +36,6 @@ const OPTIONS = [
 function mountWith(comp: Component, props: Record<string, unknown> = {}) {
   return mount(comp, { props, global: { plugins: [epLite()] } })
 }
-
-describe('UiBadge', () => {
-  it('角标数量超过 max 显示为 max+', () => {
-    expect(mountWith(UiBadge, { count: 150, max: 99 }).text()).toBe('99+')
-    expect(mountWith(UiBadge, { count: 5 }).text()).toBe('5')
-  })
-
-  it('dot 模式不渲染数字', () => {
-    const w = mountWith(UiBadge, { count: 8, dot: true })
-    expect(w.text()).toBe('')
-  })
-
-  it('数量为 0 时不渲染', () => {
-    expect(mountWith(UiBadge, { count: 0 }).text()).toBe('')
-  })
-})
-
-describe('UiStatCard', () => {
-  it('渲染标签、数值与单位', () => {
-    const w = mountWith(UiStatCard, { label: '学习时长', value: 128, unit: '分钟' })
-    expect(w.text()).toContain('学习时长')
-    expect(w.text()).toContain('128')
-    expect(w.text()).toContain('分钟')
-  })
-
-  it('trend 为正显示上升箭头', () => {
-    expect(mountWith(UiStatCard, { label: 'a', trend: 12 }).text()).toContain('↑')
-    expect(mountWith(UiStatCard, { label: 'a', trend: -5 }).text()).toContain('↓')
-  })
-
-  it('loading 时不显示数值', () => {
-    const w = mountWith(UiStatCard, { label: 'a', value: 42, loading: true })
-    expect(w.text()).not.toContain('42')
-  })
-})
 
 describe('UiEmptyState / UiErrorState', () => {
   it('空状态点击行动按钮抛出 action', async () => {
@@ -554,28 +516,11 @@ describe('UiSwitch', () => {
   })
 })
 
-describe('UiCheckbox / UiCheckboxGroup', () => {
+describe('UiCheckbox', () => {
   it('单体 v-model 转发 + label 走 attrs', async () => {
     const w = mountWith(UiCheckbox, { modelValue: true, label: '面议' })
     expect(w.find('.el-checkbox').classes()).toContain('is-checked')
     expect(w.text()).toContain('面议')
-  })
-
-  it('组内用法：value/label 走 attrs，选中状态由 group 管理', async () => {
-    const w = mount(UiCheckboxGroup, {
-      props: { modelValue: ['a'] },
-      slots: { default: '<UiCheckbox value="a" label="A" /><UiCheckbox value="b" label="B" />' },
-      global: { plugins: [epLite()], components: { UiCheckbox } }
-    })
-    await nextTick()
-    const boxes = w.findAll('.el-checkbox')
-    expect(boxes[0].classes()).toContain('is-checked')
-    expect(boxes[1].classes()).not.toContain('is-checked')
-  })
-
-  it('group v-model 数组转发', async () => {
-    const w = mountWith(UiCheckboxGroup, { modelValue: ['x'] })
-    expect((w.find('.el-checkbox-group').element as HTMLInputElement)).toBeTruthy()
   })
 })
 

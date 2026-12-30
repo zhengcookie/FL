@@ -19,14 +19,13 @@ import type { IconName } from '@/icons/registry'
 // `src/config/__tests__/routeHref.spec.ts` 的守卫拦下。
 import type { Component } from 'vue'
 import type { RouteLocationNamedRaw, RouteParamsRaw } from 'vue-router'
-import { describeRole } from '@/utils/roleWords'
 import type { AuthzCapability } from './authz'
 
 /** 布局键：一个页面最多属于一个布局外壳。 */
-export type LayoutKey = 'training' | 'tutor' | 'manage' | 'recruit'
+export type LayoutKey = 'training'
 
 /** 工作区（meta.workspace）：守卫据此判定子域名/回跳目标；与布局不必一一对应。 */
-export type Workspace = 'auth' | 'training' | 'tutor' | 'manage' | 'recruit' | 'ai'
+export type Workspace = 'auth' | 'training' | 'ai'
 export const VALUATION_PATH = '/agents/valuation'
 
 /** 导航项描述（分组由 navGroups 提供标签与图标；parent 表达二级分组）。 */
@@ -69,20 +68,18 @@ export interface PageDescriptor {
    * 是否进 keep-alive 缓存（#1620）。
    *
    * **缺省 false（逐页 opt-in）**，而不是「管理端默认全缓存」：本仓有过「带副作用的状态被缓存
-   * 后串页」的教训（SidebarLayout 曾为此完全不用 keep-alive）。默认不缓存时，漏标一个
+   * 后串页」的教训（旧侧栏外壳曾为此完全不用 keep-alive）。默认不缓存时，漏标一个
    * 生成/编辑类页面的代价只是「切回来状态丢了」；反过来则是「状态串到别的页面」。
    *
    * 开启的页面**必须**把组件名设成它自己的路由名（`defineOptions({ name })`）——
-   * keep-alive 的 `include` 按组件名匹配，没对上等于白标；这条由
-   * `config/__tests__/pages.spec.ts` 的锁测试拦住。
+   * keep-alive 的 `include` 按组件名匹配，没对上等于白标。旧管理端缓存页已随
+   * workbench 迁出，剩余页面暂无 keepAlive 声明。
    */
   keepAlive?: boolean
   /**
    * **非导航页**的展示名（标签栏标题等）；导航页一律用 `nav.label`。
    *
-   * 为什么需要它（#1638）：标签栏的固定页与标签标题取自 `pageTitleOf`，而它的回落链是
-   * `nav.label → title → 路由名`。像「无管理权限」页那样**刻意不进侧栏**（没有 nav）却又
-   * 会被当作标签渲染的页面，没有这一格就只能印英文路由名。
+   * 没有 nav 的非导航页（如 AI 智能体路由）用此字段提供展示名；导航页仍以 `nav.label` 为准。
    * 导航页不要用本字段写标题——那是同一事实的第二份来源。
    */
   title?: string
@@ -104,9 +101,6 @@ export interface LayoutDef {
 // ===== 布局外壳（顺序即注册顺序）=====
 export const layouts: LayoutDef[] = [
   { key: 'training', basePath: '/training', component: () => import('@/layouts/TrainingLayout.vue'), workspace: 'training', requiresAuth: true, role: 'hrwai_user' },
-  { key: 'tutor', basePath: '/training/tutor', component: () => import('@/layouts/TutorLayout.vue'), workspace: 'tutor', requiresAuth: true, role: 'tutor' },
-  { key: 'manage', basePath: '/admin', component: () => import('@/layouts/AdminLayout.vue'), workspace: 'manage', requiresAuth: true, role: 'admin' },
-  { key: 'recruit', basePath: '/recruit', component: () => import('@/layouts/RecruitLayout.vue'), workspace: 'recruit', requiresAuth: true, role: 'recruiter' },
 ]
 
 /** 侧栏分组（按工作区分表；顺序即渲染顺序）。 */
@@ -117,22 +111,12 @@ export interface NavGroup {
   icon?: IconName | Component
 }
 
-const ADMIN_WORKBENCH_LABEL = '工作台'
-
 export const navGroups: Record<string, NavGroup[]> = {
   training: [
     { key: 'learning', label: '学习中心', icon: 'house-filled' },
     { key: 'exam', label: '题库与考试', icon: 'square-pen' },
     { key: 'interactive', label: '互动与工具', icon: 'message-circle' },
     { key: 'personal', label: '个人', icon: 'user' }
-  ],
-  manage: [
-    { key: 'home', label: ADMIN_WORKBENCH_LABEL, icon: 'house-filled', standalone: true },
-    { key: 'review', label: '审核处理', icon: 'clipboard-list' },
-    { key: 'teaching', label: '教学管理', icon: 'folder-open' },
-    { key: 'users', label: '用户与招聘', icon: 'user' },
-    { key: 'content', label: '内容运营', icon: 'file-text' },
-    { key: 'system', label: '系统与数据', icon: 'settings' }
   ]
 }
 
@@ -184,24 +168,6 @@ const pagesData = [
   { name: 'JobDetail', path: '/training/jobs/:id', component: () => import('@/pages/student/JobDetail.vue'), layout: 'training', workspace: 'training', requiresAuth: true, capability: 'job.apply' },
   { name: 'MyApplications', path: '/training/applications', component: () => import('@/pages/student/MyApplications.vue'), layout: 'training', workspace: 'training', requiresAuth: true, capability: 'job.apply', nav: { group: 'personal', label: '我的投递', icon: 'file-text', order: 8 } },
 
-  // ---------- 导师工作区（TutorLayout）----------
-  { name: 'TutorDashboard', path: '/training/tutor', component: () => import('@/pages/tutor/Dashboard.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'tutor.access', nav: { group: 'tutor', label: '仪表盘', icon: 'house-filled', order: 1 } },
-  { name: 'TutorCourses', path: '/training/tutor/courses', component: () => import('@/pages/tutor/TutorCourses.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'tutor.access', nav: { group: 'tutor', label: '我的课程', icon: 'notebook', activeRouteNames: ['TutorChapterManage', 'TutorChapterEdit'], order: 2 } },
-  { name: 'TutorChapterManage', path: '/training/tutor/course/:id/chapters', component: () => import('@/pages/tutor/ChapterManage.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'tutor.access' },
-  { name: 'TutorChapterEdit', path: '/training/tutor/course/:courseId/chapter/:chapterId', component: () => import('@/pages/tutor/TutorChapterEdit.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'course.author' },
-  { name: 'TutorQuestionManage', path: '/training/tutor/question-manage', component: () => import('@/pages/tutor/QuestionManage.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'question.author', nav: { group: 'tutor', label: '题库管理', icon: 'square-pen', activeRouteNames: ['TutorQuestionCreate', 'TutorQuestionTags'], order: 3 } },
-  { name: 'TutorQuestionCreate', path: '/training/tutor/question-create', component: () => import('@/pages/tutor/QuestionCreate.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'question.author' },
-  // 标签管理页的真实守卫在后端 training/handler_admin.go 的 tagG（catalog.author），
-  // 本行此前声明 question.author 与后端不一致（#2595 顺带修，spec A4）。
-  { name: 'TutorQuestionTags', path: '/training/tutor/question-tags', component: () => import('@/pages/tutor/QuestionTags.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'catalog.author', nav: { group: 'tutor', label: '标签管理', icon: 'bookmark', order: 4 } },
-  { name: 'TutorFileLibrary', path: '/training/tutor/files', component: () => import('@/pages/tutor/TutorFileLibrary.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, capability: 'tutorfile.manage', nav: { group: 'tutor', label: '文件库', icon: 'folder-open', order: 5 } },
-  // 讲师端「无讲师权限」页（#2600 / 规格 F5）：未挂角色或能力集装载失败时落这里。
-  // 刻意**不**复用管理端 NoAccess：那一页的指引是「联系超级管理员分配角色」，
-  // 印给讲师会把人指向错误的求助对象。本页不声明 capability（否则它自己也要被判权限，
-  // 空集账号永远落不到它上面）。
-  { name: 'TutorNoAccess', path: '/training/tutor/no-access', component: () => import('@/pages/tutor/NoAccess.vue'), layout: 'tutor', workspace: 'tutor', requiresAuth: true, title: '无讲师权限' },
-
-
   // ---------- AI 工作台----------
   { name: 'AIAssistant', path: '/agents', component: () => import('@/pages/ai-assistant/AgentLobbyPage.vue'), workspace: 'ai', requiresAuth: false, title: 'AI 工作台' },
   ...AI_AGENTS.map(agent => ({
@@ -217,47 +183,7 @@ const pagesData = [
     title: agent.title
   })),
   // 帮助中心（#1079）：分类 + 手风琴 Q&A，搜索走端上过滤（不新增搜索接口、不进全局搜索域）
-  { name: 'StudentHelpCenter', path: '/training/help', component: () => import('@/pages/student/HelpCenter.vue'), layout: 'training', workspace: 'training', requiresAuth: true, capability: 'faq.read', nav: { group: 'interactive', label: '帮助中心', icon: 'circle-question-filled', order: 3 } },
-
-  // ---------- 管理端（AdminLayout）----------
-  { name: 'AdminDashboard', path: '/admin/dashboard', component: () => import('@/pages/admin/Dashboard.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'admin.access', keepAlive: true, nav: { group: 'home', label: ADMIN_WORKBENCH_LABEL, icon: 'house-filled', order: 1 } },
-  { name: 'Statistics', path: '/admin/statistics', component: () => import('@/pages/admin/Statistics.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'statistics.read', keepAlive: true, nav: { group: 'system', label: '统计分析', icon: 'chart-line', order: 1 } },
-  { name: 'HrwaiUserManage', path: '/admin/hrwai-users', component: () => import('@/pages/admin/HrwaiUserManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'hrwai_user.manage', keepAlive: true, nav: { group: 'users', label: '用户管理', icon: 'user', order: 1 } },
-  { name: 'ProfileReview', path: '/admin/profile-review', component: () => import('@/pages/admin/ProfileReview.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'profile.review', keepAlive: true, nav: { group: 'review', label: '资料审核', icon: 'circle-check', order: 1 } },
-  { name: 'TutorManage', path: '/admin/tutors', component: () => import('@/pages/admin/TutorManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'tutor.manage', keepAlive: true, nav: { group: 'users', label: `${describeRole('tutor')}管理`, icon: 'user-filled', order: 2 } },
-  { name: 'RecruiterManage', path: '/admin/recruiters', component: () => import('@/pages/admin/RecruiterManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'recruiter.manage', keepAlive: true, nav: { group: 'users', label: '招聘者管理', icon: 'building-2', order: 3 } },
-  { name: 'ForumManage', path: '/admin/forum-manage', component: () => import('@/pages/admin/ForumManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'forum.moderate', keepAlive: true, nav: { group: 'content', label: '论坛管理', icon: 'message-circle', order: 1 } },
-  { name: 'ContributionManage', path: '/admin/contribution-manage', component: () => import('@/pages/admin/ContributionManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'contribution.review', keepAlive: true, nav: { group: 'review', label: '投稿管理', icon: 'file-text', order: 2 } },
-  { name: 'CourseCatalog', path: '/admin/course-catalog', component: () => import('@/pages/admin/CourseCatalog.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'course.manage', keepAlive: true, nav: { group: 'teaching', label: '课程管理', icon: 'folder-open', order: 1 } },
-  { name: 'PositionManage', path: '/admin/positions', component: () => import('@/pages/admin/PositionManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'position.manage', keepAlive: true, nav: { group: 'teaching', label: '岗位管理', icon: 'bookmark', order: 2 } },
-  { name: 'CredentialManage', path: '/admin/credentials', component: () => import('@/pages/admin/Credentials.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'credential.manage', keepAlive: true, nav: { group: 'teaching', label: '证件管理', icon: 'bookmark', order: 3 } },
-  { name: 'QuestionReview', path: '/admin/question-review', component: () => import('@/pages/admin/QuestionReview.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'question.review', keepAlive: true, nav: { group: 'review', label: '题库审核', icon: 'square-pen', order: 3 } },
-  // 章节审核队列（#2499 C9）：待审章节按提交时间排序 + 在审快照预览 + 批量过审/驳回。
-  // 能力位 chapter.review 与题库审核 question.review 分开（管理端一页一键，#1639）。
-  { name: 'ChapterReview', path: '/admin/chapter-review', component: () => import('@/pages/admin/ChapterReview.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'chapter.review', keepAlive: true, nav: { group: 'review', label: '章节审核', icon: 'clipboard-list', order: 4 } },
-  { name: 'AuditLogs', path: '/admin/audit-logs', component: () => import('@/pages/admin/AuditLogs.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'audit.read', keepAlive: true, nav: { group: 'system', label: '审计日志', icon: 'sticky-note', order: 2 } },
-  { name: 'AdminInspection', path: '/admin/inspection', component: () => import('@/pages/admin/Inspection.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'inspection.read', keepAlive: true, nav: { group: 'system', label: '巡检视图', icon: 'chart-pie', order: 3 } },
-  { name: 'ValuationConfigManage', path: '/admin/valuation-config', component: () => import('@/pages/admin/ValuationConfigManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'valuation.config', keepAlive: true, nav: { group: 'system', label: '残值配置', icon: 'tag', order: 4 } },
-  { name: 'AISettings', path: '/admin/ai-settings', component: () => import('@/pages/admin/AISettings.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'ai_config.manage', keepAlive: true, nav: { group: 'system', label: 'AI 配置', icon: 'settings', order: 5 } },
-  { name: 'ContentGenerate', path: '/admin/content-generate', component: () => import('@/pages/admin/ContentGenerate.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'content.generate', nav: { group: 'content', label: '内容生成', icon: 'wand-sparkles', order: 3 } },
-  { name: 'AdminFaqManage', path: '/admin/faq', component: () => import('@/pages/admin/FaqManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'faq.manage', keepAlive: true, nav: { group: 'content', label: '帮助中心管理', icon: 'circle-question-filled', order: 4 } },
-  // 学员反馈处置（#2070 / ADR-0089）：只做「看到 + 标记已处理」，不做工单流。
-  { name: 'AdminFeedbackManage', path: '/admin/feedback', component: () => import('@/pages/admin/FeedbackManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'feedback.manage', keepAlive: true, nav: { group: 'content', label: '学员反馈', icon: 'message-square', order: 5 } },
-  // 授权管理两页（#1621 段4）：能力键只挂受保护角色 ⇒ 只有超管看得见这两项（侧栏与守卫同源）。
-  // 编辑态页面按 ADR-0073 **不进 keep-alive**（避免把未保存的勾选缓存成"看起来已生效"）。
-  { name: 'AdminRoleManage', path: '/admin/roles', component: () => import('@/pages/admin/RoleManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'admin_role.manage', nav: { group: 'system', label: '角色权限', icon: 'settings', order: 7 } },
-  { name: 'AdminAccountManage', path: '/admin/accounts', component: () => import('@/pages/admin/AccountManage.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, capability: 'admin_account.manage', keepAlive: true, nav: { group: 'system', label: '管理员管理', icon: 'user-filled', order: 6 } },
-  // 「无管理权限」页（#1638）：**刻意不声明 capability** —— 它是「一个能力位都没有」的落点
-  // （守卫 adminLandingPage 的兜底），再要求能力就是自锁；不进侧栏（无 nav），也不进 keep-alive。
-  { name: 'AdminNoAccess', path: '/admin/no-access', component: () => import('@/pages/admin/NoAccess.vue'), layout: 'manage', workspace: 'manage', requiresAuth: true, title: '无管理权限' },
-
-  // ---------- 招聘端（RecruitLayout）----------
-  { name: 'RecruitDashboard', path: '/recruit', component: () => import('@/pages/recruit/Dashboard.vue'), layout: 'recruit', workspace: 'recruit', requiresAuth: true, capability: 'recruit.access', nav: { group: 'recruit', label: '首页', icon: 'house-filled', order: 1 } },
-  { name: 'RecruitResumes', path: '/recruit/resumes', component: () => import('@/pages/recruit/Resumes.vue'), layout: 'recruit', workspace: 'recruit', requiresAuth: true, capability: 'application.review', nav: { group: 'recruit', label: '简历库', icon: 'file-text', activeRouteNames: ['RecruitResumeDetail'], order: 2 } },
-  { name: 'RecruitResumeDetail', path: '/recruit/resumes/:id', component: () => import('@/pages/recruit/ResumeDetail.vue'), layout: 'recruit', workspace: 'recruit', requiresAuth: true, capability: 'application.review' },
-  { name: 'RecruitRequests', path: '/recruit/requests', component: () => import('@/pages/recruit/MyRequests.vue'), layout: 'recruit', workspace: 'recruit', requiresAuth: true, capability: 'contact.request', nav: { group: 'recruit', label: '我的申请', icon: 'file-text', order: 3 } },
-  { name: 'RecruitJobManage', path: '/recruit/jobs', component: () => import('@/pages/recruit/JobManage.vue'), layout: 'recruit', workspace: 'recruit', requiresAuth: true, capability: 'job.manage', nav: { group: 'recruit', label: '职位管理', icon: 'building-2', activeRouteNames: ['RecruitApplicationList'], order: 4 } },
-  { name: 'RecruitApplicationList', path: '/recruit/jobs/:id/applications', component: () => import('@/pages/recruit/ApplicationList.vue'), layout: 'recruit', workspace: 'recruit', requiresAuth: true, capability: 'application.review' }
+  { name: 'StudentHelpCenter', path: '/training/help', component: () => import('@/pages/student/HelpCenter.vue'), layout: 'training', workspace: 'training', requiresAuth: true, capability: 'faq.read', nav: { group: 'interactive', label: '帮助中心', icon: 'circle-question-filled', order: 3 } }
 
 ] as const
 

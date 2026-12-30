@@ -8,13 +8,14 @@ import {
 } from '@/utils/subdomain'
 import { resolveGuardDecision, type GuardInput, type GuardState } from './guard'
 import { resolveWorkspaceForRole } from '@/utils/authRedirect'
+import { legacyWorkbenchRedirect } from '@/utils/workbenchRedirect'
 import { layouts, pages, href, type LayoutKey, type PageDescriptor } from '@/config/pages'
 
 // workspace（工作区）声明约定（#618）：「这条路由属于哪个工作区」单点写在各布局/页面路由的
 // meta.workspace（子路由经 vue-router meta 合并继承，无需逐条重复）；守卫与登录回跳读声明，
 // 子域前缀表（authRedirect.PATH_AUTH_ENTRIES）只兜底未声明路径（404）。工作区语义而非子域名字面，
 // 派生关系（workspace → 子域名）单点在 guard.WORKSPACE_SUBDOMAIN。
-// redirect 型记录（/ /dashboard /tutor 等旧路径兼容）在路由解析期即被改写为目标路由，
+// redirect 型记录（/ /dashboard 等旧路径兼容）在路由解析期即被改写为目标路由，
 // 不会成为守卫的 to，因此无需 workspace 声明。
 
 // ===== 路由表由页面描述符派生（ADR-0047 §2 / spec #930）=====
@@ -36,16 +37,13 @@ function routeMeta(page: PageDescriptor): Record<string, unknown> {
   meta.requiresAuth = page.requiresAuth
   if (page.roles) meta.roles = page.roles
   if (page.capability) meta.capability = page.capability
-  // 缓存位（#1620）：SidebarLayout 读它决定该页是否进 keep-alive 的 include 名单
+  // 缓存位（#1620）：布局外壳据此决定该页是否进 keep-alive 的 include 名单
   if (page.keepAlive) meta.keepAlive = true
   return meta
 }
 
 /** 布局根的子路由重定向：没有对应页面描述符，但必须保留（URL 兼容）。 */
-const layoutRedirects: Partial<Record<LayoutKey, RouteRecordRaw[]>> = {
-  // 管理端根路径进仪表盘
-  manage: [{ path: '', redirect: href('AdminDashboard') }]
-}
+const layoutRedirects: Partial<Record<LayoutKey, RouteRecordRaw[]>> = {}
 
 /** 描述符 → 布局子记录。 */
 function toChildRecord(page: PageDescriptor, basePath: string): RouteRecordRaw {
@@ -70,7 +68,7 @@ function buildRoutes(): RouteRecordRaw[] {
   return records
 }
 
-/** 兼容旧路径的重定向记录（/、/dashboard/*、/tutor/*）。 */
+/** 兼容旧路径的重定向记录（/、/dashboard/*）；旧工作台路径由 beforeEach 的兼容重定向处理。 */
 const legacyRedirects: RouteRecordRaw[] = [
   // ========== 根路径兜底（IP 直连模式） ==========
   // 官网已重构为独立仓库（ADR-0001），Vue SPA 不再承载 '/'；
@@ -115,18 +113,6 @@ const legacyRedirects: RouteRecordRaw[] = [
     }
   },
 
-  // ========== 兼容旧路由 /tutor/* ==========
-  {
-    path: '/tutor',
-    redirect: '/training/tutor'
-  },
-  {
-    path: '/tutor/:pathMatch(.*)*',
-    redirect: to => {
-      const subPath = (to.params.pathMatch as string[])?.[0] || ''
-      return subPath ? `/training/tutor/${subPath}` : '/training/tutor'
-    }
-  }
 ]
 
 const routes: RouteRecordRaw[] = [...buildRoutes(), ...legacyRedirects]
@@ -148,6 +134,16 @@ router.beforeEach(async (to, _from, next) => {
 
   // 等待认证初始化完成（main.ts 显式启动，幂等；同一 Promise 等待不重复执行）
   await authStore.initialize()
+
+  // 旧工作台入口兼容（#独立 workbench 迁移）：admin/recruit/tutor 已不在本 Vue 应用中，
+  // 在 training/ai 主机上打开旧路径时按主机交接登录态整页跳到新 workbench 的同路径。
+  // 已在目标子域时不再跳（避免自跳死循环；目标主机若仍由旧 Vue 承接则是 404）。
+  const legacyWorkbench = legacyWorkbenchRedirect(to.fullPath)
+  if (legacyWorkbench && !isIpDirectMode() && getSubdomain() !== legacyWorkbench.target) {
+    window.location.href = buildCrossDomainAuthUrl(legacyWorkbench.target, legacyWorkbench.path)
+    next(false)
+    return
+  }
 
   const legacyCourseId = to.name === 'CourseList' ? to.query.course_id : undefined
   if (typeof legacyCourseId === 'string' && /^[1-9][0-9]*$/.test(legacyCourseId)) {
@@ -196,7 +192,7 @@ router.beforeEach(async (to, _from, next) => {
         window.location.href = buildCrossDomainAuthUrl(decision.target, decision.path)
         return
       case 'workspace-home':
-        // 留在当前子域名的默认工作区（valuation/recruit 子域名有独立入口）
+        // 留在当前子域名的默认工作区（旧工作台路径会再经兼容重定向跳去新 workbench）
         next(getDefaultWorkspaceBySubdomain())
         return
       case 'load-capabilities':

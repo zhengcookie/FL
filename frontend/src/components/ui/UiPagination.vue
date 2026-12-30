@@ -8,7 +8,7 @@
  * - 对齐默认左（现状 31 处无包裹直接放；原居中的 2 处传 align="center"）
  * 刻意的视觉变更：background 统一开启（现状仅 2 处开），让选中页背景观感全站一致。
  *
- * 状态不归这里管：继续由页面或 useAsyncPage（39 处）/ useAdminTable 持有，
+ * 状态不归这里管：继续由页面或 useAsyncPage 持有，
  * 契约对齐 useAsyncPage 的 page/pageSize/total 三件套 —— 调用方只换标签、不改状态代码。
  */
 import { computed } from 'vue'

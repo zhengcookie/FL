@@ -16,10 +16,10 @@ case "${DB_MODE:?}" in
 esac
 export DEPLOY_PATH="$PWD" DEPLOY_ENVIRONMENT=production
 export AUTH_COOKIE_SECURE=true R2_PUBLIC_DOMAIN="https://assets.$DOMAIN"
-export IMAGE_TAG="$1" IMAGE_TAG_BACKEND="$2" IMAGE_TAG_FRONTEND="$3"
-unset REGISTRY_PROXY GITHUB_TOKEN BACKEND_IMAGE FRONTEND_IMAGE
-unset IMAGE_BACKEND IMAGE_FRONTEND OPEN_SCHOOL_IMAGE
-for image in "forklift-backend:$2" "forklift-frontend:$3"; do
+export IMAGE_TAG="$1" IMAGE_TAG_BACKEND="$2" IMAGE_TAG_FRONTEND="$3" IMAGE_TAG_WORKBENCH="${4:?missing workbench tag}"
+unset REGISTRY_PROXY GITHUB_TOKEN BACKEND_IMAGE FRONTEND_IMAGE WORKBENCH_IMAGE
+unset IMAGE_BACKEND IMAGE_FRONTEND IMAGE_WORKBENCH OPEN_SCHOOL_IMAGE
+for image in "forklift-backend:$2" "forklift-frontend:$3" "forklift-workbench:${4:?}"; do
     docker image inspect "$image" >/dev/null
 done
 exec python3 deploy/deploy.py

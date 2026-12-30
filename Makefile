@@ -9,6 +9,7 @@
 
 BACKEND      := backend
 FRONTEND     := frontend
+WORKBENCH    := workbench
 COMPOSE      ?= docker compose
 COMPOSE_FILE ?= $(BACKEND)/docker-compose.yml
 SIDECAR_DIR  ?= ../infra-gateway
@@ -26,6 +27,9 @@ NPM          ?= npm
         frontend-install frontend-dev frontend-build frontend-preview \
         frontend-test frontend-test-watch frontend-coverage frontend-typecheck \
         frontend-check frontend-clean \
+        workbench-install workbench-dev workbench-build workbench-preview \
+        workbench-test workbench-test-watch workbench-typecheck \
+        workbench-check workbench-clean \
         dev-up dev-down dev-reset dev dev-db dev-db-reset dev-db-stop \
         migrate-up migrate-down migrate-version migrate-force migrate-check \
         clean
@@ -44,7 +48,7 @@ help: ## 显示可用命令
 	$(info   tidy               go mod tidy)
 	$(info   fmt                go fmt + gofmt -s -w)
 	$(info   check              vet + test（轻量提交前检查）)
-	$(info   check-all          后端 check + 前端 check)
+	$(info   check-all          后端 check + 前端 check + 工作台 check)
 	$(info )
 	$(info   swagger            重新生成 Swagger（需 swag v1.16.4）)
 	$(info   gen-apitypes       Swagger -> frontend/src/api/generated)
@@ -63,6 +67,17 @@ help: ## 显示可用命令
 	$(info   frontend-coverage  vitest run --coverage)
 	$(info   frontend-check     typecheck + test)
 	$(info   frontend-clean     清理 dist / coverage / .vite)
+	$(info )
+	$(info   ---- 管理工作台（workbench/）----)
+	$(info   workbench-install   npm ci（按 workbench/package-lock.json）)
+	$(info   workbench-dev       Vite 开发服务器（默认 :5174）)
+	$(info   workbench-build     vite build + tsc -b)
+	$(info   workbench-preview   预览构建产物)
+	$(info   workbench-typecheck tsc -b)
+	$(info   workbench-test      vitest run)
+	$(info   workbench-test-watch vitest watch)
+	$(info   workbench-check     typecheck + test)
+	$(info   workbench-clean     清理 dist / .vite)
 	$(info )
 	$(info   dev-up             起本地 postgres（等健康）)
 	$(info   dev-down           停本地依赖)
@@ -108,9 +123,10 @@ fmt: ## go fmt + gofmt -s -w
 check: vet test ## 提交前轻量检查（vet + test）
 	@echo vet + test 通过
 
-check-all: ## 后端 check + 前端 check（顺序执行）
+check-all: ## 后端 check + 前端 check + 工作台 check（顺序执行）
 	$(MAKE) check
 	$(MAKE) frontend-check
+	$(MAKE) workbench-check
 
 # ---------------------------------------------------------------- 前端
 frontend-install: ## npm ci（按 frontend/package-lock.json）
@@ -140,6 +156,32 @@ frontend-typecheck: ## vue-tsc --noEmit
 frontend-check: ## type-check + test（顺序固定）
 	$(MAKE) frontend-typecheck
 	$(MAKE) frontend-test
+
+# ---------------------------------------------------------------- 管理工作台
+workbench-install: ## npm ci（按 workbench/package-lock.json）
+	cd $(WORKBENCH) && $(NPM) ci
+
+workbench-dev: ## Vite 开发服务器（默认 :5174）
+	cd $(WORKBENCH) && $(NPM) run dev
+
+workbench-build: ## vite build + tsc -b
+	cd $(WORKBENCH) && $(NPM) run build
+
+workbench-preview: ## 预览构建产物
+	cd $(WORKBENCH) && $(NPM) run preview
+
+workbench-test: ## vitest run
+	cd $(WORKBENCH) && $(NPM) test
+
+workbench-test-watch: ## vitest watch（本地反复跑）
+	cd $(WORKBENCH) && $(NPM) exec -- vitest
+
+workbench-typecheck: ## tsc -b
+	cd $(WORKBENCH) && $(NPM) run typecheck
+
+workbench-check: ## typecheck + test（顺序固定）
+	$(MAKE) workbench-typecheck
+	$(MAKE) workbench-test
 
 # ---------------------------------------------------------------- 生成
 swagger: ## 重新生成 Swagger（需 swag v1.16.4；注解变更后先跑它）
@@ -212,6 +254,10 @@ frontend-clean: ## 清理 dist / coverage / .vite
 	@cmd /c "if exist $(FRONTEND)\dist rmdir /s /q $(FRONTEND)\dist"
 	@cmd /c "if exist $(FRONTEND)\coverage rmdir /s /q $(FRONTEND)\coverage"
 	@cmd /c "if exist $(FRONTEND)\.vite rmdir /s /q $(FRONTEND)\.vite"
+
+workbench-clean: ## 清理 dist / .vite
+	@cmd /c "if exist $(WORKBENCH)\dist rmdir /s /q $(WORKBENCH)\dist"
+	@cmd /c "if exist $(WORKBENCH)\.vite rmdir /s /q $(WORKBENCH)\.vite"
 else
 clean: ## 清理构建产物
 	@rm -rf $(BACKEND)/bin
@@ -219,4 +265,7 @@ clean: ## 清理构建产物
 
 frontend-clean: ## 清理 dist / coverage / .vite
 	@rm -rf $(FRONTEND)/dist $(FRONTEND)/coverage $(FRONTEND)/.vite
+
+workbench-clean: ## 清理 dist / .vite
+	@rm -rf $(WORKBENCH)/dist $(WORKBENCH)/.vite
 endif

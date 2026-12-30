@@ -45,19 +45,23 @@ function plan(env) {
 test('回滚计划：从完整镜像坐标解析出历史 tag', () => {
   const p = plan({
     PREVIOUS_BACKEND_IMAGE: 'ghcr.io/org/fl-backend:sha-old999',
-    PREVIOUS_FRONTEND_IMAGE: 'ghcr.io/org/fl-frontend:sha-old888'
+    PREVIOUS_FRONTEND_IMAGE: 'ghcr.io/org/fl-frontend:sha-old888',
+    PREVIOUS_WORKBENCH_IMAGE: 'ghcr.io/org/fl-workbench:sha-old777'
   })
   assert.equal(p.IMAGE_TAG_BACKEND, 'sha-old999')
   assert.equal(p.IMAGE_TAG_FRONTEND, 'sha-old888')
+  assert.equal(p.IMAGE_TAG_WORKBENCH, 'sha-old777')
 })
 
 test('回滚计划：带端口的仓库地址取最后一个冒号之后（不能把端口当 tag）', () => {
   const p = plan({
     PREVIOUS_BACKEND_IMAGE: 'registry.local:5000/org/fl-backend:v1.2.3',
-    PREVIOUS_FRONTEND_IMAGE: 'registry.local:5000/org/fl-frontend:v1'
+    PREVIOUS_FRONTEND_IMAGE: 'registry.local:5000/org/fl-frontend:v1',
+    PREVIOUS_WORKBENCH_IMAGE: 'registry.local:5000/org/fl-workbench:v1.0.0'
   })
   assert.equal(p.IMAGE_TAG_BACKEND, 'v1.2.3')
   assert.equal(p.IMAGE_TAG_FRONTEND, 'v1')
+  assert.equal(p.IMAGE_TAG_WORKBENCH, 'v1.0.0')
 })
 
 test('回滚计划：无 tag / unknown / 缺省 ⇒ 空（调用方按「无历史版本」处理，不改写 .env）', () => {
@@ -65,6 +69,7 @@ test('回滚计划：无 tag / unknown / 缺省 ⇒ 空（调用方按「无历�
   assert.equal(plan({ PREVIOUS_BACKEND_IMAGE: 'unknown' }).IMAGE_TAG_BACKEND, '')
   assert.equal(plan({}).IMAGE_TAG_BACKEND, '')
   assert.equal(plan({}).IMAGE_TAG_FRONTEND, '')
+  assert.equal(plan({}).IMAGE_TAG_WORKBENCH, '')
 })
 
 /** 跑一次 --image-match dry-run，返回 {status, out}：退出码就是自证判据。 */

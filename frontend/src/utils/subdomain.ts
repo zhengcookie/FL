@@ -127,6 +127,18 @@ export function buildSubdomainUrl(target: SubdomainType, path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   const host = window.location.hostname.toLowerCase()
 
+  // 本地联调：三个管理工作台可能运行在独立的 Vite 端口或域名上（新 workbench 5174）。
+  // 生产留空时仍按下方的子域规则推导，因此这组覆盖不影响线上行为。
+  const workbenchOrigin =
+    target === 'admin'
+      ? import.meta.env.VITE_WORKBENCH_ADMIN_URL
+      : target === 'tutor'
+        ? import.meta.env.VITE_WORKBENCH_MENTOR_URL
+        : target === 'recruit'
+          ? import.meta.env.VITE_WORKBENCH_RECRUIT_URL
+          : undefined
+  if (workbenchOrigin) return `${workbenchOrigin.replace(/\/+$/, '')}${normalizedPath}`
+
   // 主域名链接：始终使用 www.根域名（不使用根域名本身）
   if (target === 'main') {
     // 若当前已在 www 子域名，直接复用当前 host

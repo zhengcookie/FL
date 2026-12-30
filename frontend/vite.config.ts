@@ -1,66 +1,8 @@
-import { defineConfig, type Plugin } from 'vitest/config'
+import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import fs from 'node:fs'
-
-/**
- * Vditor 本地 CDN 复制插件（白名单精简版）
- *
- * Vditor 的 cdn 选项指向 vditor 包根目录（默认 https://unpkg.com/vditor@3.11.2），
- * 内部会拼接 ${cdn}/dist/js/lute/lute.min.js 等路径加载运行时模块。
- * 本插件把 node_modules/vditor/dist 中运行时实际需要的文件复制到 public/vditor/dist，
- * 配合 MarkdownEditor 中 `cdn: '/vditor'` 选项，让请求 /vditor/dist/js/...
- * 能命中 public/vditor/dist/js/... 实现本地加载，避免从 unpkg CDN 加载（国内慢且 404）。
- *
- * 只复制 WHITELIST 里的路径（全量复制约 23MB，白名单后约 6MB）：
- * - 必选：index.css（预览 iframe 样式）、method.min.js（预览渲染模块）、js/lute（Markdown 解析内核）、js/i18n（语言包）
- * - 默认开启：js/katex（preview.math 默认 KaTeX）、js/highlight.js 的 highlight.min.js + third-languages.js + github / github-dark 两套样式（preview.hljs：浅色主题用 github、深色主题用 github-dark）、js/icons/ant.js（默认 icon: 'ant'）
- * - 未启用则不复制：emoji、content-theme、以及按内容懒加载的可选渲染引擎
- *   （mermaid / mathjax / echarts / graphviz / markmap / abcjs / flowchart.js / plantuml / smiles-drawer）。
- *   若未来内容需要这些引擎，往 WHITELIST 加对应目录即可。
- */
-function vditorStaticPlugin(): Plugin {
-  const src = path.resolve(__dirname, 'node_modules/vditor/dist')
-  const dest = path.resolve(__dirname, 'public/vditor/dist')
-  const WHITELIST = [
-    'index.css',
-    'method.min.js',
-    'js/i18n',
-    'js/icons',
-    'js/lute/lute.min.js',
-    'js/katex',
-    'js/highlight.js/highlight.min.js',
-    'js/highlight.js/third-languages.js',
-    'js/highlight.js/styles/github.min.css',
-    // 深色主题的代码块高亮（MarkdownEditor 按 data-theme 选这份）；漏了它深色下代码块会掉样式
-    'js/highlight.js/styles/github-dark.min.css',
-    'images/logo.png'
-  ]
-  const copy = () => {
-    if (!fs.existsSync(src)) return
-    fs.mkdirSync(dest, { recursive: true })
-    // cpSync force 覆盖写，不做任何 rmSync —— 本机 safe-delete 的批量删除保护
-    // 对 public/vditor/dist 树上的 rmSync 一律按整树计数（约 5000 文件 > 阈值 500），
-    // 无论目标是目录还是单文件都会拦截启动（#768 期间实测两次 Startup Error）。
-    // 白名单只增不减（见上注释），覆盖写无残留风险，语义等价「同步最新产物」。
-    for (const item of WHITELIST) {
-      const srcPath = path.join(src, item)
-      if (!fs.existsSync(srcPath)) continue
-      fs.cpSync(srcPath, path.join(dest, item), { recursive: true, force: true })
-    }
-  }
-  return {
-    name: 'vditor-static-copy',
-    apply: () => true,
-    configureServer() {
-      copy()
-    },
-    buildStart() {
-      copy()
-    }
-  }
-}
 
 /**
  * 从模块 id 取出它属于哪个 npm 包（处理 `@scope/name` 与嵌套 node_modules）。
@@ -159,7 +101,6 @@ function chunkNameOf(id: string): string | undefined {
   if (!id.includes('node_modules')) return undefined
   if (id.includes('/element-plus/') || id.includes('@element-plus/')) return 'element-plus'
   if (id.includes('/echarts/') || id.includes('/zrender/')) return 'echarts'
-  if (id.includes('/vditor/')) return 'vditor'
   if (id.includes('/marked') || id.includes('highlight.js')) return 'markdown'
   // 重型可选渲染 peer（#900）：连同各自独占依赖闭包单独成 chunk。
   // 它们只在「页面上真的出现公式 / 图表 / 增强代码块」时才该被下载，
@@ -182,7 +123,6 @@ function chunkNameOf(id: string): string | undefined {
 const CHUNK_NAMES: string[] = [
   'element-plus',
   'echarts',
-  'vditor',
   'markdown',
   ...LAZY_PEERS,
   'markdown-stream',
@@ -210,8 +150,8 @@ const CHUNK_GROUPS = CHUNK_NAMES.map((name) => ({
 export default defineConfig({
   plugins: [
     vue(),
-    tailwindcss(),
-    vditorStaticPlugin()],
+    tailwindcss()
+  ],
   test: {
     environment: 'happy-dom',
     globals: true,

@@ -22,6 +22,7 @@ skip() {
   case "$1" in
     *package-lock.json|*pnpm-lock.yaml|*yarn.lock|*.lock|*go.sum) return 0 ;;
     */dist/*|*/node_modules/*|*/build/*|*.min.js|*.min.css) return 0 ;;
+    */routeTree.gen.ts) return 0 ;;
     *.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg|*.ico|*.bmp|*.woff|*.woff2|*.ttf|*.otf) return 0 ;;
     *.pdf|*.xlsx|*.xls|*.docx|*.doc|*.pptx|*.zip|*.gz|*.tar|*.apk|*.aab|*.xdb|*.db) return 0 ;;
     backend/docs/docs.go|backend/docs/swagger.json|backend/docs/swagger.yaml) return 0 ;;

@@ -3,7 +3,6 @@ import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { epLite } from '@/test/element-lite'
 import DashboardList from '../DashboardList.vue'
-import DashboardBarList from '../DashboardBarList.vue'
 
 async function makeRouter() {
   const router = createRouter({
@@ -17,7 +16,6 @@ async function makeRouter() {
   await router.isReady()
   return router
 }
-
 
 describe('DashboardList', () => {
   it('有落点的行是真实链接，徽章/数值可见，只读行不生成链接', async () => {
@@ -50,43 +48,5 @@ describe('DashboardList', () => {
     expect(rows[1].find('a').exists()).toBe(false)
     expect(rows[1].text()).toContain('只读行')
     expect(rows[1].text()).toContain('12')
-  })
-})
-
-describe('DashboardBarList', () => {
-  it('按最大值归一化条宽，保留真实数值与后缀，零值显示为 0%', () => {
-    const w = mount(DashboardBarList, {
-      props: {
-        items: [
-          { key: 'a', label: '课程 A', value: 10, suffix: '人学习' },
-          { key: 'b', label: '课程 B', value: 5, suffix: '人学习' },
-          { key: 'c', label: '课程 C', value: 0, suffix: '人学习' }
-        ]
-      }
-    })
-    const rows = w.findAll('.dashboard-bar-item')
-    expect(rows).toHaveLength(3)
-    expect(w.text()).toContain('课程 A')
-    expect(w.text()).toContain('10 人学习')
-    expect(w.text()).toContain('5 人学习')
-    const bars = rows.map((row) => row.find('[aria-hidden="true"] > div').element as HTMLElement)
-    expect(bars.map((bar) => bar.style.width)).toEqual(['100%', '50%', '0%'])
-    expect(w.find('[aria-hidden="true"]').attributes('aria-hidden')).toBe('true')
-  })
-
-  it('支持显式 max，空列表显示空态', () => {
-    const w = mount(DashboardBarList, {
-      props: {
-        max: 20,
-        items: [{ label: '课程 A', value: 10 }]
-      }
-    })
-    const bar = w.find('[aria-hidden="true"] > div').element as HTMLElement
-    expect(bar.style.width).toBe('50%')
-
-    const empty = mount(DashboardBarList, {
-      props: { items: [], emptyText: '暂无课程学习数据' }
-    })
-    expect(empty.text()).toContain('暂无课程学习数据')
   })
 })

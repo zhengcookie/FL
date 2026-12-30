@@ -12,20 +12,24 @@ function collectLeaves(items: NavItem[]): NavItem[] {
 }
 
 describe('filterNavByCapability', () => {
-  it('管理端导航项携带页面描述符的能力位（否则过滤无从判起）', () => {
-    const leaves = collectLeaves(buildNavigation('manage'))
+  it('学员端导航项携带页面描述符的能力位（否则过滤无从判起）', () => {
+    const leaves = collectLeaves(buildNavigation('training'))
     expect(leaves.length).toBeGreaterThan(0)
     expect(leaves.filter(l => !l.capability)).toEqual([])
   })
 
-  it('能力全不命中 → 整棵导航为空（分组因变空被丢弃）', () => {
-    expect(filterNavByCapability(buildNavigation('manage'), () => false)).toEqual([])
+  it('能力全不命中 → 带路由的导航叶子全部为空（无能力位的外链项仍保留）', () => {
+    const filtered = filterNavByCapability(buildNavigation('training'), () => false)
+    expect(collectLeaves(filtered)).toEqual([])
+    for (const group of filtered) {
+      if (group.children) expect(group.children.some(item => !item.externalUrl)).toBe(false)
+    }
   })
 
   it('只放行一个能力 → 只剩具备该能力的项，且不残留空分组', () => {
-    const nav = buildNavigation('manage')
+    const nav = buildNavigation('training')
     const target = collectLeaves(nav)[0].capability!
-    // 注意：**多个页面可以共享同一能力位**（管理端有 5 个页面都要求 admin.access），
+    // 注意：**多个页面可以共享同一能力位**（学员端多个页面共享同一能力位），
     // 故判据是「剩下的都具备它、且数量等于原树中具备它的叶子数」，不是「只剩一项」。
     const expected = collectLeaves(nav).filter(l => l.capability === target).length
     const filtered = filterNavByCapability(nav, cap => cap === target)
@@ -39,7 +43,7 @@ describe('filterNavByCapability', () => {
   })
 
   it('过滤不改动原树（纯函数，调用方可重复用同一份 roleNavigation）', () => {
-    const nav = buildNavigation('manage')
+    const nav = buildNavigation('training')
     const before = collectLeaves(nav).length
     filterNavByCapability(nav, () => false)
     expect(collectLeaves(nav).length).toBe(before)

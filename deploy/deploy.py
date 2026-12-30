@@ -6,7 +6,7 @@ docs/adr/ADR-0088-部署脚本收敛与按变更重启.md：
 
 * **按变更重启**：先算计划（容器状态 + 镜像内容 + compose config-hash），
   只对真正变化的服务执行 up；postgres 是数据服务，默认永不自动重建。
-* **迁移先于应用重启**：新后端镜像先跑 migrate，成功后才重建 backend / frontend。
+* **迁移先于应用重启**：新后端镜像先跑 migrate，成功后才重建 backend / frontend / open_school / workbench。
 * **回滚只动回滚涉及的服务**，并做运行镜像自证。
 * 纯标准库、Python 3.9+；目标服务器（Debian / PVE）自带 python3，不依赖 Node。
 
@@ -80,12 +80,13 @@ LOG_STREAM = sys.stdout
 
 # 数据服务：只确保在跑，绝不因为应用镜像变更而重建（#2109 起 Redis 已退役，只剩 postgres）。
 DATA_SERVICES = ("postgres",)
-APP_SERVICES = ("backend", "frontend", "open_school")
+APP_SERVICES = ("backend", "frontend", "open_school", "workbench")
 # compose 中显式指定的容器名：用于清理同名但非本项目管理的残留容器（沿用旧脚本行为）。
 KNOWN_CONTAINERS = (
     "forklift-backend-prod",
     "forklift-open-school-prod",
     "forklift-frontend-prod",
+    "forklift-workbench-prod",
     "forklift-pg-prod",
 )
 
@@ -481,6 +482,7 @@ class Deployer:
         self.image_tag = getenv("IMAGE_TAG", "latest")
         self.tag_backend = getenv("IMAGE_TAG_BACKEND") or self.image_tag
         self.tag_frontend = getenv("IMAGE_TAG_FRONTEND") or self.image_tag
+        self.tag_workbench = getenv("IMAGE_TAG_WORKBENCH") or self.image_tag
         self.registry_proxy = getenv("REGISTRY_PROXY").rstrip("/")
         self.registry_proxy_bind = getenv("REGISTRY_PROXY_BIND", "127.0.0.1")
         self.registry_mirror = getenv("REGISTRY_MIRROR", "ghcr.nju.edu.cn")
@@ -488,13 +490,16 @@ class Deployer:
         self.backend_ref = resolve_image("IMAGE_BACKEND", "BACKEND_IMAGE", self.tag_backend)
         self.open_school_ref = ""
         self.frontend_ref = resolve_image("IMAGE_FRONTEND", "FRONTEND_IMAGE", self.tag_frontend)
+        self.workbench_ref = resolve_image("IMAGE_WORKBENCH", "WORKBENCH_IMAGE", self.tag_workbench)
         # 未改写前的引用：代理回退 / 镜像源回退 / 旧镜像清理都以它为基准。
         self.backend_ref_orig = self.backend_ref
         self.frontend_ref_orig = self.frontend_ref
+        self.workbench_ref_orig = self.workbench_ref
         # 代理前缀改写（与旧脚本一致：.env 与镜像引用都用改写后的地址）。
         if self.registry_proxy:
             self.backend_ref = self._to_proxy(self.backend_ref)
             self.frontend_ref = self._to_proxy(self.frontend_ref)
+            self.workbench_ref = self._to_proxy(self.workbench_ref)
 
         self.health_retries = env_int("HEALTH_CHECK_RETRIES", 20)
         self.health_interval = env_int("HEALTH_CHECK_INTERVAL", 6)
@@ -590,6 +595,7 @@ class Deployer:
 
         self.backend_ref = rw(self.backend_ref_orig) or self.backend_ref
         self.frontend_ref = rw(self.frontend_ref_orig) or self.frontend_ref
+        self.workbench_ref = rw(self.workbench_ref_orig) or self.workbench_ref
 
     def _compose(self) -> List[str]:
         cmd = ["docker", "compose"]
@@ -681,6 +687,7 @@ class Deployer:
             "backend": self.backend_ref,
             "frontend": self.frontend_ref,
             "open_school": self.open_school_ref or self.backend_ref,
+            "workbench": self.workbench_ref,
         }
         return images
 
@@ -810,6 +817,7 @@ class Deployer:
         add("BACKEND_IMAGE", self.backend_ref or gv("BACKEND_IMAGE", "forklift-backend:latest"))
         add("OPEN_SCHOOL_IMAGE", self.open_school_ref)
         add("FRONTEND_IMAGE", self.frontend_ref or gv("FRONTEND_IMAGE", "forklift-frontend:latest"))
+        add("WORKBENCH_IMAGE", self.workbench_ref or gv("WORKBENCH_IMAGE", "forklift-workbench:latest"))
         add("DOMAIN", env_val(gv("DOMAIN", "localhost")))
         add("UPLOAD_FOLDER", "/data/uploads")
         add("VOLUME_MOUNT_PATH", "/data")
@@ -942,6 +950,7 @@ class Deployer:
         log_warn(f"镜像加速代理未就绪（{self.registry_proxy}），本次改走国内镜像源 {self.registry_mirror or '（未配置）'}")
         self.backend_ref = self.backend_ref_orig
         self.frontend_ref = self.frontend_ref_orig
+        self.workbench_ref = self.workbench_ref_orig
         self._rewrite_to_mirror()
 
     def ensure_proxy_healthy(self) -> bool:
@@ -1090,7 +1099,7 @@ class Deployer:
     def pull_images(self) -> None:
         log_info(">>> 拉取最新镜像...")
         self.ensure_proxy_healthy()
-        targets = [("后端", self.backend_ref), ("前端", self.frontend_ref)]
+        targets = [("后端", self.backend_ref), ("前端", self.frontend_ref), ("管理工作台", self.workbench_ref)]
         for name, image in targets:
             if not image:
                 continue
@@ -1235,7 +1244,7 @@ class Deployer:
         backup_file.write_text(
             f"=== 备份时间: {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n"
             f"=== Git 提交: {getenv('IMAGE_TAG', 'unknown')} ===\n"
-            f"=== 镜像标签: backend={self.tag_backend} frontend={self.tag_frontend} ===\n\n"
+            f"=== 镜像标签: backend={self.tag_backend} frontend={self.tag_frontend} workbench={self.tag_workbench} ===\n\n"
             f"--- 运行中的容器 ---\n{ps_out}\n--- 当前镜像 ---\n{images_out}\n"
             f"--- 备份 .env（已过滤敏感项） ---\n{env_dump}\n"
             + (f"--- 数据库备份 ---\n文件: {db_file}\n" if db_file.exists() else ""),
@@ -1447,7 +1456,7 @@ class Deployer:
     def apply_app(self, decisions: List[Decision]) -> None:
         changes = [d for d in decisions if d.changes_container]
         if not changes:
-            log_ok("应用服务无变更，跳过重建（backend / frontend 保持运行）")
+            log_ok("应用服务无变更，跳过重建（backend / frontend / open_school / workbench 保持运行）")
             return
         for d in decisions:
             label = {"skip": "跳过", "start": "启动", "create": "创建", "recreate": "重建", "blocked": "阻止"}[d.action]
@@ -1498,8 +1507,32 @@ class Deployer:
             raise DeployError("后端健康检查失败")
 
         log_ok("后端健康检查通过")
+        log_info(">>> 管理工作台健康检查 (127.0.0.1:18082/health)...")
+        workbench_ok = False
+        workbench_code = "000"
+        for attempt in range(1, self.health_retries + 1):
+            cp = self.run(
+                ["curl", "-fsS", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5",
+                 "http://127.0.0.1:18082/health"],
+                check=False, capture=True, timeout=10,
+            )
+            workbench_code = (cp.stdout or "").strip() if cp.returncode == 0 else "000"
+            if workbench_code == "200":
+                workbench_ok = True
+                break
+            if attempt % 5 == 0:
+                log_warn(f"等待管理工作台就绪... ({workbench_code}) [{attempt}/{self.health_retries}]")
+            time.sleep(self.health_interval)
+        if not workbench_ok:
+            log_error(f"管理工作台健康检查失败 (HTTP {workbench_code})!")
+            self._tail_logs("workbench")
+            self.run(self._compose() + ["ps"], check=False)
+            raise DeployError("管理工作台健康检查失败")
+        log_ok(f"管理工作台健康检查通过 ({workbench_code})")
+
         log_info(">>> 前端健康检查...")
-        fe_host = f"admin.{getenv('DOMAIN', 'localhost')}"
+        # 旧前端保留 18081；用始终由旧前端承接的 training 主机探测，避免 admin 切到工作台后探针失真。
+        fe_host = f"training.{getenv('DOMAIN', 'localhost')}"
         frontend_ok = False
         code = "000"
         for attempt in range(1, self.health_retries + 1):
@@ -1558,10 +1591,10 @@ class Deployer:
         if self.keep_images <= 0:
             log_info("KEEP_IMAGES<=0，跳过旧镜像清理")
             return
-        repos = [self.backend_ref, self.frontend_ref,
-                 self.backend_ref_orig, self.frontend_ref_orig]
+        repos = [self.backend_ref, self.frontend_ref, self.workbench_ref,
+                 self.backend_ref_orig, self.frontend_ref_orig, self.workbench_ref_orig]
         if self.registry_mirror:
-            for orig in (self.backend_ref_orig, self.frontend_ref_orig):
+            for orig in (self.backend_ref_orig, self.frontend_ref_orig, self.workbench_ref_orig):
                 if orig.startswith("ghcr.io/"):
                     repos.append(f"{self.registry_mirror}/{orig[len('ghcr.io/'):]}")
         for repo in [r for r in repos if r]:
@@ -1617,6 +1650,7 @@ class Deployer:
                     "backend": self.backend_ref,
                     "frontend": self.frontend_ref,
                     "open_school": self.desired_app_images()["open_school"],
+                    "workbench": self.workbench_ref,
                 },
                 "migration_needed": migration,
                 "decisions": [
@@ -1636,7 +1670,7 @@ class Deployer:
         print(f"数据库模式: {self.database.mode}")
         print(f"发布标识: {self.topology.release_id or '(未提供)'}")
         print(f"数据库迁移: {'需要' if migration else '不需要（已是最新版本）'}")
-        print(f"镜像: backend={self.backend_ref or '(本地构建)'} frontend={self.frontend_ref or '(本地构建)'}")
+        print(f"镜像: backend={self.backend_ref or '(本地构建)'} frontend={self.frontend_ref or '(本地构建)'} workbench={self.workbench_ref or '(本地构建)'}")
 
     def _validate_compose(self) -> None:
         cp = self.run(self._compose() + ["config", "-q"], check=False, capture=True)
@@ -1860,13 +1894,15 @@ class Deployer:
         self.preflight()
         if not self.opts.skip_build:
             if not shutil.which("npm"):
-                raise DeployError("未安装 Node.js/npm：本地模式需要构建前端")
-            frontend = REPO_ROOT / "frontend"
-            log_info(">>> 构建前端...")
-            if not (frontend / "node_modules").is_dir():
-                self.run(["npm", "ci"], check=True, cwd=frontend)
-            self.run(["npm", "run", "build"], check=True, cwd=frontend)
-            log_ok("前端构建完成: dist/")
+                raise DeployError("未安装 Node.js/npm：本地模式需要构建前端与管理工作台")
+            for directory, label in ((REPO_ROOT / "frontend", "前端"), (REPO_ROOT / "workbench", "管理工作台")):
+                if not directory.is_dir():
+                    raise DeployError(f"未找到{label}源码目录: {directory}")
+                log_info(f">>> 构建{label}...")
+                if not (directory / "node_modules").is_dir():
+                    self.run(["npm", "ci"], check=True, cwd=directory)
+                self.run(["npm", "run", "build"], check=True, cwd=directory)
+                log_ok(f"{label}构建完成: dist/")
 
         self._validate_compose()
         # 本地模式不写 .env、不备份：直接用 backend/.env 作为 compose 的 env-file。
@@ -1942,6 +1978,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.rollback_plan:
         print(f"IMAGE_TAG_BACKEND={rollback_tag(os.environ.get('PREVIOUS_BACKEND_IMAGE', ''))}")
         print(f"IMAGE_TAG_FRONTEND={rollback_tag(os.environ.get('PREVIOUS_FRONTEND_IMAGE', ''))}")
+        print(f"IMAGE_TAG_WORKBENCH={rollback_tag(os.environ.get('PREVIOUS_WORKBENCH_IMAGE', ''))}")
         return 0
     if args.image_match:
         actual, expected = args.image_match

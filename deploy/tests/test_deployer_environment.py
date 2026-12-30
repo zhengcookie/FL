@@ -97,6 +97,15 @@ class DeployerEnvironmentTest(unittest.TestCase):
         self.assertEqual(d.backend_ref, "forklift-backend:v1")
         self.assertEqual(written, [True])
 
+    def test_set_service_image_updates_workbench_ref(self):
+        d = _make_deployer()
+        written = []
+        d.write_env_file = lambda: written.append(True)
+        env = self._make_env(d)
+        env.set_service_image("workbench", "forklift-workbench:v9")
+        self.assertEqual(d.workbench_ref, "forklift-workbench:v9")
+        self.assertEqual(written, [True])
+
     def test_verify_running_image_delegates(self):
         d = _make_deployer()
         d.assert_running_image = lambda svc, exp: svc == "backend" and exp == "v2"

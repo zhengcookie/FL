@@ -2,7 +2,7 @@
 
 面向叉车维修培训、学员就业对接与叉车残值评估的全栈系统：在线培训与考试练习、论坛问答、资料投稿、积分激励、AI 助手、企业招聘对接，以及整机残值与电池剩余寿命（RUL）评估。系统按角色划分工作区（学员 / 讲师 / 管理员 / 企业招聘者），前端以子域名承载。
 
-领域术语以 [`CONTEXT.md`](./CONTEXT.md) 为准，架构决策记录在 [`docs/adr/`](./docs/adr/)（编号到 `ADR-0116`，篇数用时现测）。
+领域术语以 [`CONTEXT.md`](./CONTEXT.md) 为准，架构决策记录在 [`docs/adr/`](./docs/adr/)（编号到 `ADR-0120`，篇数用时现测）。
 
 ## 功能特性
 
@@ -36,10 +36,11 @@
 - **电池 RUL**：基于特征提取与混合神经网络的锂电池剩余寿命预测（含 SOH、置信区间与建议）
 - **PDF 报告**：评估结果一键生成可下载的中文 PDF
 
-### 管理后台（`admin.`）与讲师工作区（`mentor.`）
+### 管理工作台（`admin.` / `mentor.` / `recruit.`）
 
 - 管理后台：账号与基础数据维护、课程 / 题库 / 标签、投稿与论坛审核、职位管理、统计看板、AI 设置、审计日志、系统巡检、残值算法配置
 - 讲师工作区：章节编排、题库创建 / 维护 / 驳回、题库标签、投稿审核
+- 三个后台工作区统一由独立的 `workbench/` React + shadcn-admin 应用承载（ADR-0120）；学员端与 AI 工作台继续使用 `frontend/` 的 Vue 应用
 
 ### 移动端（学员 App + 招聘者端）
 
@@ -48,20 +49,20 @@
 
 ## 系统架构
 
-单仓库包含三个可独立部署的部分：**后端（Go）**、**前端（Vue 3）**、**移动端（uni-app x）**。前后端通过 HTTP API 通信，接口清单见 [`API.md`](./API.md)，Swagger 由后端 `/swagger` 提供。
+单仓库包含四个可独立部署的部分：**后端（Go）**、**学员端与 AI 的 Vue 3 前端**、**管理工作台的 React 应用**、**移动端（uni-app x）**。前后端通过 HTTP API 通信，接口清单见 [`API.md`](./API.md)，Swagger 由后端 `/swagger` 提供。
 
 ### 子域名工作区（前端）
 
-前端为单一应用，按访问子域名切换工作区。浏览器工作区使用同源 `/api`，移动端使用 `service.<domain>`（ADR-0077 / ADR-0115）。
+Web 侧由两个应用按访问子域名承载工作区：学员端与 AI 在 `frontend/`（Vue），管理、讲师、招聘三个后台在 `workbench/`（React + shadcn-admin）。浏览器工作区使用同源 `/api`，移动端使用 `service.<domain>`（ADR-0077 / ADR-0115 / ADR-0120）。
 
 | 子域名 | 工作区 | 角色 | 主要内容 |
 | --- | --- | --- | --- |
 | `www` | 官网门户 | 访客 | **独立 Astro 仓库**，部署在腾讯云 EdgeOne；旧域 `gccsmile.com` 已硬切退役，不留 301（ADR-0077） |
 | `training.` | 培训学习 | 学员 `hrwai_user` | 课程、练习、模考、真题、论坛、投稿、积分、AI 工作台入口、简历、职位广场 |
-| `mentor.` | 讲师工作区 | 讲师 `tutor` | 章节、题库、标签、投稿审核 |
-| `admin.` | 管理后台 | 管理员 `admin` | 全站管理与配置 |
+| `mentor.` | 讲师工作台（workbench） | 讲师 `tutor` | 章节、题库、标签、文件库 |
+| `admin.` | 管理工作台（workbench） | 管理员 `admin` | 全站管理与配置 |
 | `ai.` | AI 工作台 | 访客 / 学员 `hrwai_user` | 残值评估助手、通用助手、智能维修诊断，访客可用估值 |
-| `recruit.` | 招聘工作区 | 企业招聘者 `recruiter` | 职位发布、简历库、投递管理 |
+| `recruit.` | 招聘工作台（workbench） | 企业招聘者 `recruiter` | 职位发布、简历库、投递管理 |
 
 生产登录态用 httpOnly Cookie，但两族域作用域不同（ADR-0022「招聘角色隔离」；两族并存时的族判定见 ADR-0067）：学员侧 `hrwai_token` 挂父域名以便各子域名共享，招聘者侧 `recruiter_token` 刻意收紧为 host-only，否则已登录学员的静默恢复路径会拿到 recruiter token、串角色。Cookie 不可用时降级为带一次性 `auth_token` 参数的跨子域名跳转。
 
@@ -97,10 +98,13 @@
 
 ### 前端
 
-- Vue 3.5 + TypeScript 5.7 + Vite 8（rolldown 内核；分块判据在 `frontend/vite.config.ts` 的 `CHUNK_GROUPS`）
+- **学员端与 AI 工作台（`frontend/`）**：Vue 3.5 + TypeScript 5.7 + Vite 8（rolldown 内核；分块判据在 `frontend/vite.config.ts` 的 `CHUNK_GROUPS`）
 - Element Plus 2.14 + Tailwind CSS v4（与既有 scoped 样式增量共存）；Pinia 4；vue-router 5
-- axios（access 过期自动刷新重试）、ECharts 6、dayjs、marked / markstream-vue / vditor、KaTeX、Mermaid
+- axios（access 过期自动刷新重试）、ECharts 6、dayjs、marked / markstream-vue / KaTeX、Mermaid
 - 测试：Vitest 5 + @vue/test-utils + happy-dom
+- **管理工作台（`workbench/`）**：React 19 + TypeScript + Vite 8；TanStack Router / Query / Table 与 shadcn-admin 版式
+- Tailwind CSS v4 + Radix / shadcn/ui、Zustand、axios、react-hook-form + zod、Recharts、CodeMirror 6、marked / KaTeX / highlight.js / DOMPurify
+- 测试：Vitest 4 + Testing Library + happy-dom；三个工作台共用一个应用，按访问主机切换工作区
 
 ### 移动端
 
@@ -126,6 +130,11 @@
 ├── frontend/                # Vue 3 前端（api / pages / components / stores / router / composables）
 │   ├── nginx.conf           # 回环端口上的 SPA 静态服务
 │   ├── wrangler.jsonc       # Cloudflare Pages 备选
+│   └── .env.example
+├── workbench/               # React 管理工作台（管理 / 讲师 / 招聘，shadcn-admin）
+│   ├── src/features/        # 按工作区与业务域拆分的页面、局部组件、registry
+│   ├── src/api/             # 后端生成类型与按域请求包装
+│   ├── nginx.conf           # 回环 18082 上的独立静态服务
 │   └── .env.example
 ├── training-app/            # uni-app x 移动端（学员端 + 招聘者端）
 ├── deploy/                  # 部署面（ADR-0088）：deploy.py / 生产 compose / 服务器脚本 / systemd / 判据测试
@@ -199,7 +208,15 @@ make frontend-install
 make frontend-dev                              # 默认 :5173
 ```
 
-开发服务器把 `/api` 与 `/static` 代理到 `http://127.0.0.1:18080`。本地多子域名开发需在 `hosts` 添加：
+管理工作台在另一个端口并行启动：
+
+```bash
+cp workbench/.env.example workbench/.env.local
+make workbench-install
+make workbench-dev                            # 默认 :5174
+```
+
+两个开发服务器都把 `/api` 代理到 `http://127.0.0.1:18080`。本地多子域名开发需在 `hosts` 添加：
 
 ```text
 127.0.0.1 training.localhost valuation.localhost mentor.localhost admin.localhost recruit.localhost
@@ -211,7 +228,8 @@ make frontend-dev                              # 默认 :5173
 
 ### 5. 访问系统
 
-- 前端（开发）：<http://localhost:5173>（或各子域名）
+- 学员端 / AI 前端（开发）：<http://localhost:5173>（或各子域名）
+- 管理工作台（开发）：<http://admin.localhost:5174>、<http://mentor.localhost:5174>、<http://recruit.localhost:5174>
 - 后端 API：<http://localhost:8080/api>
 
 ## 默认账号
@@ -278,10 +296,16 @@ make frontend-build      # 生产构建（含 precompress）
 make frontend-typecheck  # vue-tsc --noEmit
 make frontend-test       # vitest run
 make frontend-check      # typecheck + test
-make check-all           # 后端 check + 前端 check
+make workbench-install   # npm ci（按 workbench/package-lock.json）
+make workbench-dev       # Vite 开发服务器 :5174
+make workbench-build     # 生产构建（vite build + tsc -b）
+make workbench-typecheck # tsc -b
+make workbench-test      # vitest run
+make workbench-check     # typecheck + test
+make check-all           # 后端 check + 两个前端 check
 ```
 
-等价的原生命令是 `cd frontend && npm ci / npm run dev / ...`；`make` 只是从仓库根统一入口。
+等价的原生命令是 `cd frontend && npm ci / npm run dev / ...` 或 `cd workbench && npm ci / npm run dev / ...`；`make` 只是从仓库根统一入口。
 
 ### 移动端（在 `training-app/叉车维修培训学员端跨端应用/` 下）
 
@@ -291,6 +315,7 @@ make check-all           # 后端 check + 前端 check
 
 - 后端：`go test ./internal/core/ -race`；单用例 `-run TestXxx`
 - 前端：`npx vitest run src/api/__tests__/page.spec.ts`；按名 `-t "用例名片段"`
+ - 管理工作台：`cd workbench && npx vitest run src/lib/markdown.test.ts`；按名 `-t "用例名片段"`
 - 移动端：按套件所在腿选 `jest --config`（选错腿会让 jest 当套件不存在）
 
 ## 数据库迁移
@@ -308,6 +333,7 @@ make check-all           # 后端 check + 前端 check
 - **后端**（`backend/`）：`gofmt -l .` → `go vet ./...` → `golangci-lint run ./...` → `go test ./...`。`golangci-lint` 用 **v2.15.0**，本机与 CI 同版本同配置（2026-11-04 #2266 起本机可跑，此前 v1 时代因工具链过旧只能靠 CI 兜底）；WSL 下 Go 工具链在 `~/go/bin`
 - **守卫**：改前端 UI / api 消费面 / 端点错误面 / 目录排序 / 图标字号后，跑对应的 `node scripts/check-*.mjs --all`；自检 `node --test scripts/*.test.mjs`
 - **前端**（`frontend/`）：`make frontend-typecheck`、`make frontend-test`
+- **管理工作台**（`workbench/`）：`make workbench-check`、`npm run lint`、`npm run build`
 - **部署配置**：`docker compose -f deploy/docker-compose.prod.yml config -q`；变更计划 `python3 deploy/deploy.py --plan`；判据测试见 `deploy/README.md`「判据物与本地校验」
 ## 部署
 
@@ -322,14 +348,15 @@ python3 deploy/deploy.py down                  # 停栈，命名卷保留
 ```
 
 - `deploy/deploy.py` 按「容器状态 + 镜像 ID + compose config-hash」算计划，只重建真正变化的服务；`postgres` 默认永不因应用变更而重建（配置漂移会中止，需显式 `--force-data-services`）
-- `deploy/docker-compose.prod.yml` 编排 `postgres` / `backend`（仅内网）/ `frontend`（静态文件，宿主机 127.0.0.1:18081）；转换服务由 `infra-gateway` 的共享 sidecar 提供
+- `deploy/docker-compose.prod.yml` 编排 `postgres` / `backend`（仅内网）/ `frontend`（学员端与 AI，宿主机 127.0.0.1:18081）/ `workbench`（管理工作台，宿主机 127.0.0.1:18082）；转换服务由 `infra-gateway` 的共享 sidecar 提供
+- 网关路由在独立仓库 `infra-gateway` 维护：`admin.` / `mentor.` / `recruit.` 的 SPA 反代指向 18082，`training.` / `ai.` 仍指向 18081；`/api/` 继续指向 backend。上线与回退说明见 [`deploy/README.md`](deploy/README.md)「管理工作台（workbench，18082）接入与网关切换」
 - 生产发布在本机执行 `pwsh scripts/publish.ps1` 预览，确认后加 `-Apply`。首次部署见 [服务器配置](deploy/README.md#生产手动发布)。
 - 服务器初始化、备份和拓扑快照在 `deploy/` 下。生产巡检与 systemd 单元由独立仓库 `infra-gateway/watchdog/` 维护
 
 ### CI/CD（GitHub Actions）
 
 - 非 master 分支 push 跑 CI，PR 触发证据检查。合并 master 不触发生产发布。
-- `ci.yml`：`changes` → `backend-lint` / `backend-test`（按包分两片）/ `frontend-check` / `security-scan` / `migration-check` / `mobile-test` → `ci-summary`；含守卫与门自身的自检 job
+- `ci.yml`：`changes` → `backend-lint` / `backend-test`（按包分两片）/ `frontend-check` / `workbench-check` / `security-scan` / `migration-check` / `mobile-test` → `ci-summary`；含守卫与门自身的自检 job
 - `pr-evidence.yml`：验收证据段校验，**只对命中运行时面的 PR 判红**；证据 = PR 正文一行 `跑于 <sha7>` + 门读数行原样（A1 形态，#2100）
 - `branch-residue.yml`：每日扫描合并后残留分支（只报警、不删）
 - **合并门禁**：ruleset 要求必检 `ci-summary` 通过且分支与 master 同步。
@@ -341,10 +368,11 @@ python3 deploy/deploy.py down                  # 停栈，命名卷保留
 | [`CONTEXT.md`](./CONTEXT.md) | 领域词汇表（canonical 术语与 Avoid 清单） |
 | [`API.md`](./API.md) | API 清单 |
 | [`AGENTS.md`](./AGENTS.md) | AI / agent 工作约定、验收门与发布流程 |
-| [`docs/adr/`](./docs/adr/) | 架构决策记录 ADR-0001 ~ ADR-0116（115 篇） |
+| [`docs/adr/`](./docs/adr/) | 架构决策记录 ADR-0001 ~ ADR-0120（119 篇，篇数用时现测） |
 | [`docs/agents/`](./docs/agents/) | agent 工作约定（**checks.md** 为测试与检查权威版本，**release.md** 为发布流程） |
 | [`docs/README.md`](./docs/README.md) | `docs/` 索引与入库 / 本地分层规则 |
 | [`deploy/README.md`](deploy/README.md) | 部署面：CLI、编排、数据库升级 runbook、域名 / 回源 / 诊断 |
+| [`workbench/README.md`](workbench/README.md) | 管理工作台：本地运行、目录约定、页面接入与检查 |
 | [`training-app/叉车维修培训学员端跨端应用/AGENTS.md`](training-app/叉车维修培训学员端跨端应用/AGENTS.md) | 移动端工作约定与验收门 |
 | [`THIRD_PARTY.md`](./THIRD_PARTY.md) | 第三方组件与许可 |
 | `docs/reference/CODE_WIKI.md` | 代码百科（本地不入库，故不设链接） |

@@ -61,6 +61,7 @@ var EnvVars = []EnvVar{
 	{Name: "TENCENT_SMS_REGION", Default: "ap-guangzhou", Desc: "腾讯云短信区域"},
 	{Name: "TRUSTED_PROXIES", Default: "127.0.0.1/32,172.19.0.1/32,192.168.240.1/32", Desc: "受信反代网段（可信取 IP，ADR-0045）"},
 	{Name: "UPLOADS_VOLUME", Default: "uploads-data", Desc: "上传目录卷"},
+	{Name: "WORKBENCH_IMAGE", Default: "forklift-workbench:latest", Desc: "管理工作台前端镜像"},
 }
 
 // byName 变量名索引（渲染与断言共用）。

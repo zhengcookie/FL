@@ -309,7 +309,7 @@ describe('href()：跳转入口由页面描述符表派生（票8b）', () => {
   it('RouteName 派生自本表：每条记录都带不重复的 name、绝对 path 与 component（名单与路径同处一张表）', () => {
     const names = pages.map(p => p.name as string)
     expect(new Set(names).size).toBe(names.length)
-    expect(names.length).toBeGreaterThan(60)
+    expect(names.length).toBeGreaterThan(30)
     for (const page of pages) {
       expect(page.path.startsWith('/'), page.name + ' 的 path 必须是绝对路径').toBe(true)
       expect(typeof page.component).toBe('function')

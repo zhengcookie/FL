@@ -562,9 +562,8 @@ function writeBackWithoutGuard(text: string, fnName: string): string[] {
 const COMPOSABLE_SRC = resolve(__dirname, '..')
 
 describe('R5 写回代数（#1354）：composable 的写回排在批次代数比对之后', () => {
-  /** 三个「await 回来后写状态」的宿主：本件补的 useAdminTable.load 与真源 useAsyncPage 的两条装载流。 */
+  /** 两个「await 回来后写状态」的宿主：useAsyncPage 的两条装载流（旧 useAdminTable 已随管理端迁出）。 */
   const targets: Array<{ file: string; fn: string }> = [
-    { file: resolve(COMPOSABLE_SRC, 'useAdminTable.ts'), fn: 'load' },
     { file: resolve(COMPOSABLE_SRC, 'useAsyncPage.ts'), fn: 'run' },
     { file: resolve(COMPOSABLE_SRC, 'useAsyncPage.ts'), fn: 'loadMore' }
   ]
@@ -631,5 +630,4 @@ describe('R5 写回代数（#1354）：composable 的写回排在批次代数比
     expect(writeBackWithoutGuard(missing, 'load')).toEqual(['扫描面空转：找不到装载函数 load()'])
   })
 })
-
 

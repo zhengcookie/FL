@@ -23,7 +23,6 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { SubdomainType } from '@/utils/subdomain'
 import { getTargetSubdomainForPath } from '@/utils/subdomain'
 import { courseLearningReturn } from '@/utils/authRedirect'
-import { adminLandingPage, tutorLandingPage } from '@/config/navigation'
 import type { Workspace } from '@/config/pages'
 import type { AuthzCapability } from '@/config/authz'
 import { holdsCapability, isDynamicRole } from '@/utils/authzRuntime'
@@ -31,9 +30,6 @@ import { holdsCapability, isDynamicRole } from '@/utils/authzRuntime'
 /** 工作区 → 目标子域名（auth 无单一目标子域名，由 subdomainBoundaryStep 特判） */
 export const WORKSPACE_SUBDOMAIN: Record<Exclude<Workspace, 'auth'>, SubdomainType> = {
   training: 'training',
-  tutor: 'tutor',
-  recruit: 'recruit',
-  manage: 'admin',
   ai: 'ai'
 }
 
@@ -209,13 +205,9 @@ export const roleStep: GuardStep = (input, state) => {
 }
 
 /**
- * 可见性不足时的统一回落：管理员回**自己看得见的**管理页、导师回导师工作台、
- * 其余回学员工作区。
- *
- * 管理员这一支不再是「回工作台」写死的那一条（#1638）：dashboard 自己也要能力位，
- * 一个能力集为空的账号会在 dashboard 上无限重定向，vue-router 中止导航 ⇒ 整页空白。
- * 落点改由 adminLandingPage 按**运行时能力集**算：仪表盘可达 → 仪表盘；
- * 否则侧栏顺序的第一个可达页；一个都没有 → 「无管理权限」页（真的会渲染）。
+ * 可见性不足时的统一回落：管理/导师/招聘端已迁至独立 workbench 应用，旧 Vue 不再承载
+ * 它们的页面；这些角色不再回落到本地路由名，非 IP 直连时按主机交接去新工作台，IP 直连 /
+ * 非 main 子域上与旧子域身份不变式一致地清登录态回登录页。其余角色回学员工作区。
  */
 function workspaceFallback(input: GuardInput, state: GuardState): GuardDecision {
   // #1651 / ADR-0075 —— 回落出口的子域身份不变式：父域 Cookie 让任何登录态在所有子域生效，
@@ -232,24 +224,22 @@ function workspaceFallback(input: GuardInput, state: GuardState): GuardDecision 
       return { action: 'redirect', to: { path: '/login', query: { redirect: input.fullPath } }, clearAuth: true }
     }
   }
-  const decision: GuardDecision = (() => {
-    if (state.role === 'admin') {
-      const landing = adminLandingPage(capability =>
-        holdsCapability(state.role, state.capabilities, capability)
-      )
-      return { action: 'redirect', to: { name: landing } }
+  const staffHome: Record<string, { target: SubdomainType; path: string }> = {
+    admin: { target: 'admin', path: '/admin/dashboard' },
+    tutor: { target: 'tutor', path: '/training/tutor' },
+    recruiter: { target: 'recruit', path: '/recruit' }
+  }
+  const home = staffHome[state.role]
+  if (home) {
+    // 管理端 / 导师端 / 招聘端已迁至独立 workbench 应用（独立子域名、独立路由表）。
+    // 旧 Vue 不再承载这三个工作区：非 IP 直连时按主机交接跳去新工作台；IP 直连无子域名可交接，
+    // 清登录态回登录页（避免落到已删除的路由名上无限回落）。
+    if (state.ipDirect || state.subdomain !== 'main') {
+      return { action: 'redirect', to: { path: '/login', query: { redirect: input.fullPath } }, clearAuth: true }
     }
-    if (state.role === 'tutor') {
-      // #2600 / 规格 F6：讲师落点按能力集挑，不能写死仪表盘 —— 未挂角色的讲师
-      // 在仪表盘上也要 `tutor.access`，写死就会落在自己看不见的页上再回弹（#1638 同型）。
-      const landing = tutorLandingPage(capability =>
-        holdsCapability(state.role, state.capabilities, capability)
-      )
-      return { action: 'redirect', to: { name: landing } }
-    }
-    // 其余 → 学员工作区
-    return { action: 'redirect', to: '/training' }
-  })()
+    return { action: 'external', target: home.target, path: home.path }
+  }
+  const decision: GuardDecision = { action: 'redirect', to: '/training' }
   // 出口②（共号子域自绕）：recruiter/未知角色的回落落点就是 /training——若当前路径也是它，
   // 重跑守卫会再次进入本函数得到同一决策，vue-router 掐导航成空白页 → 同样清态回登录页。
   if (!state.ipDirect && state.subdomain !== 'main' && decision.to === input.path) {

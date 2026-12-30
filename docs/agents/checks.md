@@ -75,7 +75,19 @@
   - **`clearMocks` 默认变 true**：每个用例前 `vi.clearAllMocks()`（实现留着，只清调用记录）⇒ 「跨用例累计调用次数」的写法不再成立。本仓 149 个文件按新默认全绿，故未显式回填 `clearMocks: false`；新写用例若需要跨用例累计，自己显式声明。
   - **`-t` 匹配的是 ` > ` 拼起来的全名**（此前用空格拼）：只跨单个分段边界的片段会失配——`-t "登录 守卫"` 变 `-t "登录 > 守卫"`，或干脆只写单段 `-t 守卫`。
   - **`vi.mock` / `vi.unmock` / `vi.hoisted` 写在函数或 `describe` 里由「告警」升为「抛错」**（它们本来就会被提升到模块顶层）。本仓现状 0 处嵌套，守住即可。
-  - 覆盖率插件把第三方 istanbul 包换成了自研 fork（`istanbul-lib-*` / `istanbul-reports` / `@istanbuljs/schema` → `@vitest/istanbul-lib-*`，少 21 个包）；**`@babel/core` 仍在**，只是改由 fork 依赖并随之从 7.x 升到 8.0.7（插桩器，与业务产物无关）。另一处口径变化：`coverage.include/exclude` 改为按「相对项目根的路径」匹配（去掉 picomatch 的 `contains`）—— 同一份源码两版实测报出**同样的 279 个文件**，口径未漂。
+ - 覆盖率插件把第三方 istanbul 包换成了自研 fork（`istanbul-lib-*` / `istanbul-reports` / `@istanbuljs/schema` → `@vitest/istanbul-lib-*`，少 21 个包）；**`@babel/core` 仍在**，只是改由 fork 依赖并随之从 7.x 升到 8.0.7（插桩器，与业务产物无关）。另一处口径变化：`coverage.include/exclude` 改为按「相对项目根的路径」匹配（去掉 picomatch 的 `contains`）—— 同一份源码两版实测报出**同样的 279 个文件**，口径未漂。
+
+## 管理工作台（`workbench/`）
+
+管理端 / 讲师端 / 招聘端的 React + shadcn-admin 应用（ADR-0120），`cd workbench` 后：
+
+- `npm run typecheck`（`tsc -b`）
+- `npm run lint`（ESLint；CI 的 `workbench-check` 会跑）
+- `npm test`（Vitest 4 + Testing Library + happy-dom）
+- `npm run build`（`vite build && tsc -b`）
+- 生成物禁止手改：`cd backend && go run ./cmd/gen-apitypes -out-dir ../workbench/src/api/generated`、`go run ./cmd/gen-authz -out ../workbench/src/contracts/authz.gen.ts`；`src/routeTree.gen.ts` 由 TanStack Router 插件生成。
+- CI：`.github/workflows/ci.yml` 的 `workbench-check`（lint → typecheck → test → build）；仓库根 `make workbench-check` 只做 typecheck + test。
+- 新文件同样受 20KB 大小闸约束；shadcn 组件里 `src/components/ui` 在 ESLint 忽略、`routeTree.gen.ts` 在大小闸豁免，其他业务代码不例外。
 
 ## 部署配置
 

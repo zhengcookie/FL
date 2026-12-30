@@ -25,6 +25,7 @@ _APP_CONTAINERS = (
     "forklift-backend-prod",
     "forklift-frontend-prod",
     "forklift-open-school-prod",
+    "forklift-workbench-prod",
 )
 _SAFE_RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 _CONTAINER_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\Z")
@@ -373,6 +374,9 @@ def _validate_snapshot(
             or any(not isinstance(item, str) or not _CONTAINER_NAME.fullmatch(item)
                    for item in containers)):
         raise TopologySnapshotError("快照缺少有效 expected_containers")
+    # 必需集合保持升级前三个应用容器：旧版已发布快照（还没有 workbench）在首次
+    # 发布/回滚到上一版时仍须通过校验；新拓扑的 expected_containers 由 _APP_CONTAINERS
+    # 生成，已包含 forklift-workbench-prod。
     required_containers = {
         "forklift-backend-prod",
         "forklift-frontend-prod",

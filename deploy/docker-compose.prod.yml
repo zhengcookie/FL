@@ -282,6 +282,36 @@ services:
         max-size: "50m"
         max-file: "3"
 
+  # ==========================================
+  # 管理工作台（React + shadcn-admin，切流前仅宿主机回环预览）
+  # ==========================================
+  workbench:
+    build:
+      context: ../workbench
+      dockerfile: Dockerfile
+    image: ${WORKBENCH_IMAGE:-forklift-workbench:latest}
+    container_name: forklift-workbench-prod
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [forklift-net]
+    ports:
+      - "127.0.0.1:18082:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+        reservations:
+          memory: 128M
+          cpus: "0.25"
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
 networks:
   forklift-net:
     driver: bridge

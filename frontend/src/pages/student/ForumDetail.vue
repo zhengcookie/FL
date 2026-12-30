@@ -1,6 +1,6 @@
 <template>
   <!-- 页面根是**撑满内容列的 flex 列**（2026-10-28）：回复区要贴在内容列底部，
-       而不是「跟着内容一起上浮、下面留一大块空白」。撑满靠 `flex-1`（SidebarLayout 的
+       而不是「跟着内容一起上浮、下面留一大块空白」。撑满靠 `flex-1`（旧侧栏外壳的
        .main-content 是 flex 列，页面根是它的 flex 项），不靠百分比高度 —— 后者要算
        「100vh 减顶栏减页脚」，是外壳知识的第二份拷贝。 -->
   <div class="mx-auto flex w-full max-w-[900px] flex-1 flex-col">

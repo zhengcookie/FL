@@ -59,7 +59,7 @@ describe('页面描述符 ↔ 路由表', () => {
 })
 
 describe('导航树 ↔ 路由表', () => {
-  const workspaces: Workspace[] = ['training', 'tutor', 'manage', 'recruit']
+  const workspaces: Workspace[] = ['training']
 
   it('导航项的 routeName / activeRouteNames 都能在路由表里找到', () => {
     for (const ws of workspaces) {

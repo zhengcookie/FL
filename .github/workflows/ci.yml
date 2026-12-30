@@ -31,7 +31,7 @@ env:
 
 jobs:
   # ============================================================
-  # Stage 1: 代码变更检测（backend/frontend 无关变更时跳过对应 job，但 ci-summary 仍会上报结论）
+  # Stage 1: 代码变更检测（backend/frontend/workbench 无关变更时跳过对应 job，但 ci-summary 仍会上报结论）
   # ============================================================
   changes:
     runs-on: ubuntu-latest
@@ -39,6 +39,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       mobile: ${{ steps.filter.outputs.mobile }}
+      workbench: ${{ steps.filter.outputs.workbench }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,6 +62,9 @@ jobs:
               - '.github/workflows/**'
             mobile:
               - 'training-app/**'
+              - '.github/workflows/**'
+            workbench:
+              - 'workbench/**'
               - '.github/workflows/**'
 
   # ============================================================
@@ -380,6 +384,39 @@ jobs:
         run: |
           git fetch origin "${{ github.event.repository.default_branch }}" --depth=1
           bash scripts/check-bare-hex.sh --diff "origin/${{ github.event.repository.default_branch }}"
+
+      - name: 生产构建
+        run: npm run build
+
+  # ============================================================
+  # Stage 4.5: 管理工作台 - 类型检查 + 测试 + 构建
+  # ============================================================
+  workbench-check:
+    needs: changes
+    if: needs.changes.outputs.workbench == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workbench
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: workbench/package-lock.json
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript 类型检查
+        run: npm run typecheck
+
+      - name: 单元测试
+        run: npm test
 
       - name: 生产构建
         run: npm run build
@@ -813,7 +850,7 @@ jobs:
   #   漏掉它时「changes 失败 ⇒ 子 job 全部 skipped ⇒ FAILED 为空 ⇒ 汇总 success」。
   #   锁见 scripts/ci-summary-needs.test.mjs（依赖闭包 + needs==check 清单相等），由 el-controls-selftest 跑。
   ci-summary:
-    needs: [changes, backend-lint, backend-test, frontend-check, frontend-test, mobile-test, pr-evidence-selftest, el-controls-selftest, security-scan, migration-check]
+    needs: [changes, backend-lint, backend-test, frontend-check, frontend-test, workbench-check, mobile-test, pr-evidence-selftest, el-controls-selftest, security-scan, migration-check]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -846,6 +883,7 @@ jobs:
           check "${{ needs.backend-test.result }}" "backend-test"
           check "${{ needs.frontend-test.result }}" "frontend-test"
           check "${{ needs.frontend-check.result }}" "frontend-check"
+          check "${{ needs.workbench-check.result }}" "workbench-check"
           check "${{ needs.mobile-test.result }}" "mobile-test"
           check "${{ needs.pr-evidence-selftest.result }}" "pr-evidence-selftest"
           check "${{ needs.el-controls-selftest.result }}" "el-controls-selftest"

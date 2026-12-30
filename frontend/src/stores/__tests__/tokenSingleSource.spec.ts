@@ -9,8 +9,7 @@
 //
 // 三条判据各自的锁：
 //   判据 1「刷新之后 authStore.token 与 localStorage 一致」→ 外改 storage 立刻同值 + 真 401 静默刷新链路；
-//   判据 2「长驻页面插图不 401」→ 消费面结构锁（页面/组件不得把 store 的令牌内联进请求头）+
-//          MarkdownEditor 的按请求现取用例（components/tutor/__tests__/markdownEditorUploadToken.spec.ts）；
+//   判据 2「长驻页面插图不 401」→ 消费面结构锁（页面/组件不得把 store 的令牌内联进请求头）；
 //   判据 3「结构上不存在第二份 token 真相」→ 源码扫描：碰令牌 storage 的三个 API 只许出现在派生 ref 里。
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -270,7 +269,7 @@ describe('判据 2 的结构锁：页面/组件不得把 store 的令牌内联�
     // 走查静默失灵（目录改名 / 后缀判据写错）会让「无违规」恒真 —— 与 checks.md 里
     // 「扫描面为空即 Fatal」的防空转半边同口径
     expect(scanned.length).toBeGreaterThan(100)
-    expect(scanned.some(f => f.endsWith(join('tutor', 'MarkdownEditor.vue')))).toBe(true)
+    expect(scanned.some(f => f.endsWith(join('student', 'ForumPage.vue')))).toBe(true)
   })
 
   it('pages/ 与 components/ 里没有「请求头内联 store 令牌」的写法', () => {

@@ -16,12 +16,7 @@ const SRC = resolve(__dirname, '../..')
 /** 票面「涉及文件」里的模板面；换名 / 搬走必须同步这里（路径不存在即读取失败，不会静默漏扫）。 */
 const PAGES = [
   'pages/student/ResumePage.vue',
-  'pages/student/MyApplications.vue',
-  'pages/recruit/MyRequests.vue',
-  'pages/recruit/ApplicationList.vue',
-  'pages/recruit/Resumes.vue',
-  'pages/recruit/ResumeDetail.vue',
-  'pages/admin/Inspection.vue'
+  'pages/student/MyApplications.vue'
 ]
 
 /** 状态词表（descriptor 文案）——模板里只能经 descriptor 出，写成裸串即红。 */
@@ -34,13 +29,11 @@ const STATUS_WORDS = [
 
 /**
  * 统一前的漂移文案（#1103 动作 4）。「待处理」是通用词（举报队列等相邻域还在用），
- * 所以只在**当初写错的这 4 个消费面**里禁回流，不做全站扫。
+ * 所以只在**当初写错的消费面**里禁回流，不做全站扫。
  */
 const RETIRED: Record<string, string[]> = {
   'pages/student/ResumePage.vue': ['待处理'],
-  'pages/student/MyApplications.vue': ['待处理'],
-  'pages/recruit/MyRequests.vue': ['待处理'],
-  'pages/recruit/Resumes.vue': ['已授权', '待学员确认']
+  'pages/student/MyApplications.vue': ['待处理']
 }
 
 /** 模板编译后的字符串字面量（双引号 / 单引号两种形态）。 */

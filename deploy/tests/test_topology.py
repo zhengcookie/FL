@@ -91,6 +91,8 @@ class ResolveTopologyTest(unittest.TestCase):
             ["docker-compose.prod.yml", "docker-compose.external-db.yml"],
         )
         self.assertIn("forklift-pg-prod", docker.database.expected_containers)
+        self.assertIn("forklift-workbench-prod", docker.database.expected_containers)
+        self.assertIn("forklift-workbench-prod", external.database.expected_containers)
         self.assertNotIn("forklift-pg-prod", external.database.expected_containers)
         self.assertEqual(docker.database.data_services, ("postgres",))
         self.assertEqual(external.database.data_services, ())
@@ -135,6 +137,7 @@ class TopologySnapshotTest(unittest.TestCase):
             self.assertEqual(first["postgres_image"], "postgres:18-alpine")
             self.assertEqual(first["pg_volume"], "pgdata-prod")
             self.assertIn("forklift-pg-prod", first["expected_containers"])
+            self.assertIn("forklift-workbench-prod", first["expected_containers"])
             if os.name != "nt":
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
@@ -222,6 +225,20 @@ class TopologySnapshotTest(unittest.TestCase):
                 read_topology_snapshot(path, expected_release_id="sha-current")
             with self.assertRaises(TopologySnapshotError):
                 read_topology_snapshot(path)
+
+    def test_snapshot_accepts_legacy_container_set_without_workbench(self):
+        # 升级前发布的快照（旧应用三容器）必须仍能通过校验，否则首次发布与回滚到上一版会被挡住。
+        with tempfile.TemporaryDirectory() as raw_tmp:
+            tmp = Path(raw_tmp)
+            path = snapshot_path_for(tmp)
+            write_topology_snapshot(path, self._topology(tmp))
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["expected_containers"] = [
+                name for name in payload["expected_containers"] if name != "forklift-workbench-prod"
+            ]
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            legacy = read_topology_snapshot(path, expected_release_id="sha-current")
+            self.assertNotIn("forklift-workbench-prod", legacy["expected_containers"])
 
     def test_snapshot_release_id_prefers_image_tag(self):
         with tempfile.TemporaryDirectory() as raw_tmp:

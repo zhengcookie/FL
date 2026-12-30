@@ -26,10 +26,4 @@ describe('AI 功能派生面：前端不重复注册表已给出的事实', () =
     expect(ui).not.toContain('routePath')
   })
 
-  it('设置页的助手模式键来自生成物，不再硬编码', () => {
-    const page = readFileSync(resolve(__dirname, '../../pages/admin/AISettings.vue'), 'utf8')
-    expect(page).toContain('AI_ASSISTANT_MODE_KEYS')
-    expect(page).not.toContain('=== \'ai_assistant_normal\'')
-    expect(page).not.toContain('=== \'ai_assistant_expert\'')
-  })
 })

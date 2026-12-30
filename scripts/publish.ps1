@@ -9,7 +9,7 @@ $sshOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15')
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $sha = git rev-parse HEAD
-    $parts = [ordered]@{backend='backend'; frontend='frontend'}
+    $parts = [ordered]@{backend='backend'; frontend='frontend'; workbench='workbench'}
     $tags = @()
     Write-Host "FL production -> ${target}:$root | HEAD $sha (committed files only)"
     foreach ($part in $parts.Keys) {

@@ -230,12 +230,13 @@ describe('动态角色判定的单一入口', () => {
 })
 
 describe('动态能力装载：真实 auth store → router guard 组合（spec #2920 切片 4）', () => {
-  const adminDashboard: GuardInput = {
-    path: '/admin/dashboard',
-    fullPath: '/admin/dashboard',
-    name: 'AdminDashboard',
-    meta: { requiresAuth: true, workspace: 'manage', role: 'admin', capability: 'admin.access' },
-    matched: [{ requiresAuth: true, workspace: 'manage', role: 'admin', capability: 'admin.access' }]
+  // 管理/导师端页面已迁到独立 workbench；这里用仍在旧应用的学员端页面验证同一套能力装载协议。
+  const adminProtectedPage: GuardInput = {
+    path: '/training/forum',
+    fullPath: '/training/forum',
+    name: 'ForumPage',
+    meta: { requiresAuth: true, workspace: 'training', capability: 'admin.access' },
+    matched: [{ requiresAuth: true, workspace: 'training', capability: 'admin.access' }]
   }
 
   function stateFromStore(store: ReturnType<typeof useAuthStore>, role: 'admin' | 'tutor'): GuardState {
@@ -258,7 +259,7 @@ describe('动态能力装载：真实 auth store → router guard 组合（spec 
     store.setAuthData({ token: 't-admin', role: 'admin', account: 'admin1', user_id: 1 } as never)
 
     expect(store.capabilityState).toBe('loading')
-    expect(resolveGuardDecision(adminDashboard, stateFromStore(store, 'admin'))).toEqual({
+    expect(resolveGuardDecision(adminProtectedPage, stateFromStore(store, 'admin'))).toEqual({
       action: 'load-capabilities'
     })
   })
@@ -267,25 +268,23 @@ describe('动态能力装载：真实 auth store → router guard 组合（spec 
     getUserInfo.mockResolvedValue({ pending_fields: [], account: 'admin1', role: 'admin', user_id: 1, username: 'admin1' })
     fetchMyCapabilities
       .mockRejectedValueOnce(new Error('boom'))
-      .mockResolvedValueOnce({ capabilities: ['audit.read'], granted: true })
+      .mockResolvedValueOnce({ capabilities: ['admin.access'], granted: true })
 
     const store = useAuthStore()
     store.setAuthData({ token: 't-admin', role: 'admin', account: 'admin1', user_id: 1 } as never)
     await flushPromises()
 
     expect(store.capabilityState).toBe('failed')
-    expect(resolveGuardDecision(adminDashboard, stateFromStore(store, 'admin'))).toEqual({
+    expect(resolveGuardDecision(adminProtectedPage, stateFromStore(store, 'admin'))).toEqual({
       action: 'redirect',
-      to: { name: 'AdminNoAccess' }
+      to: { path: '/login', query: { redirect: '/training/forum' } },
+      clearAuth: true
     })
 
     await store.loadCapabilities()
 
     expect(store.capabilityState).toBe('ready')
-    expect(resolveGuardDecision(adminDashboard, stateFromStore(store, 'admin'))).toEqual({
-      action: 'redirect',
-      to: { name: 'AuditLogs' }
-    })
+    expect(resolveGuardDecision(adminProtectedPage, stateFromStore(store, 'admin'))).toEqual({ action: 'allow' })
   })
 
   it('并发进入受保护页面复用同一次在途装载', async () => {
@@ -303,7 +302,7 @@ describe('动态能力装载：真实 auth store → router guard 组合（spec 
     await Promise.all([first, second])
 
     expect(fetchMyCapabilities).toHaveBeenCalledTimes(1)
-    expect(resolveGuardDecision(adminDashboard, stateFromStore(store, 'admin'))).toEqual({ action: 'allow' })
+    expect(resolveGuardDecision(adminProtectedPage, stateFromStore(store, 'admin'))).toEqual({ action: 'allow' })
   })
 
   it('讲师复用同一装载协议：loading 等待，落定后守卫按讲师能力放行', async () => {
@@ -312,25 +311,25 @@ describe('动态能力装载：真实 auth store → router guard 组合（spec 
     fetchTutorCapabilities.mockImplementationOnce(
       () => new Promise(resolve => { resolveCaps = resolve }) as never
     )
-    const tutorDashboard: GuardInput = {
-      path: '/training/tutor',
-      fullPath: '/training/tutor',
-      name: 'TutorDashboard',
-      meta: { requiresAuth: true, workspace: 'tutor', role: 'tutor', capability: 'tutor.access' },
-      matched: [{ requiresAuth: true, workspace: 'tutor', role: 'tutor', capability: 'tutor.access' }]
+    const tutorProtectedPage: GuardInput = {
+      path: '/training/forum',
+      fullPath: '/training/forum',
+      name: 'ForumPage',
+      meta: { requiresAuth: true, workspace: 'training', capability: 'tutor.access' },
+      matched: [{ requiresAuth: true, workspace: 'training', capability: 'tutor.access' }]
     }
 
     const store = useAuthStore()
     store.setAuthData({ token: 't-tutor', role: 'tutor', account: 'tutor1', user_id: 9 } as never)
 
-    expect(resolveGuardDecision(tutorDashboard, stateFromStore(store, 'tutor'))).toEqual({
+    expect(resolveGuardDecision(tutorProtectedPage, stateFromStore(store, 'tutor'))).toEqual({
       action: 'load-capabilities'
     })
     resolveCaps({ capabilities: ['tutor.access'], granted: true })
     await flushPromises()
 
     expect(fetchMyCapabilities).not.toHaveBeenCalled()
-    expect(resolveGuardDecision(tutorDashboard, stateFromStore(store, 'tutor'))).toEqual({ action: 'allow' })
+    expect(resolveGuardDecision(tutorProtectedPage, stateFromStore(store, 'tutor'))).toEqual({ action: 'allow' })
   })
 
   it('identity key 变化立即使旧在途请求失效，旧结果不得写入新账号', async () => {

@@ -93,7 +93,7 @@ export interface UseAsyncPageOptions<T = unknown> {
    * 本槽只做页面自己的清理，例如「错误态与陈旧数据不同屏」那类清草稿）。
    *
    * 为什么需要它、而不是让 loader 自己 `catch`：`apply` 只在成功路径被调用，而有些页面的失败路径
-   * **也**要写页面 ref（`admin/ValuationConfigManage.vue` 要清四份草稿）。把清理写在 loader 的
+   * **也**要写页面 ref（页面要清自己的草稿）。把清理写在 loader 的
    * catch 里，就等于把写回搬回守卫之前（正是 R4/R4c 的射程），且**旧轮**的失败会抹掉
    * **新轮**刚落地的数据。写回既然要收在一处，成功与失败两条路都得有槽。
    *

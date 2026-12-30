@@ -37,6 +37,72 @@ SOFTWARE.
 - **使用范围**：仅 `frontend/src/pages/ai-assistant/AIAssistantPage.vue`（AI助手模块），`mode="chat"` 流式渲染，`htmlPolicy="escape"`，一期未启用 `stream-diffs`/`mermaid`/`katex` 等可选 peer。
 - **依赖链**：`markstream-vue` → `markstream-core@2.0.4` (MIT), `stream-markdown-parser@1.2.11` (MIT) — 均为同作者 MIT，随主包一并满足。
 
+## shadcn-admin
+
+- **Package**: `shadcn-admin@2.2.1`（源码模板，不是 npm 直接依赖）
+- **License**: MIT
+- **Copyright**: Copyright (c) 2024 Sat Naing
+- **Source**: https://github.com/satnaing/shadcn-admin
+- **使用范围**：`workbench/` 的应用壳层、DataTable、主题与登录页模式、部分 `src/components/ui` 组件基线；在独立的业务页面中改造使用。
+- **声明原文**：
+
+```
+MIT License
+
+Copyright (c) 2024 Sat Naing
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## shadcn/ui
+
+- **Package**: 组件源码基线（非单一 npm 包）
+- **License**: MIT
+- **Copyright**: Copyright (c) 2023 shadcn
+- **Source**: https://github.com/shadcn-ui/ui
+- **使用范围**：`workbench/src/components/ui/` 下基于 Radix 的 shadcn 组件；Radix UI 等直接依赖各自的 MIT 许可随 npm 包保留。
+- **声明原文**：
+
+```
+MIT License
+
+Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## ip2region（离线 IP 属地库）
 
 - **Go 绑定**: `github.com/lionsoul2014/ip2region/binding/golang@v0.0.0-20260901011515-c1a1fc7d5941`

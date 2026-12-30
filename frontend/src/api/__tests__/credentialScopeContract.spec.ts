@@ -6,7 +6,7 @@
  *      —— `api/client.ts` 的请求拦截器只挂 Authorization（ADR-0047 §4 之后客户端不再注入证件）。
  *   2. 显式传参点 = 冻结清单：每个 credential_id 传参点都有「跟随当前 / 浏览指定 / 归属声明」归属
  *      与依据（见下面表）；新增传参点必须回来登记，否则判红。
- *   3. 「跟随当前」不再逐点显式传：student/tutor 页面不得再把 `credentialStore.current?.id`
+ *   3. 「跟随当前」不再逐点显式传：student 页面不得再把 `credentialStore.current?.id`
  *      直接塞进请求参数（白名单 = ContributionTab 一处，见下）。
  *   4. 浏览指定的页面传参点必须用自解释名 `browseCredentialId`。
  *
@@ -21,8 +21,8 @@ import { isCommentLine, scanCredentialIdPassSites, type CredentialIdPassSites } 
 const SRC = resolve(__dirname, '../..')
 const read = (rel: string) => readFileSync(resolve(SRC, rel), 'utf8')
 
-/** 扫描面：api 层 + 学员端/导师端页面（本期票面涉及的面；扫描器自身不计入）。 */
-const SCAN_DIRS = ['api', 'pages/student', 'pages/tutor']
+/** 扫描面：api 层 + 学员端页面（导师端已迁至 workbench；扫描器自身不计入）。 */
+const SCAN_DIRS = ['api', 'pages/student']
 const SELF = 'api/credentialScopeScan.ts'
 
 /**
@@ -34,10 +34,7 @@ const SELF = 'api/credentialScopeScan.ts'
  * | api/questionBank.ts prop2 | 入参声明，可选 | /question-bank JWT 面：导师端筛选即浏览指定 |
  * | api/training.ts prop4 | 显式传参 | /catalog/tree、/tags 不在 CredentialScoped 里，handler 自读；另两处 legacy_credential_id 是分类→证件映射声明，不是学员分区 |
  * | api/credential.ts prop1 + assign1 | 「当前证件」自身写入 | PATCH /me/credential —— 这是切证件本身，与分区语义无关 |
- * | api/admin.ts prop2 / api/recruit.ts prop1 | 管理/招聘筛选入参 | 各自管理面筛选轴，与学员证件分区无关 |
- * | pages/tutor/QuestionManage.vue assign1 | **浏览指定** | 导师端筛选栏显式挑选证件 |
- * | pages/tutor/QuestionCreate.vue prop1 | 保留历史归属 | 编辑已有题时带回原证件字段 |
- * | pages/tutor/TutorCourses.vue assign1 | **浏览指定** | 导师端「我的课程」按证件筛选 |
+ * | api/admin.ts prop2 | 管理筛选入参 | 管理面筛选轴，与学员证件分区无关 |
  * | pages/student/QuestionDetail.vue prop1 | 归属声明 body | 建题时把读到的题目证件带回去 |
  */
 const EXPECTED_SITES: Record<string, { prop: number; assign: number }> = {
@@ -45,21 +42,15 @@ const EXPECTED_SITES: Record<string, { prop: number; assign: number }> = {
   'api/course.ts': { prop: 1, assign: 0 },
   'api/credential.ts': { prop: 1, assign: 1 },
   'api/questionBank.ts': { prop: 2, assign: 0 },
-  'api/recruit.ts': { prop: 1, assign: 0 },
   'api/training.ts': { prop: 4, assign: 0 },
-  'pages/student/QuestionDetail.vue': { prop: 1, assign: 0 },
-  'pages/tutor/QuestionCreate.vue': { prop: 1, assign: 0 },
-  'pages/tutor/QuestionManage.vue': { prop: 0, assign: 1 },
-  'pages/tutor/TutorCourses.vue': { prop: 0, assign: 1 }
+  'pages/student/QuestionDetail.vue': { prop: 1, assign: 0 }
 }
 
 /** 「跟随当前」显式传参的白名单（值为 store.current.id 的纯投影 + 已有注释说明）。 */
 const FOLLOW_CURRENT_ALLOWLIST: string[] = []
 
 /** 浏览指定语义的页面传参点必须用自解释名。 */
-const BROWSE_MARKERS: Record<string, string[]> = {
-  'pages/tutor/QuestionManage.vue': ['const browseCredentialId'],
-}
+const BROWSE_MARKERS: Record<string, string[]> = {}
 
 /** 声称拦截器会注入 credential_id、且同处没有否定词的行（「不再注入」「不注入」是合法口径）。 */
 function unnegatedInjectionClaims(text: string): string[] {

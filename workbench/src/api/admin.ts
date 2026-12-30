@@ -1,0 +1,423 @@
+// 已迁移模块：走 unwrappedRequest（拦截器解包信封，成功直接返回业务数据 Promise<T>，
+// 业务失败抛错，由页面用 apiErrorMessage 展示；调用方不再自检 res.code）
+//
+// 响应类型**不再手写**：唯一事实源是后端注解 → backend/docs/swagger.json →
+// `cd backend && go run ./cmd/gen-apitypes`（ADR-0048 决策 1/3，issue #965 片七）。
+// 本文件只留请求壳、端点装配与**名称适配**。
+//
+// 入参（query / body）类型**保留手写**并集中在 `./admin-types` 声明：ADR-0048 决策 3 明确
+// 入参不生成（swag 对 body 描述弱，本仓多处 body 是 map[string]any）。带 `Query` / `Payload`
+// 后缀的 interface 都是入参，不是响应形状，勿与生成别名混用。
+//
+// 别名规则（片一统一口径）：旧名与生成形状确实对应时保留旧名（响应形状一律取生成类型）；
+// 旧名对应错形状时删旧名、改出生成名（本片差异逐条记于片七字段级差异清单）。
+import type { Eligibility } from './generated/course'
+import { toPage, type Page } from './page'
+import { unwrappedRequest } from './request'
+import type {
+  AIConfigDTO,
+  AdminAccountDTO,
+  AdminAccountListDTO,
+  AdminCapabilitiesDTO,
+  AdminRoleDTO,
+  AdminRoleListDTO,
+  AdminCourseDetailDTO,
+  AdminStatisticsDTO,
+  AuditLog,
+  AuditLogPageResult,
+  ChapterDTO,
+  BatchApproveResult,
+  BatchRejectResult,
+  ChapterReviewQueueResult,
+  ChapterReviewSnapshotDTO,
+  CourseDTO,
+  CoursePageResult,
+  CourseSortNeighbors,
+  DeleteChapterResult,
+  DeleteCourseResult,
+  FeatureBindingDTO,
+  GenerateContentResultDTO,
+  GenTaskStatus,
+  HrwaiUserCreatedDTO,
+  HrwaiUserPageResult,
+  HrwaiUserSummary,
+  ProfileChangeRequestDTO,
+  ProfileChangeRequestPageResult,
+  RecruiterCreatedDTO,
+  RecruiterListItem,
+  RecruiterListResult,
+  RecruiterPasswordResetResult,
+  RecruiterUpdatedDTO,
+  StatusResultDTO,
+  TutorDTO,
+  TutorDeletedDTO,
+  TutorListDTO,
+  TutorRegisterResultDTO,
+  TutorRoleDTO,
+  TutorRoleListDTO,
+} from './generated/admin'
+import type {
+  AdminHrwaiUsersQuery,
+  CreateHrwaiUserPayload,
+  UpdateHrwaiUserPayload,
+  AdminTutorsQuery,
+  AddTutorPayload,
+  GenerateContentPayload,
+  ProfileReviewsQuery,
+  AuditLogsQuery,
+  CreateAIConfigPayload,
+  UpdateAIConfigPayload,
+  AdminCoursesQuery,
+  CoursePayload,
+  ChapterPayload,
+  AdminRecruitersQuery,
+  AddRecruiterPayload,
+  AdminRolePayload,
+  AdminTutorRolePayload,
+  AdminAccountPayload,
+  AdminTutorCourseAssignmentList,
+  AdminTutorCourseAssignResult,
+} from './admin-types'
+
+export * from './admin-types'
+
+export const adminApi = {
+  /**
+   * 当前管理员的**有效能力集**（#1618 段1）。
+   *
+   * 管理端权限由超管按角色分配，静态能力表对 admin 有意为空 —— 守卫与侧栏的运行时判据取自这里。
+   * 只要求「是管理员」即可读（不要求 admin.access）：前端要靠它才能判断自己能不能进管理端。
+   */
+  fetchMyCapabilities() {
+    return unwrappedRequest.get<AdminCapabilitiesDTO>('/admin/me/capabilities')
+  },
+
+  // ===== 授权管理（#1621 段4）：角色 CRUD + 管理员挂角色 =====
+  // 后端把「受保护角色不可改不可删」「最后一个超管不可降级」做成 409；本层不吞错，
+  // 由 client 拦截器抛出后端文案，页面在 onError 中展示即可。
+  listAdminRoles() {
+    return unwrappedRequest.get<AdminRoleListDTO>('/admin/roles')
+  },
+
+  createAdminRole(data: AdminRolePayload) {
+    return unwrappedRequest.post<AdminRoleDTO>('/admin/roles', data)
+  },
+
+  updateAdminRole(roleId: number, data: AdminRolePayload) {
+    return unwrappedRequest.put<AdminRoleDTO>(`/admin/roles/${roleId}`, data)
+  },
+
+  deleteAdminRole(roleId: number) {
+    return unwrappedRequest.delete<null>(`/admin/roles/${roleId}`)
+  },
+
+  listAdminAccounts() {
+    return unwrappedRequest.get<AdminAccountListDTO>('/admin/accounts')
+  },
+
+  /** 新建管理员（#1632）：口令由后端按 6-20 位规则校验后 bcrypt 落库。 */
+  createAdminAccount(data: AdminAccountPayload) {
+    return unwrappedRequest.post<AdminAccountDTO>('/admin/accounts', data)
+  },
+
+  /**
+   * 删除管理员（#1632）。
+   *
+   * 后端会拒三种：删自己、删最后一个超管（409），账号不存在（404）——**前端不预判**
+   * （预判要在前端重算一遍服务端不变式），由调用方在 onError 中展示后端文案。
+   */
+  deleteAdminAccount(adminId: number) {
+    return unwrappedRequest.delete<null>(`/admin/accounts/${adminId}`)
+  },
+
+  assignAdminRole(adminId: number, roleId: number) {
+    return unwrappedRequest.put<AdminAccountDTO>(`/admin/accounts/${adminId}/role`, { role_id: roleId })
+  },
+
+  /**
+   * 代重置管理员口令（#1640）。
+   *
+   * 后端走与学员/讲师/招聘者**同一条**口令写面动作：6-20 位规则 → bcrypt 落库 → 全会话吊销
+   * （该账号旧 refresh 链当场失效）。响应不回显口令。
+   */
+  resetAdminPassword(adminId: number, password: string) {
+    return unwrappedRequest.put<null>(`/admin/accounts/${adminId}/password`, { password })
+  },
+
+  // ===== HRWAI 用户管理(统一) =====
+  /** 列表（后端行键 = `list`）。 */
+  async getHrwaiUsers(params: AdminHrwaiUsersQuery): Promise<Page<HrwaiUserSummary>> {
+    const res = await unwrappedRequest.get<HrwaiUserPageResult>('/admin/hrwai-users', { params })
+    return toPage(res?.list, res?.total)
+  },
+
+  createHrwaiUser(data: CreateHrwaiUserPayload) {
+    return unwrappedRequest.post<HrwaiUserCreatedDTO>('/admin/hrwai-users', data)
+  },
+
+  updateHrwaiUser(id: number, data: UpdateHrwaiUserPayload) {
+    return unwrappedRequest.put<null>(`/admin/hrwai-users/${id}`, data)
+  },
+
+  resetHrwaiUserPassword(id: number, password: string) {
+    return unwrappedRequest.put<null>(`/admin/hrwai-users/${id}/password`, { password })
+  },
+
+  toggleHrwaiUserStatus(id: number) {
+    return unwrappedRequest.put<StatusResultDTO>(`/admin/hrwai-users/${id}/status`)
+  },
+
+  deleteHrwaiUser(id: number) {
+    return unwrappedRequest.delete<null>(`/admin/hrwai-users/${id}`)
+  },
+
+  // ===== 导师管理 =====
+  /** 列表（后端行键 = `tutors`）。 */
+  async getTutors(params: AdminTutorsQuery): Promise<Page<TutorDTO>> {
+    const res = await unwrappedRequest.get<TutorListDTO>('/admin/tutors', { params })
+    return toPage(res?.tutors, res?.total)
+  },
+
+  addTutor(data: AddTutorPayload) {
+    return unwrappedRequest.post<TutorRegisterResultDTO>('/admin/tutor', data)
+  },
+
+  deleteTutor(id: number) {
+    return unwrappedRequest.delete<TutorDeletedDTO>(`/admin/tutor/${id}`)
+  },
+
+  resetTutorPassword(id: number, password: string) {
+    return unwrappedRequest.put<null>(`/admin/tutor/${id}/password`, { password })
+  },
+
+  toggleTutorStatus(id: number) {
+    return unwrappedRequest.put<StatusResultDTO>(`/admin/tutor/${id}/status`)
+  },
+
+  // ===== 讲师角色链（#2599 E7）=====
+  //
+  // 为什么与「管理角色」分成两组接口而不是共用一个：两边的能力键收口面不同
+  // （讲师角色只收讲师侧 7 键，管理员侧键一律 400），共用一组会把这个差异藏进入参校验里。
+  /** 讲师角色列表（含每个角色的能力键）。 */
+  listTutorRoles() {
+    return unwrappedRequest.get<TutorRoleListDTO>('/admin/tutor-roles')
+  },
+
+  /** 新建讲师角色；能力键必须是讲师侧键，管理员侧键会被 400 拒。 */
+  createTutorRole(data: AdminTutorRolePayload) {
+    return unwrappedRequest.post<TutorRoleDTO>('/admin/tutor-roles', data)
+  },
+
+  /** 改讲师角色名 / 备注 / 能力集；受保护的全权讲师一律 409。 */
+  updateTutorRole(roleId: number, data: AdminTutorRolePayload) {
+    return unwrappedRequest.put<TutorRoleDTO>(`/admin/tutor-roles/${roleId}`, data)
+  },
+
+  /** 删讲师角色；受保护角色或仍被讲师挂着的角色 409。 */
+  deleteTutorRole(roleId: number) {
+    return unwrappedRequest.delete<null>(`/admin/tutor-roles/${roleId}`)
+  },
+
+  /** 给讲师挂角色 / 换角色；roleId = 0 表示摘掉角色（未授权）。 */
+  assignTutorRole(tutorId: number, roleId: number) {
+    return unwrappedRequest.put<TutorDTO>(`/admin/tutor/${tutorId}/role`, { role_id: roleId })
+  },
+
+  // ===== 讲师课程分配（#2597 D4）=====
+  /** 查某讲师已分配的课程（抽屉「已分配」标识的数据源）。 */
+  getTutorCourses(tutorId: number) {
+    return unwrappedRequest.get<AdminTutorCourseAssignmentList>(`/admin/tutor/${tutorId}/courses`)
+  },
+
+  /** 批量代分配（来源记 admin，重复分配幂等）。 */
+  assignTutorCourses(tutorId: number, courseIds: number[]) {
+    return unwrappedRequest.post<AdminTutorCourseAssignResult>(`/admin/tutor/${tutorId}/courses`, {
+      course_ids: courseIds
+    })
+  },
+
+  /** 批量移除（不回溯：章节作者归属与在审内容不受影响）。 */
+  removeTutorCourses(tutorId: number, courseIds: number[]) {
+    return unwrappedRequest.delete<AdminTutorCourseAssignResult>(`/admin/tutor/${tutorId}/courses`, {
+      data: { course_ids: courseIds }
+    })
+  },
+  // ===== 企业招聘者管理（#416） =====
+  /** 列表（后端行键 = `items`）。 */
+  async getRecruiters(params: AdminRecruitersQuery): Promise<Page<RecruiterListItem>> {
+    const res = await unwrappedRequest.get<RecruiterListResult>('/admin/recruiters', { params })
+    return toPage(res?.items, res?.total)
+  },
+
+  addRecruiter(data: AddRecruiterPayload) {
+    return unwrappedRequest.post<RecruiterCreatedDTO>('/admin/recruiters', data)
+  },
+
+  toggleRecruiterStatus(id: number) {
+    return unwrappedRequest.put<StatusResultDTO>(`/admin/recruiters/${id}/status`)
+  },
+
+  // #417：编辑企业信息与重置密码（响应与错误信息不回显口令字段）
+  editRecruiter(id: number, data: Partial<AddRecruiterPayload>) {
+    return unwrappedRequest.put<RecruiterUpdatedDTO>(`/admin/recruiters/${id}`, data)
+  },
+
+  resetRecruiterPassword(id: number, password: string) {
+    return unwrappedRequest.put<RecruiterPasswordResetResult>(`/admin/recruiters/${id}/password`, { password })
+  },
+
+  getStatistics() {
+    return unwrappedRequest.get<AdminStatisticsDTO>('/admin/statistics')
+  },
+
+  generateContent(data: GenerateContentPayload) {
+    return unwrappedRequest.post<GenerateContentResultDTO>('/admin/course/generate-content', data)
+  },
+
+  getGenerateStatus(taskId: string) {
+    return unwrappedRequest.get<GenTaskStatus>(`/admin/course/generate-content/${taskId}`)
+  },
+
+  async getCourses(params: AdminCoursesQuery): Promise<Page<CourseDTO> & Pick<CoursePageResult, 'facets'>> {
+    const res = await unwrappedRequest.get<CoursePageResult>('/admin/courses', { params })
+    return { ...toPage(res?.courses, res?.total), facets: res?.facets }
+  },
+
+  getCourseSortNeighbors(id: number) {
+    return unwrappedRequest.get<CourseSortNeighbors>(`/admin/course/${id}/sort-neighbors`)
+  },
+
+  getCourseDetail(id: number) {
+    return unwrappedRequest.get<AdminCourseDetailDTO>(`/admin/course/${id}`)
+  },
+
+  createCourse(data: CoursePayload) {
+    return unwrappedRequest.post<CourseDTO>('/admin/course', data)
+  },
+
+  setPublicVisibility(id: number, visible: boolean) {
+    return unwrappedRequest.put<Eligibility>(`/admin/course/${id}/public-visibility`, { visible })
+  },
+
+  updateCourse(id: number, data: CoursePayload) {
+    return unwrappedRequest.put<CourseDTO>(`/admin/course/${id}`, data)
+  },
+  /** 交换课程排序（同一方向+等级组内）：PUT /api/admin/course/:id/sort */
+  swapCourse(id: number, swapWith: number) {
+    return unwrappedRequest.put<null>(`/admin/course/${id}/sort`, { swap_with: swapWith })
+  },
+
+  deleteCourse(id: number) {
+    return unwrappedRequest.delete<DeleteCourseResult>(`/admin/course/${id}`)
+  },
+
+  createChapter(courseId: number, data: ChapterPayload) {
+    return unwrappedRequest.post<ChapterDTO>(`/admin/course/${courseId}/chapter`, data)
+  },
+
+  updateChapter(chapterId: number, data: ChapterPayload) {
+    return unwrappedRequest.put<ChapterDTO>(`/admin/chapter/${chapterId}`, data)
+  },
+  // #2498 C4：过审＝在审快照原子切换到已发布槽；无在审版本 409。
+  approveChapterReview(chapterId: number) {
+    return unwrappedRequest.post<ChapterDTO>(`/admin/chapter/${chapterId}/approve-review`)
+  },
+  // #2498 C1/C4：驳回＝弃快照回草稿并记理由（理由必填）。
+  rejectChapterReview(chapterId: number, reason: string) {
+    return unwrappedRequest.post<ChapterDTO>(`/admin/chapter/${chapterId}/reject-review`, { reason })
+  },
+
+  // ===== 章节审核队列（#2499 C9）=====
+
+  /** 待审章节队列：按提交时间升序（先进先审）；出口即 Page（ADR-0060 决策 6） */
+  async listPendingChapterReviews(params: { page?: number; page_size?: number } = {}) {
+    const res = await unwrappedRequest.get<ChapterReviewQueueResult>('/admin/chapter-reviews/pending', { params })
+    return toPage(res.items, res.total)
+  },
+
+  /** 在审快照详情（正文 + 冻结文件清单，不是 working 草稿） */
+  getChapterReviewSnapshot(chapterId: number) {
+    return unwrappedRequest.get<ChapterReviewSnapshotDTO>(`/admin/chapter-reviews/${chapterId}/snapshot`)
+  },
+
+  /** 批量过审：逐章独立事务，失败明细逐条返回 */
+  batchApproveChapterReviews(chapterIds: number[]) {
+    return unwrappedRequest.post<BatchApproveResult>('/admin/chapter-reviews/batch-approve', {
+      chapter_ids: chapterIds
+    })
+  },
+
+  /** 批量驳回：统一理由，逐章独立事务 + 逐章站内信 */
+  batchRejectChapterReviews(chapterIds: number[], reason: string) {
+    return unwrappedRequest.post<BatchRejectResult>('/admin/chapter-reviews/batch-reject', {
+      chapter_ids: chapterIds,
+      reason
+    })
+  },
+
+  deleteChapter(chapterId: number) {
+    return unwrappedRequest.delete<DeleteChapterResult>(`/admin/chapter/${chapterId}`)
+  },
+
+  // ===== AI 多配置 =====
+
+  listAIConfigs() {
+    return unwrappedRequest.get<AIConfigDTO[]>('/admin/ai-configs')
+  },
+
+  createAIConfig(data: CreateAIConfigPayload) {
+    return unwrappedRequest.post<null>('/admin/ai-configs', data)
+  },
+
+  updateAIConfig(id: number, data: UpdateAIConfigPayload) {
+    return unwrappedRequest.put<null>(`/admin/ai-configs/${id}`, data)
+  },
+
+  deleteAIConfig(id: number) {
+    return unwrappedRequest.delete<null>(`/admin/ai-configs/${id}`)
+  },
+
+  testAIConfig(id: number, structured = false) {
+    return unwrappedRequest.post<null>(`/admin/ai-configs/${id}/test`, undefined, structured ? { params: { structured } } : undefined)
+  },
+
+  // ===== 功能绑定 =====
+
+  listFeatureBindings() {
+    return unwrappedRequest.get<FeatureBindingDTO[]>('/admin/ai-feature-bindings')
+  },
+
+  setFeatureBinding(featureKey: string, configId: number) {
+    return unwrappedRequest.put<null>(`/admin/ai-feature-bindings/${featureKey}`, { config_id: configId })
+  },
+
+  // 解除多绑定功能的单个配置绑定
+  unbindFeatureConfig(featureKey: string, configId: number) {
+    return unwrappedRequest.delete<null>(`/admin/ai-feature-bindings/${featureKey}/configs/${configId}`)
+  },
+
+  // ===== 资料审核 =====
+  // 该组端点仅资料审核页使用
+
+  /** 列表（后端行键 = `requests`）。 */
+  async listProfileReviews(params: ProfileReviewsQuery): Promise<Page<ProfileChangeRequestDTO>> {
+    const res = await unwrappedRequest.get<ProfileChangeRequestPageResult>('/admin/profile-reviews', { params })
+    return toPage(res?.requests, res?.total)
+  },
+
+  approveProfileReview(id: number) {
+    return unwrappedRequest.post<ProfileChangeRequestDTO>(`/admin/profile-reviews/${id}/approve`)
+  },
+
+  rejectProfileReview(id: number, reason: string) {
+    return unwrappedRequest.post<ProfileChangeRequestDTO>(`/admin/profile-reviews/${id}/reject`, { reason })
+  },
+
+  // ===== 审计日志 =====
+
+  /** 列表（后端行键 = `items`，生成物标注可为 null）。 */
+  async listAuditLogs(params: AuditLogsQuery): Promise<Page<AuditLog>> {
+    const res = await unwrappedRequest.get<AuditLogPageResult>('/admin/audit-logs', { params })
+    return toPage(res?.items, res?.total)
+  }
+}

@@ -125,9 +125,9 @@ describe('侧栏分组判定（纯函数）', () => {
     const group: NavItem = {
       key: 'g',
       label: '分组',
-      children: [{ key: 'mid', label: '二级分组', children: [leaf('a', 'TutorChapterEdit')] }]
+      children: [{ key: 'mid', label: '二级分组', children: [leaf('a', 'ChapterView')] }]
     }
-    expect(isGroupActive(group, 'TutorChapterEdit')).toBe(true)
+    expect(isGroupActive(group, 'ChapterView')).toBe(true)
     expect(isGroupActive(group, 'Other')).toBe(false)
   })
 

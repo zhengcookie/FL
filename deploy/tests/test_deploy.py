@@ -307,12 +307,14 @@ class RenderEnvFileTest(unittest.TestCase):
             d.backend_ref = "ghcr.io/o/backend:c1"
             d.open_school_ref = "ghcr.io/o/backend:previous"
             d.frontend_ref = "ghcr.io/o/frontend:c2"
+            d.workbench_ref = "ghcr.io/o/workbench:c3"
             out = d.render_env_file()
         finally:
             deploy.set_defaults({})
         self.assertNotIn("TLS_MODE=", out)
         self.assertIn("BACKEND_IMAGE=ghcr.io/o/backend:c1", out)
         self.assertIn("OPEN_SCHOOL_IMAGE=ghcr.io/o/backend:previous", out)
+        self.assertIn("WORKBENCH_IMAGE=ghcr.io/o/workbench:c3", out)
         self.assertIn("DB_PASSWORD=\"p@ss word\"", out)
         self.assertIn("COMPOSE_PROJECT_NAME=forklift-training", out)
 
@@ -387,7 +389,8 @@ class DeploymentRollbackTest(unittest.TestCase):
                     "compose_files": ["/opt/forklift/deploy/docker-compose.prod.yml"],
                     "expected_containers": [
                         "forklift-backend-prod", "forklift-frontend-prod",
-                        "forklift-open-school-prod", "forklift-pg-prod",
+                        "forklift-open-school-prod", "forklift-workbench-prod",
+                        "forklift-pg-prod",
                     ],
                     "migration": {"entrypoint": "docker_run", "command": ["/app/bin/migrate", "up"]},
                     "backup": {"strategy": "docker_exec"},
@@ -471,7 +474,7 @@ class NoopReleaseTest(unittest.TestCase):
             d = self._deployer(
                 Path(tmp),
                 data_decisions=self._skips("postgres"),
-                app_decisions=self._skips("backend", "frontend", "open_school"),
+                app_decisions=self._skips("backend", "frontend", "open_school", "workbench"),
             )
             events = []
             d.health_check.side_effect = lambda: events.append("health_check")
@@ -493,7 +496,7 @@ class NoopReleaseTest(unittest.TestCase):
             d = self._deployer(
                 Path(tmp),
                 data_decisions=[],
-                app_decisions=self._skips("backend", "frontend", "open_school"),
+                app_decisions=self._skips("backend", "frontend", "open_school", "workbench"),
             )
             with patch.object(deploy, "create_release_plan") as create_plan, \
                     patch.object(deploy, "ReleaseTransaction") as transaction, \
@@ -506,11 +509,11 @@ class NoopReleaseTest(unittest.TestCase):
         cases = {
             "数据服务启动": (
                 [deploy.Decision("postgres", "start", "容器未运行")],
-                self._skips("backend", "frontend", "open_school"),
+                self._skips("backend", "frontend", "open_school", "workbench"),
             ),
             "数据服务重建": (
                 [deploy.Decision("postgres", "recreate", "compose 配置变更")],
-                self._skips("backend", "frontend", "open_school"),
+                self._skips("backend", "frontend", "open_school", "workbench"),
             ),
             "应用服务创建": (
                 self._skips("postgres"),
@@ -548,7 +551,7 @@ class NoopReleaseTest(unittest.TestCase):
             d = self._deployer(
                 Path(tmp),
                 data_decisions=self._skips("postgres"),
-                app_decisions=self._skips("backend", "frontend", "open_school"),
+                app_decisions=self._skips("backend", "frontend", "open_school", "workbench"),
                 migration_needed=True,
             )
             with patch.object(deploy, "create_release_plan", return_value=object()) as create_plan, \
@@ -602,6 +605,89 @@ class ForceDataServicesEnvTest(unittest.TestCase):
         for value in ("", " ", "0", "false", "no", "testing", "production"):
             self.assertFalse(deploy.force_data_services_from_env(value), repr(value))
 
+
+class WorkbenchServiceTest(unittest.TestCase):
+    def test_app_services_and_known_containers_include_workbench(self):
+        self.assertEqual(deploy.APP_SERVICES, ("backend", "frontend", "open_school", "workbench"))
+        self.assertIn("forklift-workbench-prod", deploy.KNOWN_CONTAINERS)
+
+    def test_desired_app_images_resolves_workbench(self):
+        d = deploy.Deployer.__new__(deploy.Deployer)
+        d.backend_ref = "b:1"
+        d.frontend_ref = "f:1"
+        d.open_school_ref = ""
+        d.workbench_ref = "w:1"
+        self.assertEqual(deploy.Deployer.desired_app_images(d)["workbench"], "w:1")
+        self.assertEqual(deploy.Deployer.desired_app_images(d)["open_school"], "b:1")
+
+    def test_health_check_probes_workbench_directly_on_loopback_18082(self):
+        d = deploy.Deployer.__new__(deploy.Deployer)
+        d.health_retries = 1
+        d.health_interval = 0
+        d.compose_project_args = []
+        d.profiles = []
+        d.mode = "deploy"
+        d.compose_file = Path("/tmp/compose.yml")
+        d.env_file = Path("/tmp/.env")
+        d._compose = lambda: ["docker", "compose"]
+        d.compose_ps_id = lambda svc, **kw: "cid" if svc == "backend" else ""
+        d._tail_logs = lambda svc: None
+        probes = []
+        cp = lambda out="", rc=0: SimpleNamespace(returncode=rc, stdout=out, stderr="")
+
+        def run(cmd, **kwargs):
+            if cmd[:3] == ["docker", "compose", "exec"]:
+                probes.append("backend")
+                return cp('{"status":"ok"}')
+            if cmd[0] == "curl":
+                joined = " ".join(cmd)
+                if "http://127.0.0.1:18082/health" in joined:
+                    probes.append("workbench")
+                    return cp("200")
+                if "question-banks" in joined:
+                    probes.append("open_school")
+                    return cp("<h1>证件题库</h1>")
+                probes.append("frontend")
+                return cp("200")
+            return cp()
+
+        d.run = run
+        d.health_check()
+        self.assertEqual(probes, ["backend", "workbench", "frontend", "open_school"])
+
+    def test_workbench_health_failure_raises_with_tail_logs(self):
+        d = deploy.Deployer.__new__(deploy.Deployer)
+        d.health_retries = 1
+        d.health_interval = 0
+        d.compose_project_args = []
+        d.profiles = []
+        d.mode = "deploy"
+        d.compose_file = Path("/tmp/compose.yml")
+        d.env_file = Path("/tmp/.env")
+        d._compose = lambda: ["docker", "compose"]
+        d.compose_ps_id = lambda svc, **kw: "cid" if svc == "backend" else ""
+        tailed = []
+        d._tail_logs = lambda svc: tailed.append(svc)
+        probes = []
+        cp = lambda out="", rc=0: SimpleNamespace(returncode=rc, stdout=out, stderr="")
+
+        def run(cmd, **kwargs):
+            if cmd[:3] == ["docker", "compose", "exec"]:
+                probes.append("backend")
+                return cp('{"status":"ok"}')
+            if cmd[0] == "curl" and "18082" in " ".join(cmd):
+                probes.append("workbench")
+                return cp("", 22)
+            if cmd[0] == "curl":
+                probes.append("other-http")
+                return cp("200")
+            return cp()
+
+        d.run = run
+        with self.assertRaisesRegex(deploy.DeployError, "管理工作台健康检查失败"):
+            d.health_check()
+        self.assertEqual(tailed, ["workbench"])
+        self.assertEqual(probes, ["backend", "workbench"])
 
 if __name__ == "__main__":
     unittest.main()

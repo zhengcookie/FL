@@ -9,11 +9,10 @@ import {
   resolveTargetSubdomain,
   workspaceOf,
   WORKSPACE_SUBDOMAIN,
+  subdomainRoleStep,
   type GuardInput,
   type GuardState
 } from '../guard'
-import { pages } from '@/config/pages'
-import { adminLandingPage } from '@/config/navigation'
 
 // ===== 构造器 =====
 
@@ -54,7 +53,7 @@ function settled(capabilities: string[]): Pick<GuardState, 'capabilities' | 'cap
 describe('workspaceOf / resolveTargetSubdomain（声明读法与派生）', () => {
   it('已声明路由读 meta.workspace', () => {
     expect(workspaceOf(input())).toBe('training')
-    expect(workspaceOf(input({ meta: { workspace: 'recruit' } }))).toBe('recruit')
+    expect(workspaceOf(input({ meta: { workspace: 'ai' } }))).toBe('ai')
   })
 
   it('未声明路由（404）返回 undefined', () => {
@@ -63,9 +62,7 @@ describe('workspaceOf / resolveTargetSubdomain（声明读法与派生）', () =
 
   it.each([
     ['training', 'training'],
-    ['tutor', 'tutor'],
-    ['recruit', 'recruit'],
-    ['manage', 'admin'] // 管理后台子域名前缀 manage，内部类型 admin
+    ['ai', 'ai']
   ] as const)('WORKSPACE_SUBDOMAIN[%s] === %s', (ws, sub) => {
     expect(WORKSPACE_SUBDOMAIN[ws]).toBe(sub)
   })
@@ -96,7 +93,7 @@ describe('workspaceOf / resolveTargetSubdomain（声明读法与派生）', () =
 describe('subdomainBoundaryStep', () => {
   it('IP 直连旁路：整段跳过（跨工作区目标也不跳）', () => {
     expect(
-      resolveGuardDecision(input({ meta: { workspace: 'recruit' }, path: '/recruit' }), state({ ipDirect: true, subdomain: 'training' }))
+      resolveGuardDecision(input({ meta: { workspace: 'ai' }, path: '/agents/general' }), state({ ipDirect: true, subdomain: 'training' }))
     ).toEqual({ action: 'allow' })
   })
 
@@ -125,15 +122,15 @@ describe('subdomainBoundaryStep', () => {
 
   it('已声明工作区跨子域名 → 整页跳转（带 fullPath 交接）', () => {
     const d = resolveGuardDecision(
-      input({ meta: { workspace: 'recruit' }, path: '/recruit', fullPath: '/recruit' }),
+      input({ meta: { workspace: 'ai' }, path: '/agents/general', fullPath: '/agents/general' }),
       state({ subdomain: 'training' })
     )
-    expect(d).toEqual({ action: 'external', target: 'recruit', path: '/recruit' })
+    expect(d).toEqual({ action: 'external', target: 'ai', path: '/agents/general' })
   })
 
-  it('manage 工作区派生 admin 子域名：training 子域名访问 /admin → 跳 manage', () => {
+  it('未声明旧管理端路径由前缀表兜底：training 子域名访问 /admin/dashboard → 跳 admin', () => {
     const d = resolveGuardDecision(
-      input({ meta: { workspace: 'manage', role: 'admin' }, path: '/admin/dashboard', fullPath: '/admin/dashboard' }),
+      input({ meta: {}, matched: [], path: '/admin/dashboard', fullPath: '/admin/dashboard', name: undefined }),
       state({ subdomain: 'training', role: 'admin' })
     )
     expect(d).toEqual({ action: 'external', target: 'admin', path: '/admin/dashboard' })
@@ -248,7 +245,7 @@ describe('subdomainRoleStep', () => {
   }
 
   it('学员登录态访问 mentor. 受限页 → 清登录态回 /login 并携带回跳（而非角色回落弹去 training 子域）', () => {
-    const d = resolveGuardDecision(
+    const d = subdomainRoleStep(
       input({ meta: { requiresAuth: true, role: 'tutor', workspace: 'tutor' }, path: '/training/tutor', fullPath: '/training/tutor' }),
       state({ subdomain: 'tutor', role: 'hrwai_user' })
     )
@@ -260,7 +257,7 @@ describe('subdomainRoleStep', () => {
     ['admin', 'admin', 'manage', '/admin/dashboard'],
     ['recruit', 'recruiter', 'recruit', '/recruit']
   ] as const)('%s 子域：学员闯本子域受限页 → 清登录态回登录页', (sub, role, ws, home) => {
-    const d = resolveGuardDecision(
+    const d = subdomainRoleStep(
       input({ meta: { requiresAuth: true, role, workspace: ws }, path: home, fullPath: home }),
       state({ subdomain: sub, role: 'hrwai_user' })
     )
@@ -271,14 +268,14 @@ describe('subdomainRoleStep', () => {
     ['tutor', 'tutor', 'tutor', '/training/tutor'],
     ['admin', 'admin', 'manage', '/admin/dashboard'],
     ['recruit', 'recruiter', 'recruit', '/recruit']
-  ] as const)('%s 子域：缺席角色本人访问 → 放行', (sub, role, ws, home) => {
+  ] as const)('%s 子域：缺席角色本人访问 → 本步骤放行（null）', (sub, role, ws, home) => {
     expect(
-      resolveGuardDecision(
+      subdomainRoleStep(
         input({ meta: { requiresAuth: true, role, workspace: ws }, path: home, fullPath: home }),
         // admin 是动态角色：能力集「已落定」是后续步骤的前置（#1645），本用例只看第 4 步的结论
         state({ subdomain: sub, role, capabilitiesSettled: true })
       )
-    ).toEqual({ action: 'allow' })
+    ).toBeNull()
   })
 
   it('共号子域（training）不拦；IP 直连旁路（无子域概念，学员闯 tutor 工作区交由角色校验回落学员区）', () => {
@@ -292,11 +289,11 @@ describe('subdomainRoleStep', () => {
   })
 
   it('未登录不拦：交给 authRequiredStep 的登录引导（同向回 /login，且此前已清登录态）', () => {
-    const d = resolveGuardDecision(
+    const d = subdomainRoleStep(
       input({ meta: { requiresAuth: true, role: 'tutor', workspace: 'tutor' } }),
       state({ subdomain: 'tutor', isLoggedIn: false, hasValidToken: false, role: '' })
     )
-    expect(d).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
+    expect(d).toBeNull()
   })
 
   it('登录页不触发本步骤：已登录学员在 mentor. 打开 /login 仍按 authPageStep 回本子域工作区；清理后重跑（未登录）放行登录页', () => {
@@ -342,42 +339,17 @@ describe('workspaceFallback 的子域身份不变式（回落出口不得跨子�
     expect(d).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
   })
 
-  it('tutor Cookie 开 recruit. 受限页 → 清态回 /login（原为经 /training/tutor 弹 mentor.）', () => {
-    const d = resolveGuardDecision(
-      input({ meta: { requiresAuth: true, role: 'recruiter', workspace: 'recruit' }, path: '/recruit', fullPath: '/recruit' }),
-      state({ subdomain: 'recruit', role: 'tutor' })
-    )
-    expect(d).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/recruit' } }, clearAuth: true })
-  })
-
   it('recruiter Cookie 开 training. 受限页 → 清态回 /login（/training 自绕死循环一并消除）', () => {
     const d = resolveGuardDecision(trainingHome, state({ subdomain: 'training', role: 'recruiter' }))
     expect(d).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
   })
 
-  it('IP 直连（无子域概念）→ 角色回落照旧（行为不变）', () => {
-    // #2600 / F6：讲师落点按能力集算 —— 有 tutor.access 落仪表盘（与本改动前逐字一致）。
-    expect(
-      resolveGuardDecision(input(), state({ role: 'tutor', ipDirect: true, ...settled(['tutor.access']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'TutorDashboard' } })
-    // 未挂角色（空集）→ 落「无讲师权限」页，而不是它看不见的仪表盘。
-    expect(resolveGuardDecision(input(), state({ role: 'tutor', ipDirect: true, ...settled([]) }))).toEqual({
-      action: 'redirect',
-      to: { name: 'TutorNoAccess' }
-    })
-    // 只有标签管理权（题库讲师形态之一）：仪表盘不可达 → 按侧栏顺序取第一个可达页。
-    // 注意不能拿 TutorChapterEdit 举例——它没有 nav 项（只能经课程页带参进入），
-    // 侧栏顺序里不存在，按 F6「按侧栏导航顺序挑」它永远不该成为落点。
-    expect(
-      resolveGuardDecision(input(), state({ role: 'tutor', ipDirect: true, ...settled(['catalog.author']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'TutorQuestionTags' } })
-    // 只有一个非导航能力位（如 course.author）：侧栏里没有可达叶子 → 落无权限页。
-    expect(
-      resolveGuardDecision(input(), state({ role: 'tutor', ipDirect: true, ...settled(['course.author']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'TutorNoAccess' } })
-    expect(
-      resolveGuardDecision(input(), state({ role: 'admin', ipDirect: true, ...settled(['admin.access']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'AdminDashboard' } })
+  it('IP 直连（无子域概念）→ 工作台角色清态回登录页（旧 Vue 不再承载管理/导师/招聘端）', () => {
+    for (const role of ['admin', 'tutor', 'recruiter']) {
+      expect(
+        resolveGuardDecision(input(), state({ role, ipDirect: true, ...settled(role === 'admin' ? ['admin.access'] : role === 'tutor' ? ['tutor.access'] : []) }))
+      ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
+    }
   })
 
   it('未登录短路（authRequiredStep）不受影响：匿名开 training. 受限页 → 照旧回 /login?redirect（无死循环）', () => {
@@ -409,45 +381,26 @@ describe('roleStep', () => {
     ).toEqual({ action: 'allow' })
   })
 
-  it('admin 闯学员区 → 回**自己能看的**管理页；一个能力都没有 → 无管理权限页（#1638；training. 子域上清态回登录页，#1651）', () => {
-    // IP 直连（无子域概念）：有仪表盘能力位 → 回仪表盘（与本改动前逐字一致）
-    expect(
-      resolveGuardDecision(input(), state({ role: 'admin', ipDirect: true, ...settled(['admin.access']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'AdminDashboard' } })
-    // 只有审计：回审计日志，而不是它所看不见的仪表盘
-    expect(
-      resolveGuardDecision(input(), state({ role: 'admin', ipDirect: true, ...settled(['audit.read']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'AuditLogs' } })
-    // 能力集为空（新建后没挂角色 / 角色一个能力都没勾）：落「无管理权限」页，而不是空转
-    expect(
-      resolveGuardDecision(input(), state({ role: 'admin', ipDirect: true, ...settled([]) }))
-    ).toEqual({ action: 'redirect', to: { name: 'AdminNoAccess' } })
-    // training. 子域（#1651）：/training 不属于 admin → 清态回本子域登录页，而非弹 manage.
+  it('admin 闯学员区 → 清态回登录页（training. 子域与 IP 直连均如此；旧 Vue 不再承载管理端）', () => {
+    // training. 子域（#1651）：/training 不属于 admin → 清态回本子域登录页。
     expect(
       resolveGuardDecision(input(), state({ role: 'admin', subdomain: 'training', ...settled(['admin.access']) }))
     ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
-  })
-
-  it('tutor 闯学员区 → 回导师工作台（training. 子域上清态回登录页，#1651）', () => {
-    // IP 直连（无子域概念）：同域自回落照旧（#2600 / F6：落点按能力集算，有 tutor.access → 仪表盘）
+    // IP 直连（无子域概念）：无子域名可交接，同样清态回登录页。
     expect(
-      resolveGuardDecision(input(), state({ role: 'tutor', ipDirect: true, ...settled(['tutor.access']) }))
-    ).toEqual({ action: 'redirect', to: { name: 'TutorDashboard' } })
-    // training. 子域：/training 不属于 tutor → 清态回本子域登录页，而非经边界弹 mentor.
-    expect(
-      resolveGuardDecision(input(), state({ role: 'tutor', subdomain: 'training', ...settled(['tutor.access']) }))
+      resolveGuardDecision(input(), state({ role: 'admin', ipDirect: true, ...settled(['admin.access']) }))
     ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
   })
 
-  it('学员闯招聘工作区（ recruit 子域）→ 招聘子域身份匹配先行：清登录态回登录页（#1614，原为弹回 /training）', () => {
+  it('tutor 闯学员区 → 清态回登录页（training. 子域与 IP 直连均如此；旧 Vue 不再承载导师端）', () => {
+    // training. 子域：/training 不属于 tutor → 清态回本子域登录页。
     expect(
-      resolveGuardDecision(
-        input({ meta: { requiresAuth: true, role: 'recruiter', workspace: 'recruit' }, path: '/recruit', fullPath: '/recruit' }),
-        state({ subdomain: 'recruit', role: 'hrwai_user' })
-      )
-    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/recruit' } }, clearAuth: true })
-    // 跨子域访问 recruit 路径（training 子域）会先被子域边界整页跳转；共号子域上的
-    // 角色回落由 IP 直连用例覆盖（guard 管线的求值序所致）
+      resolveGuardDecision(input(), state({ role: 'tutor', subdomain: 'training', ...settled(['tutor.access']) }))
+    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
+    // IP 直连（无子域概念）：无子域名可交接，同样清态回登录页。
+    expect(
+      resolveGuardDecision(input(), state({ role: 'tutor', ipDirect: true, ...settled(['tutor.access']) }))
+    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
   })
 
   it('未知角色闯受限页 → 回学员工作区（IP 直连）；training. 子域上 → 清态回登录页（#1651）', () => {
@@ -486,14 +439,6 @@ describe('resolveGuardDecision（顺序与优先级）', () => {
     })
   })
 
-  it('子域身份匹配先于角色校验：学员闯 tutor 工作区（mentor. 子域）→ 清登录态回登录页，而非角色回落弹 /training', () => {
-    const d = resolveGuardDecision(
-      input({ meta: { requiresAuth: true, role: 'tutor', workspace: 'tutor' } }),
-      state({ subdomain: 'tutor', role: 'hrwai_user' })
-    )
-    expect(d).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
-  })
-
   it('角色校验先于预筛：无证件学员闯 tutor 工作区（IP 直连，无子域身份匹配）→ 先按角色回落', () => {
     const d = resolveGuardDecision(
       input({ meta: { requiresAuth: true, role: 'tutor', workspace: 'tutor' } }),
@@ -519,65 +464,52 @@ describe('resolveGuardDecision（顺序与优先级）', () => {
 // #1645 起「未加载」不再直接进本步：4b 的 capabilityLoadStep 先把「装载中」与「装载落定」
 // 分开（前者补拉、后者才判），本节的用例因此都显式声明集合**已落定**（settled(...)）。
 describe('capabilityStep（能力校验）', () => {
-  const adminPage = (capability: string) => ({
-    path: '/admin/forum-manage',
-    fullPath: '/admin/forum-manage',
-    name: 'ForumManage',
-    meta: { requiresAuth: true, workspace: 'manage', capability },
-    matched: [{ requiresAuth: true, workspace: 'manage', capability }]
+  const trainingPage = (capability: string) => ({
+    path: '/training/forum',
+    fullPath: '/training/forum',
+    name: 'ForumPage',
+    meta: { requiresAuth: true, workspace: 'training', capability },
+    matched: [{ requiresAuth: true, workspace: 'training', capability }]
   })
 
-  it('能力不匹配 → 回落到该角色的工作区（admin 闯学员页：缺 course.learn；IP 直连回落可见，training. 上则清态回登录页）', () => {
-    const page = {
-      path: '/training',
-      fullPath: '/training',
-      name: 'StudentDashboard',
-      meta: { requiresAuth: true, workspace: 'training', capability: 'course.learn' },
-      matched: [{ requiresAuth: true, workspace: 'training', capability: 'course.learn' }]
-    }
+  it('能力不匹配 → 回落到角色可去的工作区（admin 闯学员页：IP 直连与 training. 子域均清态回登录页）', () => {
+    const page = trainingPage('course.learn')
     expect(
       resolveGuardDecision(page, state({ role: 'admin', ipDirect: true, ...settled([]) }))
-    ).toEqual({ action: 'redirect', to: { name: 'AdminNoAccess' } })
+    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training/forum' } }, clearAuth: true })
     expect(
       resolveGuardDecision(page, state({ role: 'admin', subdomain: 'training', ...settled([]) }))
-    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training' } }, clearAuth: true })
+    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training/forum' } }, clearAuth: true })
   })
 
   it('管理端能力来自运行时集合：命中 → 放行', () => {
     const d = resolveGuardDecision(
-      adminPage('forum.moderate'),
-      state({ role: 'admin', subdomain: 'admin', ...settled(['forum.moderate']) })
+      trainingPage('forum.moderate'),
+      state({ role: 'admin', subdomain: 'training', ...settled(['forum.moderate']) })
     )
     expect(d.action).toBe('allow')
   })
 
   it('管理端能力未命中（装载已落定）→ 不放行当前页，也不回落静态表（fail closed）', () => {
-    // 落点按能力集算（#1638）：空集 → 无权限页；只有审计 → 审计日志。两者都不放行当前页。
-    // 注意「装载中」不走这条路：它由 4b 的 load-capabilities 先行拦下（#1645），
-    // 否则一次网络慢就被读成「没有能力」。
-    const expected: Record<string, string> = { '': 'AdminNoAccess', 'audit.read': 'AuditLogs' }
     for (const capabilities of [[], ['audit.read']]) {
-      const d = resolveGuardDecision(adminPage('forum.moderate'), state({ role: 'admin', subdomain: 'admin', ...settled(capabilities) }))
-      expect(d).toEqual({ action: 'redirect', to: { name: expected[capabilities.join(',')] } })
+      const d = resolveGuardDecision(
+        trainingPage('forum.moderate'),
+        state({ role: 'admin', subdomain: 'training', ...settled(capabilities) })
+      )
+      expect(d).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training/forum' } }, clearAuth: true })
     }
   })
 
   it('能力集还没落定 → 先补拉（load-capabilities），而不是判「没有能力」（#1645）', () => {
-    // 线上形态：登录后第一次导航就落在 dashboard 上，而能力集要等一次网络往返。
-    const dashboard = {
-      path: '/admin/dashboard',
-      fullPath: '/admin/dashboard',
-      name: 'AdminDashboard',
-      meta: { requiresAuth: true, workspace: 'manage', role: 'admin', capability: 'admin.access' },
-      matched: [{ requiresAuth: true, workspace: 'manage', role: 'admin', capability: 'admin.access' }]
-    }
-    expect(resolveGuardDecision(dashboard, state({ role: 'admin', subdomain: 'admin' }))).toEqual({
+    // 线上形态：登录后第一次导航就落在受限页上，而能力集要等一次网络往返。
+    const page = trainingPage('forum.moderate')
+    expect(resolveGuardDecision(page, state({ role: 'admin', subdomain: 'training' }))).toEqual({
       action: 'load-capabilities'
     })
     // 补拉完（ready 或 failed 都算落定）→ 回到常规判定：failed 时集合为空，按空集算落点
     expect(
-      resolveGuardDecision(dashboard, state({ role: 'admin', subdomain: 'admin', ...settled([]) }))
-    ).toEqual({ action: 'redirect', to: { name: 'AdminNoAccess' } })
+      resolveGuardDecision(page, state({ role: 'admin', subdomain: 'training', ...settled([]) }))
+    ).toEqual({ action: 'redirect', to: { path: '/login', query: { redirect: '/training/forum' } }, clearAuth: true })
   })
 
   it('装载前置排在角色回落之前：admin 闯学员区且能力集未落定 → 先补拉，不先按空集回落', () => {
@@ -601,15 +533,6 @@ describe('capabilityStep（能力校验）', () => {
     expect(resolveGuardDecision(input(), state({ role: 'hrwai_user' }))).toEqual({ action: 'allow' })
   })
 
-  it('落点自身必须可达：任何能力集下算出的落点，其能力位要么没有、要么在该集合里（#1638 的判据）', () => {
-    for (const capabilities of [[], ['audit.read'], ['admin.access'], ['forum.moderate'], ['admin_role.manage']]) {
-      const landing = adminLandingPage(cap => capabilities.includes(cap))
-      const page = pages.find(p => p.name === landing)
-      expect(page, landing).toBeTruthy()
-      if (page?.capability) expect(capabilities, landing).toContain(page.capability)
-    }
-  })
-
   it('公开页声明了能力也不判：requiresAuth 全 false 时任意角色（含未登录）可访问', () => {
     const aiPage = {
       path: '/ai-assistant',
@@ -628,14 +551,7 @@ describe('capabilityStep（能力校验）', () => {
   })
 
   it('能力位来自生成表：学员访问 forum.moderate 被拒、forum.participate 放行', () => {
-    const page = (capability: string) => ({
-      path: '/training/forum',
-      fullPath: '/training/forum',
-      name: 'ForumPage',
-      meta: { requiresAuth: true, workspace: 'training', capability },
-      matched: [{ requiresAuth: true, workspace: 'training', capability }]
-    })
-    expect(resolveGuardDecision(page('forum.moderate'), state()).action).toBe('redirect')
-    expect(resolveGuardDecision(page('forum.participate'), state()).action).toBe('allow')
+    expect(resolveGuardDecision(trainingPage('forum.moderate'), state()).action).toBe('redirect')
+    expect(resolveGuardDecision(trainingPage('forum.participate'), state()).action).toBe('allow')
   })
 })
