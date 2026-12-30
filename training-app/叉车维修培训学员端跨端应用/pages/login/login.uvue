@@ -24,7 +24,7 @@
                 </view>
                 <view class="field">
                     <input class="field-input" type="number" placeholder="请输入验证码" :maxlength="6"
-                        :value="mode == 'phone' ? phoneCode : emailCode" @input="onCodeInput" @confirm="onConfirm" />
+                        :value="mode == 'phone' ? phoneCode : emailCode" @focus="onCodeFocus" @input="onCodeInput" @confirm="onConfirm" />
                     <button class="inline-btn" :class="{ 'inline-btn-disabled': sendingCode || countdown > 0 }"
                         :disabled="sendingCode || countdown > 0" @click="onSendCode(mode)">
                         {{ countdown > 0 ? countdown + 's' : '获取验证码' }}
@@ -32,7 +32,7 @@
                 </view>
                 <!-- 人机验证：默认收起，点「获取验证码」就地展开（生产强制，config.go:338） -->
                 <view class="cap-row" v-if="captchaOpen">
-                    <input class="cap-input" type="text" placeholder="输入图形码" :maxlength="4" :value="captchaValue"
+                    <input class="cap-input" type="text" placeholder="输入图形码" :maxlength="4" :value="captchaValue" :focus="captchaOpen"
                         @input="onCaptchaInput" @confirm="onConfirm" />
                     <view class="cap-hit" @click="refreshCaptcha">
                         <view class="cap-img-box cap-fail-box" v-if="captchaFailed">
@@ -212,6 +212,7 @@
         togglePasswordVisible,
         toggleRecruiterPasswordVisible,
         showAgreement,
+        onCodeFocus, setPhone, setEmail,
         refreshCaptcha,
         onSendCode,
         onSubmit,
@@ -251,7 +252,7 @@
     })
 
     function onPhoneInput(e : InputEvent) : void {
-        phone.value = e.detail.value
+        setPhone(e.detail.value)
     }
 
     function onCodeInput(e : InputEvent) : void {
@@ -271,7 +272,7 @@
     }
 
     function onEmailInput(e : InputEvent) : void {
-        email.value = e.detail.value
+        setEmail(e.detail.value)
     }
 
     function onRecruiterAccountInput(e : InputEvent) : void {
