@@ -21,6 +21,7 @@ import ChatMessageList from '../ChatMessageList.vue'
 
 // ===== 模块替身：store / auth / 路由工具 / markstream =====
 const mocks = vi.hoisted(() => ({ store: undefined as any }))
+const theme = vi.hoisted(() => ({ store: undefined as any }))
 
 vi.mock('@/stores/aiAssistant', () => ({
   useAIAssistantStore: () => mocks.store
@@ -38,20 +39,23 @@ vi.mock('@/utils/subdomain', () => ({
 vi.mock('markstream-vue', () => ({
   default: {
     name: 'MarkdownRender',
-    props: ['mode', 'content', 'final', 'htmlPolicy', 'fade'],
+    props: ['mode', 'content', 'final', 'htmlPolicy', 'mermaidProps', 'fade', 'isDark'],
     template: '<div class="markdown-stub">{{ content }}</div>'
   }
 }))
 vi.mock('markstream-vue/index.css', () => ({}))
 // 主题 store 是 pinia store 且模块顶层创建 matchMedia —— 测试中 mock 掉
-vi.mock('@/stores/theme', () => ({
-  useThemeStore: () => ({
+vi.mock('@/stores/theme', async () => {
+  const { reactive } = await import('vue')
+  const store = reactive({
     mode: 'system',
-    resolved: 'light',
+    resolved: 'light' as 'light' | 'dark',
     setMode: vi.fn(),
     cycle: vi.fn()
   })
-}))
+  theme.store = store
+  return { useThemeStore: () => store }
+})
 
 function makeStore(overrides: Record<string, unknown> = {}) {
   return reactive({
@@ -106,6 +110,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   mocks.store = makeStore()
+  theme.store.resolved = 'light'
   confirmDanger.mockReset()
   confirmDanger.mockResolvedValue('confirm')
   localStorage.removeItem('ai-sidebar-collapsed')
@@ -297,9 +302,23 @@ describe('ChatPageShell 安全渲染', () => {
     expect(stub.exists()).toBe(true)
     expect(stub.props('htmlPolicy')).toBe('escape')
     expect(stub.props('content')).toContain('**hi**')
+    expect(stub.props('isDark')).toBe(false)
     // 页面自身不再有 markdown-body / v-html 渲染点
     expect(w.find('.markdown-body').exists()).toBe(false)
     expect(w.find('.message-text .markdown-stub').exists()).toBe(true)
+    expect(w.find('.message-text .ai-markdown').exists()).toBe(true)
+  })
+
+  it('完成态与流式态 Markdown 都跟随主题切 isDark', async () => {
+    mocks.store.messages = [{ id: 2, role: 'assistant', content: '回答' }]
+    mocks.store.streaming = true
+    mocks.store.streamingContent = '生成中…'
+    const w = mountShell({})
+    expect(w.findAll('.message-text .ai-markdown')).toHaveLength(2)
+    expect(w.findAllComponents({ name: 'MarkdownRender' }).map(c => c.props('isDark'))).toEqual([false, false])
+    theme.store.resolved = 'dark'
+    await nextTick()
+    expect(w.findAllComponents({ name: 'MarkdownRender' }).map(c => c.props('isDark'))).toEqual([true, true])
   })
 
   it('流式增量经 markstream 转义渲染，未定稿时隐藏复制按钮', () => {

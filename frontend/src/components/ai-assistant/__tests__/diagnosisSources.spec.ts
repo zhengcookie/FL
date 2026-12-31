@@ -15,6 +15,9 @@ import type { DiagnosisSource } from '@/api/aiAssistant'
 
 // CSS 导入在 vitest 下无意义，替身掉（与 AI 域既有做法一致）
 vi.mock('markstream-vue/index.css', () => ({}))
+vi.mock('@/stores/theme', () => ({
+  useThemeStore: () => ({ mode: 'system', resolved: 'light', setMode: vi.fn(), cycle: vi.fn() })
+}))
 
 function source(id: string, text: string, sourceUrl = ''): DiagnosisSource {
   return { id, text, metadata: { source_url: sourceUrl, page_start: 0, page_end: 0 } }
@@ -28,6 +31,14 @@ function mountSources(sources: DiagnosisSource[], over: Record<string, unknown> 
 }
 
 describe('DiagnosisSources：退役后只回放文字，不产出 URL', () => {
+  it('来源摘录走 AI Markdown 紧凑档，并保留 line-clamp-6 截断', () => {
+    const w = mountSources([source('fault-md', '检查蓄能器压力')])
+    const md = w.find('.ai-markdown')
+    expect(md.exists()).toBe(true)
+    expect(md.classes()).toContain('ai-markdown-compact')
+    expect(md.classes()).toContain('line-clamp-6')
+  })
+
   it('旧形状标记（/assistant/static/manual/…）被剥掉，且不渲染 <img>', () => {
     const w = mountSources([
       source('fault-1', '检查蓄能器压力 <<IMAGE:/assistant/static/manual/ep_doc/page_86_2339.png>>')

@@ -39,21 +39,14 @@
           </div>
           <div v-if="msg.content" class="message-text break-words rounded-card bg-ui-600 px-4 py-3 text-base leading-[1.8] text-white">{{ msg.content }}</div>
         </template>
-        <div v-else class="message-text markstream-vue min-w-0 break-words text-base leading-[1.8] text-ink" @click="openImagePreview">
+        <div v-else class="message-text min-w-0 break-words text-base leading-[1.8] text-ink" @click="openImagePreview">
           <p v-if="store.workspace" class="mb-1 text-xs text-ink-2">{{ workspaceCapabilityLabel(msg.feature_key || store.currentSessionFeature) }}</p>
           <!-- 能力徽章行：刻意在正文**之前**（对方 app.js:265 的 .caps 同样在 body 之前）——
                先把「这轮用了哪些能力」交代清楚，正文再展开。槽位独立于 assistant-extra：
                后者在正文之后、语义是「补充材料」（来源、耗时），两者不共用。 -->
           <slot name="assistant-caps" :message="msg" />
           <DiagnosisBadges v-if="store.workspace && msg.meta" :badges="msg.meta.badges || []" />
-          <MarkdownRender
-            mode="chat"
-            :content="msg.content"
-            :final="true"
-            html-policy="escape"
-            :mermaid-props="MARKSTREAM_MERMAID_PROPS"
-            :fade="false"
-          />
+          <AiMarkdown :content="msg.content" :final="true" />
           <slot name="assistant-extra" :message="msg" />
           <DiagnosisSources v-if="store.workspace && (msg.sources?.length || msg.meta?.elapsed)"
             :sources="msg.sources || []" :elapsed="msg.meta?.elapsed || 0" />
@@ -72,15 +65,8 @@
         <UiIcon name="message-circle" :size="14" />
       </div>
       <div class="message-content min-w-0 max-w-[75%] flex-1 max-[768px]:max-w-[85%]">
-        <div v-if="store.streamingContent" class="message-text markstream-vue min-w-0 break-words text-base leading-[1.8] text-ink" @click="openImagePreview">
-          <MarkdownRender
-            mode="chat"
-            :content="store.streamingContent"
-            :final="!store.streaming"
-            html-policy="escape"
-            :mermaid-props="MARKSTREAM_MERMAID_PROPS"
-            :fade="false"
-          />
+        <div v-if="store.streamingContent" class="message-text min-w-0 break-words text-base leading-[1.8] text-ink" @click="openImagePreview">
+          <AiMarkdown :content="store.streamingContent" :final="!store.streaming" />
         </div>
         <div v-else class="message-loading flex items-center gap-2 py-1 text-sm text-ink-3">
           <span class="flex gap-1">
@@ -132,11 +118,9 @@ import { defineAsyncComponent, ref } from 'vue'
 import DiagnosisBadges from './DiagnosisBadges.vue'
 import DiagnosisSources from './DiagnosisSources.vue'
 import ChatMessageActions from './ChatMessageActions.vue'
+import AiMarkdown from './AiMarkdown.vue'
 import { workspaceCapabilityLabel } from '@/config/aiWorkspace'
-import MarkdownRender from 'markstream-vue'
-import 'markstream-vue/index.css'
 import UiIcon from '@/components/ui/UiIcon.vue'
-import { MARKSTREAM_MERMAID_PROPS } from '@/utils/markstreamRuntime'
 import { useAIAssistantStore } from '@/stores/aiAssistant'
 
 const WorkspaceValuationCard = defineAsyncComponent(() => import('./WorkspaceValuationCard.vue'))

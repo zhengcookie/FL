@@ -1,0 +1,336 @@
+/*
+ * AI 对话正文的 Markdown 展示层。
+ * 只作用在带 .ai-markdown 的 markstream 根节点上，不触碰论坛 ForumContent。
+ * 颜色全部取 design-tokens 变量（暗色自动翻转），不写裸色值；字号取 --text-* 档。
+ */
+
+.markstream-vue.ai-markdown {
+  --ms-font-sans: var(--font-body);
+  --ms-font-mono: var(--font-mono);
+  --ms-radius: var(--radius-md);
+  --ms-text-body: var(--text-base);
+  --ms-leading-body: 1.75;
+  --ms-text-h1: var(--text-2xl);
+  --ms-text-h2: var(--text-xl);
+  --ms-text-h3: var(--text-lg);
+  --ms-text-h4: var(--text-base);
+  --ms-text-h5: var(--text-base);
+  --ms-text-h6: var(--text-base);
+  --ms-leading-h1: 1.4;
+  --ms-leading-h2: 1.5;
+  --ms-leading-h3: 1.6;
+  --ms-weight-h1: 600;
+  --ms-weight-h2: 600;
+  --ms-weight-h3: 600;
+  --ms-weight-h4: 600;
+  --ms-weight-h5: 600;
+  --ms-weight-h6: 600;
+  --ms-flow-heading-1-mt: 0;
+  --ms-flow-heading-1-mb: .4em;
+  --ms-flow-heading-2-mt: 1.25em;
+  --ms-flow-heading-2-mb: .5em;
+  --ms-flow-heading-3-mt: 1em;
+  --ms-flow-heading-3-mb: .35em;
+  --ms-flow-heading-4-mt: .9em;
+  --ms-flow-heading-4-mb: .3em;
+  --ms-flow-heading-5-mt: .9em;
+  --ms-flow-heading-5-mb: .3em;
+  --ms-flow-heading-6-mt: .9em;
+  --ms-flow-heading-6-mb: .3em;
+  --ms-flow-paragraph-y: .85em;
+  --ms-flow-list-y: .65em;
+  --ms-flow-list-item-y: .25em;
+  --ms-flow-list-indent: 1.4em;
+  --ms-flow-list-indent-mobile: 1.25em;
+  --ms-flow-table-y: 1em;
+  --ms-flow-table-cell: .45em .65em;
+  --ms-flow-blockquote-y: .9em;
+  --ms-flow-blockquote-indent: 1em;
+  --ms-flow-codeblock-y: .9em;
+  --ms-flow-hr-y: 1.5em;
+  --ms-flow-diagram-y: 1em;
+  --ms-flow-admonition-y: .9em;
+  --ms-size-image-max-width: 32rem;
+  --ms-size-image-min-width: 0;
+  --ms-size-diagram-min-height: 240px;
+  --inline-code-bg: var(--color-border-light);
+  --inline-code-fg: var(--color-text-primary);
+  --inline-code-border: var(--color-border);
+  --code-bg: var(--color-bg-page);
+  --code-fg: var(--color-text-primary);
+  --code-border: var(--color-border);
+  --code-header-bg: var(--color-border-light);
+  --code-action-fg: var(--color-text-secondary);
+  --code-action-hover-bg: var(--color-primary-soft);
+  --code-action-hover-fg: var(--color-primary-soft-ink);
+  --code-line-number: var(--color-text-tertiary);
+  --focus-ring: var(--color-primary-500);
+}
+
+.markstream-vue.ai-markdown.ai-markdown-compact {
+  --ms-text-body: var(--text-sm);
+  --ms-leading-body: 1.6;
+  --ms-text-h1: var(--text-sm);
+  --ms-text-h2: var(--text-sm);
+  --ms-text-h3: var(--text-sm);
+  --ms-text-h4: var(--text-sm);
+  --ms-text-h5: var(--text-sm);
+  --ms-text-h6: var(--text-sm);
+  --ms-flow-heading-1-mt: 0;
+  --ms-flow-heading-1-mb: .25em;
+  --ms-flow-heading-2-mt: .5em;
+  --ms-flow-heading-2-mb: .15em;
+  --ms-flow-heading-3-mt: .5em;
+  --ms-flow-heading-3-mb: .15em;
+  --ms-flow-heading-4-mt: .5em;
+  --ms-flow-heading-4-mb: .15em;
+  --ms-flow-heading-5-mt: .5em;
+  --ms-flow-heading-5-mb: .15em;
+  --ms-flow-heading-6-mt: .5em;
+  --ms-flow-heading-6-mb: .15em;
+  --ms-flow-paragraph-y: .25em;
+  --ms-flow-list-y: .25em;
+  --ms-flow-list-item-y: .1em;
+  --ms-flow-table-y: .4em;
+  --ms-flow-blockquote-y: .3em;
+  --ms-flow-codeblock-y: .3em;
+  --ms-flow-hr-y: .6em;
+  --ms-flow-diagram-y: .4em;
+  --ms-size-image-max-width: 100%;
+}
+
+.markstream-vue.ai-markdown :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-text-primary);
+  letter-spacing: normal;
+}
+
+.markstream-vue.ai-markdown p,
+.markstream-vue.ai-markdown li,
+.markstream-vue.ai-markdown th,
+.markstream-vue.ai-markdown td {
+  color: var(--color-text-primary);
+}
+
+.markstream-vue.ai-markdown :is(p, ul, ol, blockquote, table, pre, hr) {
+  min-width: 0;
+}
+
+.markstream-vue.ai-markdown > .node-slot:first-child > :first-child {
+  margin-top: 0;
+}
+
+.markstream-vue.ai-markdown > .node-slot:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.markstream-vue.ai-markdown a {
+  color: var(--color-primary-soft-ink);
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-primary-500) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+  overflow-wrap: anywhere;
+}
+
+.markstream-vue.ai-markdown a:hover {
+  text-decoration-color: currentColor;
+}
+
+.markstream-vue.ai-markdown blockquote {
+  color: var(--color-text-secondary);
+  border-left: 3px solid var(--color-border-dark);
+  background: color-mix(in srgb, var(--color-primary-500) 5%, transparent);
+  padding: .35em .85em;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.markstream-vue.ai-markdown blockquote p {
+  color: var(--color-text-secondary);
+  margin-block: .35em;
+}
+
+.markstream-vue.ai-markdown blockquote p:first-child {
+  margin-top: 0;
+}
+
+.markstream-vue.ai-markdown blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.markstream-vue.ai-markdown :is(ul, ol) {
+  padding-left: var(--ms-flow-list-indent);
+}
+
+.markstream-vue.ai-markdown li::marker {
+  color: var(--color-text-tertiary);
+}
+
+.markstream-vue.ai-markdown li > :is(ul, ol) {
+  margin-block: .35em;
+}
+
+.markstream-vue.ai-markdown li > p {
+  margin-block: .25em;
+}
+
+.markstream-vue.ai-markdown .checkbox-node {
+  color: var(--color-primary-500);
+}
+
+.markstream-vue.ai-markdown input[type='checkbox'] {
+  accent-color: var(--color-primary-500);
+}
+
+.markstream-vue.ai-markdown table {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.markstream-vue.ai-markdown .table-node-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.markstream-vue.ai-markdown :is(th, td) {
+  padding: var(--ms-flow-table-cell);
+  border-color: var(--color-border-light);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  max-width: 24rem;
+}
+
+.markstream-vue.ai-markdown thead th {
+  white-space: nowrap;
+  background: var(--color-border-light);
+  color: var(--color-text-primary);
+  border-bottom: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border-light);
+  font-weight: 600;
+}
+
+.markstream-vue.ai-markdown tbody td {
+  border-top: 1px solid var(--color-border-light);
+  border-right: 1px solid var(--color-border-light);
+}
+
+.markstream-vue.ai-markdown :is(thead th, tbody td):last-child {
+  border-right: 0;
+}
+
+.markstream-vue.ai-markdown tbody tr:first-child td {
+  border-top: 0;
+}
+
+.markstream-vue.ai-markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.markstream-vue.ai-markdown tbody tr:hover {
+  background: var(--color-bg-page);
+}
+
+.markstream-vue.ai-markdown inline-code,
+.markstream-vue.ai-markdown :not(pre) > code {
+  background: var(--color-border-light);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: .1em .35em;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.markstream-vue.ai-markdown pre {
+  margin-block: var(--ms-flow-codeblock-y);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+}
+
+.markstream-vue.ai-markdown pre code {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.markstream-vue.ai-markdown .code-block-container {
+  overflow: hidden;
+  border-color: var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.markstream-vue.ai-markdown .code-block-header .code-action-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.markstream-vue.ai-markdown .code-block-header .code-action-btn:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+
+.markstream-vue.ai-markdown .code-block-header .code-action-btn:hover,
+.markstream-vue.ai-markdown .code-block-header .code-action-btn[aria-label='已复制'] {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-soft-ink);
+}
+
+.markstream-vue.ai-markdown img {
+  max-width: min(100%, var(--ms-size-image-max-width));
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+}
+
+.markstream-vue.ai-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.markstream-vue.ai-markdown mark {
+  background: color-mix(in srgb, var(--color-primary-500) 18%, transparent);
+  color: inherit;
+  border-radius: var(--radius-sm);
+  padding: 0 .15em;
+}
+
+.markstream-vue.ai-markdown del {
+  color: var(--color-text-secondary);
+}
+
+.markstream-vue.ai-markdown .katex-display {
+  max-width: 100%;
+  margin-block: var(--ms-flow-paragraph-y);
+  padding-block: .25em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.markstream-vue.ai-markdown [class*='mermaid'] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  .markstream-vue.ai-markdown {
+    --ms-flow-list-indent: var(--ms-flow-list-indent-mobile);
+    --ms-flow-table-cell: .4em .55em;
+    --ms-flow-heading-2-mt: 1.1em;
+  }
+}

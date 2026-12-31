@@ -21,13 +21,10 @@
         :key="source.id ?? si"
         class="mt-2.5 rounded-ctl border border-line bg-panel px-3 py-2.5 text-sm leading-[1.6] text-ink-2"
       >
-        <MarkdownRender
-          mode="chat"
+        <AiMarkdown
           :content="stripImageMarkers(source.text)"
           :final="true"
-          html-policy="escape"
-          :mermaid-props="MARKSTREAM_MERMAID_PROPS"
-          :fade="false"
+          compact
           class="line-clamp-6"
         />
         <div class="mt-1.5 flex items-center gap-3 text-xs text-ink-3">
@@ -47,9 +44,8 @@
 //   - PDF 原文外链是助手内网路径，同一原因不可达。
 // v2 的回答配图**在正文里**（adapter 已归一成 /diagnosis/ossimg/* 站内代理），不经本组件。
 import { computed, ref } from 'vue'
-import MarkdownRender from 'markstream-vue'
+import AiMarkdown from './AiMarkdown.vue'
 import UiCollapse from '@/components/ui/UiCollapse.vue'
-import { MARKSTREAM_MERMAID_PROPS } from '@/utils/markstreamRuntime'
 import type { DiagnosisSource } from '@/api/aiAssistant'
 import SourcesFoldHeader from '@/components/ai-assistant/SourcesFoldHeader.vue'
 
