@@ -19,7 +19,6 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { readText } = require('./utsHarness');
 const { withUtf8Discipline } = require('./probeSpawn.js');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -103,6 +102,29 @@ const BASELINE_JEST = [
   '',
 ].join('\n');
 
+const ENTRY_JEST = [
+  "const fs = require('node:fs');",
+  "const path = require('node:path');",
+  'const args = process.argv.slice(2);',
+  "const config = args[args.indexOf('--config') + 1];",
+  "if (!args.includes('-i') || !['jest.config.unit.js', 'jest.config.behavior.js'].includes(config)) process.exit(97);",
+  "const unit = config === 'jest.config.unit.js';",
+  'const mode = process.env.FL_CHANGED_FIXTURE;',
+  "const suites = fs.readdirSync('utils').filter(f => unit ? f === 'wiringContract.test.js' : f.endsWith('Behavior.test.js'));",
+  "if (args.includes('--listTests')) {",
+  "  for (const suite of suites) if (mode !== 'empty' || unit) console.log(path.resolve('utils', suite));",
+  '  process.exit(0);',
+  '}',
+  "const suite = unit ? suites[0] : path.basename(args[args.indexOf('--runTestsByPath') + 1]);",
+  "fs.appendFileSync(process.env.FL_CHANGED_CALLS, suite + '\\n');",
+  "const failed = unit ? mode === 'unit-fail' : mode === 'behavior-fail' && suite === 'alphaBehavior.test.js';",
+  "if (failed) console.log('FAIL utils/' + suite);",
+  "console.log('Test Suites: 1 ' + (failed ? 'failed' : 'passed') + ', 1 total');",
+  "console.log('Tests: 1 ' + (failed ? 'failed' : 'passed') + ', 1 total');",
+  "console.log('Time: 0.01 s');",
+  'process.exit(failed ? (unit ? 3 : 4) : 0);',
+].join('\n');
+
 const FIXTURE_BEHAVIOR = (target) => [
   "'use strict';",
   "const path = require('node:path');",
@@ -127,8 +149,7 @@ if (fixtureBehaviorLines.some((line) => line.startsWith("'@"))) {
  *   baseline   —— 临时真 git 仓库逐状态取证：未暂存 / 已暂存 / 已提交 / 提交后再改无关文件 /
  *                 新源文件 + 相关行为测试 / 连续两次提交；每次都走真收集器、真映射、真调用协议
  */
-function runHarness() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-2034-'));
+function runHarness(root) {
   const legDir = path.join(root, 'leg');
   fs.mkdirSync(legDir, { recursive: true });
   fs.writeFileSync(path.join(legDir, 'fake-jest.cjs'), FAKE_JEST, 'utf8');
@@ -166,6 +187,17 @@ function runHarness() {
   );
   fs.writeFileSync(path.join(fixtureMobile, 'README.md'), '# fixture\n', 'utf8');
   fs.writeFileSync(path.join(fixtureMobile, 'docs', 'notes.md'), '# notes\n', 'utf8');
+  fs.writeFileSync(path.join(fixtureMobile, '.gitignore'), 'node_modules/\n.ci-verify/\n');
+  fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(fixtureMobile, 'package.json'));
+  fs.copyFileSync(SCRIPT, path.join(fixtureMobile, 'scripts', 'dev-finish.ps1'));
+  for (const name of ['behavior-subset', 'dev-finish-jest', 'dev-finish-artifacts', 'dev-finish-behavior', 'process-capture', 'gate-common', 'wt-bootstrap', 'level-detect', 'capability-surface']) {
+    fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', `${name}.ps1`), path.join(fixtureMobile, 'scripts', 'lib', `${name}.ps1`));
+  }
+  const modules = path.join(fixtureMobile, 'node_modules');
+  fs.mkdirSync(path.join(modules, 'jest', 'bin'), { recursive: true });
+  fs.mkdirSync(path.join(modules, '.bin'));
+  fs.writeFileSync(path.join(modules, 'jest', 'bin', 'jest.js'), ENTRY_JEST);
+  fs.writeFileSync(path.join(modules, '.bin', 'jest.cmd'), '@node "%~dp0..\\jest\\bin\\jest.js" %*\r\n');
   fs.writeFileSync(path.join(root, 'baseline-jest.cjs'), BASELINE_JEST, 'utf8');
   fs.writeFileSync(
     inputPath,
@@ -337,7 +369,19 @@ function runHarness() {
   if (!fs.existsSync(resultPath)) {
     throw new Error('harness 没产出 result.json（stdout=' + stdout + '）\nharness 原文：\n' + fs.readFileSync(harnessPath, 'utf8'));
   }
-  return JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+  const result = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+  const entryCalls = path.join(root, 'entry-calls.log');
+  function runEntry(mode, extra = '') {
+    fs.writeFileSync(entryCalls, '');
+    const r = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', withUtf8Discipline(`npm run test:unit:changed ${extra}; exit $LASTEXITCODE`)], {
+      cwd: fixtureMobile,
+      env: { ...process.env, npm_config_loglevel: 'error', FL_CHANGED_FIXTURE: mode, FL_CHANGED_CALLS: entryCalls },
+      encoding: 'utf8', timeout: 60000,
+    });
+    if (r.error || r.status === null) throw new Error(`${mode}: ${r.error || r.signal}\n${r.stdout}\n${r.stderr}`);
+    return { status: r.status, output: r.stdout + r.stderr, calls: fs.readFileSync(entryCalls, 'utf8').trim().split(/\r?\n/).filter(Boolean) };
+  }
+  return { ...result, runEntry, fixtureRepo };
 }
 
 describe('#2034 行为腿受影响子集：映射（node 工具真跑，JSON 面）', () => {
@@ -505,8 +549,62 @@ describe('#2034 行为腿受影响子集：映射（node 工具真跑，JSON 面
 
 describeWin('#2034 行为腿受影响子集：接线（假 jest / 真 Invoke-BehaviorLeg，真产物）', () => {
   let ctx;
+  let root;
+  const expectedCalls = ['wiringContract.test.js', 'alphaBehavior.test.js', 'consumerBehavior.test.js', 'deltaBehavior.test.js'];
+  test('npm 增量入口跑接线全量和实际受影响的行为套件', () => {
+    const run = ctx.runEntry('pass');
+    expect(run).toMatchObject({ status: 0, calls: expectedCalls });
+    expect(run.output).toMatch(/TEST_UNIT_CHANGED_RESULT .*mode=changed.*status=passed/);
+    expect(run.output).toMatch(/TEST_BEHAVIOR_CHANGED_RESULT .*planned=3 .*completed=3/);
+    expect(run.output).toMatch(/TEST_BEHAVIOR_CHANGED_RESULT .*discovered=5/);
+    expect(run.output).not.toMatch(/^TEST_(UNIT|BEHAVIOR)_RESULT /m);
+  });
+
+  test.each([['unit-fail', 3, 'UNIT', 'wiringContract'], ['behavior-fail', 4, 'BEHAVIOR', 'alphaBehavior']])(
+    'npm 增量入口在 %s 后仍执行两腿并报告失败', (mode, status, leg, suite) => {
+      const run = ctx.runEntry(mode);
+      expect(run.calls).toEqual(expectedCalls);
+      expect(run.status).toBe(status);
+      expect(run.output).toMatch(new RegExp(`TEST_${leg}_CHANGED_RESULT .*status=failed`));
+      expect(run.output).toContain(`FAIL utils/${suite}.test.js`);
+    }
+  );
+
+  test('Jest 发现零套件即使退出 0，增量入口也拒绝通过', () => {
+    const run = ctx.runEntry('empty');
+    expect(run).toMatchObject({ status: 1, calls: ['wiringContract.test.js'] });
+    expect(run.output).toMatch(/TEST_BEHAVIOR_CHANGED_RESULT .*discovered=0/);
+    expect(run.output).not.toMatch(/TEST_BEHAVIOR_CHANGED_RESULT .*status=passed/);
+  });
+
+  test('只续跑计划的一部分时，整轮不报绿', () => {
+    const run = ctx.runEntry('pass', '-- -BehaviorResumeFrom 2');
+    expect(run).toMatchObject({ status: 1, calls: ['wiringContract.test.js', 'consumerBehavior.test.js', 'deltaBehavior.test.js'] });
+    expect(run.output).toMatch(/TEST_BEHAVIOR_CHANGED_RESULT .*status=incomplete/);
+  });
+
+  test('DryRun 优先；无改动时测试入口拒绝通过', () => {
+    const dry = ctx.runEntry('pass', '-- -DryRun');
+    expect(dry).toMatchObject({ status: 0, calls: [] });
+    expect(dry.output).toContain('dev:finish 计划');
+    const git = (...args) => execFileSync('git', args, { cwd: ctx.fixtureRepo, encoding: 'utf8' }).trim();
+    const base = git('rev-parse', 'refs/remotes/origin/master');
+    git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+    try {
+      const run = ctx.runEntry('pass');
+      expect(run).toMatchObject({ status: 2, calls: [] });
+      expect(run.output).not.toContain('TEST_BEHAVIOR_CHANGED_RESULT');
+    } finally {
+      git('update-ref', 'refs/remotes/origin/master', base);
+    }
+  });
+
   beforeAll(() => {
-    ctx = runHarness();
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-2034-'));
+    ctx = runHarness(root);
+  });
+  afterAll(() => {
+    if (root) fs.rmSync(root, { recursive: true, force: true });
   });
 
   test('S1: -OnlySuites 只起交给它的套件，planned 按子集算，退出码仍由 jest 给', () => {
@@ -662,63 +760,5 @@ describeWin('#2034 行为腿受影响子集：接线（假 jest / 真 Invoke-Beh
     expect(s.planned).toBe(3);
     expect(s.discovered).toBe(6);
     expect(s.exitCode).toBe(0);
-  });
-});
-
-describe('#2034 行为腿受影响子集：脚本接线（读源码，钉「不抄第二份参数」）', () => {
-  const src = readText(SCRIPT);
-  const branchStart = src.indexOf('if ($Changed)');
-  const branchEnd = src.indexOf('if ($UnitLocal)');
-  const branch = branchStart > -1 && branchEnd > branchStart ? src.slice(branchStart, branchEnd) : '';
-
-  test('W1: 参数与 npm 入口在（-Changed / test:unit:changed 指向同一处）', () => {
-    expect(src).toMatch(/\[switch\]\$Changed/);
-    const pkg = JSON.parse(readText(path.join(ROOT, 'package.json')));
-    expect(pkg.scripts['test:unit:changed']).toContain('scripts/dev-finish.ps1 -Changed');
-    // 接线腿还是 package.json 那条；行为腿默认直接跑同一 package 的 Jest，保留同一参数。
-    expect(branch).toContain('& npm run test:unit');
-    expect(branch).toContain('$changedBehaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })');
-    expect(branch).not.toContain('npm run test:behavior --');
-    // 参数只从 package.json 读一次，不演 shell 串接；失败时保留显式抛出，不空跑。
-    expect(src).toContain('lib/dev-finish-jest.ps1');
-    const jestModule = readText(path.join(ROOT, 'scripts', 'lib', 'dev-finish-jest.ps1'));
-    expect(jestModule).toMatch(/function Get-BehaviorJestRunner \{/);
-    const resolver = jestModule.slice(jestModule.indexOf('function Get-BehaviorJestRunner {'), jestModule.indexOf('\nfunction Test-HeadDriftedSince'));
-    expect(resolver).toContain('if ($behaviorScript -notmatch');
-    expect(resolver).toContain('Get-WtJestEntryPath -NodeModules $nodeModules');
-    expect(resolver).toContain('Test-Path -LiteralPath $jestEntry -PathType Leaf');
-    expect(resolver).toMatch(/if \(\$jestArgs\) \{ \$runner \+= ' ' \+ \$jestArgs \}/);
-    // 上面工具尾行提示的并行 npx 命令不是本次跑法。
-    expect(branch).toMatch(/上面工具尾行那条 npx jest 不带 -i，不是本次跑法/);
-    expect(branch).not.toContain('jest.config.unit.js');
-    expect(branch).not.toContain('jest.config.behavior.js');
-    // 工具尾行那条并行命令只作为「不是本次跑法」的提示出现，不许真被当命令抄进来执行
-    expect(branch).not.toMatch(/npx jest --config/);
-    // 3a 前置（#2179）：发现数走同一条 npm 入口现测（config 路径仍只活在 package.json 一处），两腿都进机检行
-    expect(branch).toContain('npm run test:unit -- --listTests');
-    expect(branch).toContain('-DiscoveredSuites $unitDiscovered');
-    expect(branch).toContain('-DiscoveredSuites $behaviorDiscoveredChanged');
-    // 探针必须排在真跑之前：读数要「跑之前的发现」，跑完再数会把「跑空了」当成发现健康
-    // 探针必须排在真跑之前（比的是两条**代码行**，不是注释里的同名字样）：读数要「跑之前的发现」，
-    // 跑完再数会把「跑空了」当成发现健康。
-    const probeAt = branch.indexOf('$unitListOut = (& npm run test:unit -- --listTests');
-    const runAt = branch.indexOf('$unitOutput = Invoke-GateLegCommand { & npm run test:unit }');
-    expect(probeAt).toBeGreaterThan(-1);
-    expect(runAt).toBeGreaterThan(-1);
-    expect(probeAt).toBeLessThan(runAt);
-  });
-
-  test('W2: 分支位置在 -DryRun 之后、-UnitLocal 之前（既有分支切片边界一个字不动）', () => {
-    const dryRunAt = src.indexOf('if ($DryRun)');
-    expect(branchStart).toBeGreaterThan(dryRunAt);
-    expect(branchEnd).toBeGreaterThan(branchStart);
-    // 子集算在**跑测试之前**（前置步骤），且子集现算、不落盘成映射文件
-    expect(branch.indexOf('Get-BehaviorSubset')).toBeGreaterThan(-1);
-    expect(branch.indexOf('Get-BehaviorSubset')).toBeLessThan(branch.indexOf('Invoke-BehaviorLeg'));
-    expect(branch).toContain('-OnlySuites $subsetInfo.Subset');
-    // 不贴 sha 绑定评论、不进 CI 证据面
-    expect(branch).not.toContain('Publish-UnitGateComment');
-    // 兜底：子集为空/算不出来 ⇒ 非零退出（不以「没跑」当绿）
-    expect(branch).toMatch(/if \(-not \$subsetInfo\.Ok\)/);
   });
 });
