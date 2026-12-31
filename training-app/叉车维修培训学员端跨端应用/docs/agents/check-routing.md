@@ -19,6 +19,14 @@
 
 ## 先看改了什么
 
+| 你正在做什么 | 先做什么 | 失败先看哪里 |
+| --- | --- | --- |
+| 改页面、样式或交互 | 按[八步执行单第 2–4 步](../../AGENTS.md#八步执行单)做编译诊断、目标端页面观测、变更测试和构建检查。改交互要在目标端实际操作。 | 编译报错看 `HX_RUN` 输出。页面不对时，记录运行端、页面和操作；打不开目标端就写 `BLOCKED` 及原因。测试失败看下方日志。 |
+| 改逻辑、校验或状态 | 先跑 `npm run test:unit:changed`。确认受影响的行为套件确实执行；命中运行时面时，交付前仍按执行单补构建。 | 先看 `TEST_UNIT_CHANGED_RESULT` 和 `TEST_BEHAVIOR_CHANGED_RESULT` 的 `status=`、`log=` 与 `summary=`。 |
+| 准备交付 | 按[八步执行单第 4–7 步](../../AGENTS.md#八步执行单)核对适用的构建、验收证据和 PR 预检。全量测试看对应提交的 `ci-summary`，不在本机重复跑。实际发版另按[仓库发布流程](../../../../docs/agents/release.md)。 | 构建失败看对应命令的读数和日志。CI 失败看 `ci-summary` 指出的作业。预检失败先补它点名的项目，不先开 PR。 |
+
+在移动端工程根运行 npm 命令。增量测试有失败摘要时先看读数行的 `summary=`；否则打开 `log=` 指向的原始日志。`planned=0`、`status=incomplete` 或 `status=partial` 都不能当成全过。如果选测阶段就退出、没有结果行，先看终端的取改动或算子集报错。
+
 | 改动类型 | 本地先做什么 | 不能拿什么替代 |
 | --- | --- | --- |
 | 运行时代码（`.uvue` / `.uts` 等） | 改代码时按需 `npm run hx:compile-only` 拿编译期诊断；做完跑 `npm run test:unit:changed`（接线全量 + 行为受影响子集）；再 `npm run build:kotlin-all`；命中三份 json / 新增页 / 模块手术再加 `npm run build:compile`（先清缓存） | 只跑单测或只编译都不能证明目标端行为对 |

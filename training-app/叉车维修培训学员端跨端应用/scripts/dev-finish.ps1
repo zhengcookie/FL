@@ -822,8 +822,7 @@ if ($Changed) {
         exit 2
     }
     Write-Host ''
-    Write-Host "  行为腿执行：逐套件直接运行 package.json test:behavior 的本地 Jest，再追加 --runTestsByPath <suite>（保留 -i 串行，不另抄参数；上面工具尾行那条 npx jest 不带 -i，不是本次跑法）" -ForegroundColor DarkGray
-    Write-Host "  判据：子集跑绿；全量（CI 4 片 / -UnitGate）只看「有没有**新**红」—— 本地全量本来就有环境噪声红（#2019 §7.2 注 2）" -ForegroundColor DarkGray
+    Write-Host '  行为腿使用本地 Jest，按适用套件逐个执行；本地子集不代表 CI 全量结果。' -ForegroundColor DarkGray
 
     # ---- 接线腿：与全量门同一条命令（全量、-i 串行），不是第二份 jest 参数 ----
     $changedUnitStarted = Get-Date
@@ -858,39 +857,21 @@ if ($Changed) {
     # ---- 行为腿：只有「跑哪些套件」不同，看门狗 / 续跑 / 汇总口径全走既有实现 ----
     $changedBehaviorStarted = Get-Date
     $changedBehaviorRunner = $(if ($BehaviorRunner) { $BehaviorRunner } else { (Get-BehaviorJestRunner -ProjectDir $ProjectDir) })
-    $behaviorRun = $null
     try {
         $behaviorRun = Invoke-BehaviorLeg -ProjectDir $ProjectDir -Runner $changedBehaviorRunner `
             -StallSeconds $BehaviorStallSeconds -TotalTimeoutSeconds $BehaviorTotalTimeoutSeconds `
             -ResumeFrom $BehaviorResumeFrom -OnlySuites $subsetInfo.Subset
-        $behaviorOutput = $behaviorRun.Output
-        $behaviorExitCode = $behaviorRun.ExitCode
     }
     catch {
-        # 与 -UnitGate 同形：看门狗自己炸掉不能变成一次绿跑（不给「卡住算绿」）。
-        $behaviorOutput = "$($_.Exception.Message)"
-        $behaviorExitCode = 1
+        $behaviorRun = @{ Output = "$($_.Exception.Message)"; ExitCode = 1; Planned = -1; Completed = -1;
+            Discovered = -1; Stalls = 0; StalledSuite = ''; StalledReason = '' }
     }
-    $behaviorPlannedChanged = -1
-    $behaviorCompletedChanged = -1
-    $behaviorDiscoveredChanged = -1
-    $behaviorStallsChanged = 0
-    $behaviorStalledSuiteChanged = ''
-    $behaviorStalledReasonChanged = ''
-    if ($null -ne $behaviorRun) {
-        $behaviorPlannedChanged = $behaviorRun.Planned
-        $behaviorCompletedChanged = $behaviorRun.Completed
-        $behaviorDiscoveredChanged = $(if ($null -ne $behaviorRun.Discovered) { [int]$behaviorRun.Discovered } else { -1 })
-        $behaviorStallsChanged = $behaviorRun.Stalls
-        $behaviorStalledSuiteChanged = $behaviorRun.StalledSuite
-        $behaviorStalledReasonChanged = $behaviorRun.StalledReason
-    }
-    $artBehaviorChanged = Write-UnitGateArtifacts -Output $behaviorOutput -LogPath $changedBehaviorLog -SummaryPath $changedBehaviorSummary `
-        -ExitCode $behaviorExitCode -Leg behavior -Mode changed `
+    $artBehaviorChanged = Write-UnitGateArtifacts -Output $behaviorRun.Output -LogPath $changedBehaviorLog -SummaryPath $changedBehaviorSummary `
+        -ExitCode $behaviorRun.ExitCode -Leg behavior -Mode changed `
         -DurationSeconds ([int]((Get-Date) - $changedBehaviorStarted).TotalSeconds) `
-        -DiscoveredSuites $behaviorDiscoveredChanged `
-        -PlannedSuites $behaviorPlannedChanged -CompletedSuites $behaviorCompletedChanged -ResumeFrom $BehaviorResumeFrom `
-        -StalledSuite $behaviorStalledSuiteChanged -StalledReason $behaviorStalledReasonChanged -Stalls $behaviorStallsChanged `
+        -DiscoveredSuites ($behaviorRun.Discovered ?? -1) `
+        -PlannedSuites $behaviorRun.Planned -CompletedSuites $behaviorRun.Completed -ResumeFrom $BehaviorResumeFrom `
+        -StalledSuite $behaviorRun.StalledSuite -StalledReason $behaviorRun.StalledReason -Stalls $behaviorRun.Stalls `
         -StallLimitSeconds $BehaviorStallSeconds -LegTimeoutSeconds $BehaviorTotalTimeoutSeconds `
         -LogRef '.ci-verify/test-behavior-changed.log' -SummaryRef '.ci-verify/test-behavior-changed-failure.txt' `
         -HeadSha $headSha -WorktreeState $worktreeState -DirtyFiles $porcelain -ProjectDir $ProjectDir
