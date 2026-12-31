@@ -129,7 +129,7 @@ function onMoreSelect(key: string) {
       <ForumContent
         :content="reply.content"
         :format="toForumContentFormat(reply.content_format)"
-        class="reply-content mt-1.5 text-ink"
+        class="reply-content mt-2 text-ink"
         :class="contentClass"
       />
       <ForumImageGallery :images="reply.images" />
@@ -143,7 +143,7 @@ function onMoreSelect(key: string) {
       </div>
 
       <!-- 操作行：左时间、右互动（回复 + 点赞）；治理动作在上方 ⋯ 里 -->
-      <div class="reply-actions mt-2 flex items-center gap-1.5 text-xs text-ink-3">
+      <div class="reply-actions mt-2.5 flex items-center gap-2 text-xs text-ink-3">
         <span class="reply-time">{{ formatRelativeTime(reply.created_at) }}</span>
         <!-- 属地：接在相对时间之后（「18 小时前 · 上海」）。为空时整段不渲染，
              连分隔符也不出现；窄屏用 truncate 让长地名先省略，不挤压右侧互动动作。 -->

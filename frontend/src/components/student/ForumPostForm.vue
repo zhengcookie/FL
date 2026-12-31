@@ -53,8 +53,8 @@ const props = withDefaults(defineProps<{
 }>(), {
   contentLabel: '内容',
   contentRows: 8,
-  titlePlaceholder: '请输入标题（1-100 字）',
-  contentPlaceholder: '请输入内容（1-10000 字）',
+  titlePlaceholder: '请输入标题',
+  contentPlaceholder: '请输入内容',
   successMessage: '发布成功'
 })
 
@@ -111,14 +111,12 @@ watch(() => props.category, (next) => {
 })
 
 // 类别联动提示（#742）：按类别给 placeholder 与一行功能性提示，讨论维持通用文案
-const CATEGORY_HINTS: Record<ForumPublishCategory, { contentPlaceholder: string; hint: string }> = {
+const CATEGORY_HINTS: Record<ForumPublishCategory, { contentPlaceholder: string }> = {
   discussion: {
-    contentPlaceholder: '请输入内容（1-10000 字）',
-    hint: ''
+    contentPlaceholder: '请输入内容'
   },
   question: {
-    contentPlaceholder: '请描述问题现象、已尝试的做法与期望结果（越具体越容易被采纳）',
-    hint: '问题描述越具体，越容易被采纳'
+    contentPlaceholder: '请描述你的问题'
   }
 }
 
@@ -131,11 +129,6 @@ const categoryDeviated = computed(
 const effectiveContentPlaceholder = computed(() =>
   categoryDeviated.value ? CATEGORY_HINTS[selectedCategory.value].contentPlaceholder : props.contentPlaceholder
 )
-/** 一行功能性提示：仅在偏离入口类别且该类别有提示时显示 */
-const activeHint = computed(() =>
-  categoryDeviated.value ? CATEGORY_HINTS[selectedCategory.value].hint : ''
-)
-
 function handleCategoryChange(v: string) {
   userTouchedCategory.value = true
   selectedCategory.value = toPublishCategory(v as ForumCategory)
@@ -217,14 +210,12 @@ defineExpose({ canSubmit, submitting, submit, reset })
     </div>
 
     <div>
-      <label class="mb-1.5 block text-sm font-medium text-ink">正文格式</label>
-      <UiSegmentTabs :model-value="contentFormat" :options="FORUM_FORMAT_OPTIONS" @update:model-value="handleFormatChange" />
-    </div>
-
-    <div>
-      <label class="mb-1.5 block text-sm font-medium text-ink">
-        <span class="mr-0.5 text-ink-3">*</span>{{ contentLabel }}
-      </label>
+      <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <label class="block text-sm font-medium text-ink">
+          <span class="mr-0.5 text-ink-3">*</span>{{ contentLabel }}
+        </label>
+        <UiSegmentTabs :model-value="contentFormat" :options="FORUM_FORMAT_OPTIONS" @update:model-value="handleFormatChange" />
+      </div>
       <!-- 正文 + 图片走同一个输入框组件（#1017）：编写/预览、工具栏、图二粘贴区都在里面，
            预览与发布同源（ForumContent 单点），图片不再单列一个字段。 -->
       <ForumMarkdownInput
@@ -233,11 +224,11 @@ defineExpose({ canSubmit, submitting, submit, reset })
         v-model:images="form.images"
         :format="contentFormat"
         :max-images="9"
+        :max-rows="Math.max(contentRows + 4, 12)"
         :maxlength="10000"
         :rows="contentRows"
         :placeholder="effectiveContentPlaceholder"
       />
-      <p v-if="activeHint" class="mt-1.5 mb-0 text-xs text-ink-3">{{ activeHint }}</p>
       <!-- 发布前披露（ADR-0045）：ui-conventions「不写说明性 hint」的明确例外，
            文案单点在 forumDisplay.FORUM_REGION_NOTICE —— 别在这里另抄一份。 -->
       <p class="forum-region-notice mt-1.5 mb-0 text-xs text-ink-3">{{ FORUM_REGION_NOTICE }}</p>

@@ -615,3 +615,23 @@ describe('行内回复框（2026-10-28）', () => {
     expect(wrapper.find('.reply-editor-inline').exists()).toBe(false)
   })
 })
+
+describe('详情主题标签与列表一致', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getTopic.mockReset()
+  })
+
+  it('备考经验与精选标识在详情标题行渲染', async () => {
+    getTopic.mockResolvedValue({
+      topic: { ...topic(0), is_experience: true, is_featured: true },
+      replies: [],
+      page: 1,
+      pages: 0,
+      total: 0
+    } as never)
+    const wrapper = await mountDetail()
+    const tags = wrapper.find('.topic-card .topic-title-row').findAll('.el-tag').map((t) => t.text())
+    expect(tags).toEqual(expect.arrayContaining(['备考经验', '精选']))
+  })
+})

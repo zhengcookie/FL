@@ -31,12 +31,12 @@
       </template>
 
     <template v-if="topic">
-      <div class="topic-card mb-4 rounded-card border border-line bg-panel p-5 ">
+      <div class="topic-card mb-4 rounded-card border border-line bg-panel p-4 sm:p-5">
         <div class="topic-header flex items-center gap-3">
-          <el-avatar :size="46" :src="topic.author.avatar_url || undefined">
+          <el-avatar :size="40" :src="topic.author.avatar_url || undefined" class="shrink-0">
             {{ authorLetter(topic.author) }}
           </el-avatar>
-          <div class="topic-author-info flex flex-col gap-0.5">
+          <div class="topic-author-info flex min-w-0 flex-col gap-0.5">
             <span class="author-name text-sm font-semibold text-ink">{{ displayName(topic.author) }}</span>
             <!-- 属地（ADR-0045）：与作者名 / 时间同处一行；为空时整段不渲染 -->
             <span class="topic-time text-xs text-ink-3">
@@ -49,9 +49,11 @@
         </div>
         <div class="topic-body mt-4">
           <div class="topic-title-row mb-3 flex flex-wrap items-center gap-2">
-            <h1 class="topic-title m-0 min-w-0 break-words text-xl font-semibold text-ink">{{ topic.title }}</h1>
-            <UiTag v-if="topic.category === 'question' && (topic.accepted_reply_id || topic.solved_at)" tone="success" effect="dark"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
-            <UiTag v-else-if="topic.category === 'question'" tone="neutral" effect="plain">求助</UiTag>
+            <h1 class="topic-title m-0 min-w-0 break-words text-xl font-semibold leading-snug text-ink sm:text-2xl">{{ topic.title }}</h1>
+            <UiTag v-if="topic.category === 'question' && (topic.accepted_reply_id || topic.solved_at)" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
+            <UiTag v-else-if="topic.category === 'question'" size="small" tone="info" effect="plain">求助</UiTag>
+            <UiTag v-if="topic.is_experience" size="small" tone="neutral" effect="plain">备考经验</UiTag>
+            <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
             <span v-if="topic.chapter_id" class="text-sm text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
           </div>
           <div v-if="topic.category === 'question' && isTopicOwner && topic.accepted_reply_id" class="accept-actions mb-3">
@@ -66,7 +68,7 @@
           />
           <ForumImageGallery :images="topic.images" />
           <!-- 帖子操作行：左统计、右互动。浏览/回复数取自列（与详情分页 total 同源），点赞数由操作 chip 承载，不重复渲染。 -->
-          <div class="topic-stats mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-3">
+          <div class="topic-stats mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-sm text-ink-3">
             <span class="inline-flex items-center gap-1">
               <UiIcon name="eye" />{{ topic.view_count }} 次浏览
             </span>
@@ -96,8 +98,8 @@
         </div>
       </div>
 
-      <div class="replies-card mb-4 rounded-card border border-line bg-panel p-5 ">
-        <div class="replies-header mb-2 flex items-center justify-between">
+      <div class="replies-card mb-4 rounded-card border border-line bg-panel p-4 sm:p-5">
+        <div class="replies-header mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 class="replies-title m-0 text-base font-semibold text-ink">全部回复（{{ total }}）</h3>
           <div class="flex items-center gap-2">
             <UiSegmentTabs
@@ -135,7 +137,7 @@
               @accept="handleAccept"
               @cancel-accept="handleCancelAccept"
             />
-            <div v-if="inlineReplyId === reply.id" class="reply-editor-inline mb-2">
+            <div v-if="inlineReplyId === reply.id" class="reply-editor-inline mb-3 ml-0 sm:ml-[50px]">
               <ForumComposer
                 inline
                 v-model="inlineReplyContent"

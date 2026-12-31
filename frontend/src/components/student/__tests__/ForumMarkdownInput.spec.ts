@@ -5,13 +5,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, ref, nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { epLite } from '@/test/element-lite'
+import UiInput from '@/components/ui/UiInput.vue'
 import ForumMarkdownInput from '../ForumMarkdownInput.vue'
 import ForumContent from '../ForumContent.vue'
 import ForumImageUploader from '../ForumImageUploader.vue'
 import MarkdownToolbar from '@/components/markdown/MarkdownToolbar.vue'
 import UiUnderlineTabs from '@/components/ui/UiUnderlineTabs.vue'
 import { ElMessage } from 'element-plus'
-import { FORUM_MARKDOWN_HINT } from '@/utils/forumDisplay'
 import { MARKDOWN_TOOLBAR_ITEMS } from '@/utils/markdownToolbar'
 
 vi.mock('markstream-vue/index.css', () => ({}))
@@ -79,12 +79,10 @@ describe('Markdown 档', () => {
     expect(toolbar.classes()).not.toContain('shrink-0')
   })
 
-  it('提示行给的是 forumDisplay 的单点文案（表格不渲染 / 图片走粘贴区）', () => {
+  it('不再展示能力说明行，字数计数仍在', () => {
     const w = mountInput({ format: 'markdown' })
-    const hint = w.find('.forum-markdown-hint')
-    expect(hint.exists()).toBe(true)
-    expect(hint.text()).toBe(FORUM_MARKDOWN_HINT)
-    expect(hint.text()).toContain('表格不渲染')
+    expect(w.find('.forum-markdown-hint').exists()).toBe(false)
+    expect(w.find('.forum-md-input-count').exists()).toBe(true)
   })
 
   it('点工具栏按钮改写正文（回退路径：happy-dom 无 execCommand）', async () => {
@@ -283,5 +281,18 @@ describe('粘贴与键盘', () => {
     const tab = w.findAll('[role="tab"]').find((t) => t.text() === '编写')
     expect(tab?.attributes('aria-controls')).toBe('forum-md-panel')
     expect(tab?.attributes('id')).toBe('forum-md-panel-tab-write')
+  })
+})
+
+describe('正文高度与表面档位', () => {
+  it('正文随输入自适应高度：minRows 取 rows，maxRows 取 maxRows', () => {
+    const w = mountInput({ format: 'text', rows: 2, maxRows: 6 })
+    const input = w.findComponent(UiInput)
+    expect(input.props('autosize')).toEqual({ minRows: 2, maxRows: 6 })
+  })
+
+  it('独立表单保留外框，回复框内可关闭自绘边框', () => {
+    expect(mountInput({ format: 'text' }).find('.forum-md-input').classes()).toContain('border')
+    expect(mountInput({ format: 'text', framed: false }).find('.forum-md-input').classes()).not.toContain('border')
   })
 })

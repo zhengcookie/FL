@@ -1,20 +1,22 @@
 <template>
   <UiPageShell title="我要提问" back @back="goBack">
-    <ForumPostForm
-      ref="postForm"
-      category="question"
-      :categories="['discussion', 'question']"
-      content-label="正文"
-      :content-rows="10"
-      title-placeholder="一句话概括你的问题（1-100 字）"
-      content-placeholder="详细描述你的问题、已尝试的方法、出错信息等（1-10000 字，纯文本）"
-      success-message="提问发布成功"
-      @success="goBack"
-    />
+    <div class="flex w-full max-w-3xl flex-col gap-4">
+      <ForumPostForm
+        ref="postForm"
+        category="question"
+        :categories="['discussion', 'question']"
+        content-label="正文"
+        :content-rows="10"
+        title-placeholder="请输入问题标题"
+        content-placeholder="请描述你的问题"
+        success-message="提问发布成功"
+        @success="goBack"
+      />
 
-    <div class="flex gap-2">
-      <UiButton variant="primary" :loading="postForm?.submitting" :disabled="!postForm?.canSubmit" @click="postForm?.submit()">发布提问</UiButton>
-      <UiButton @click="goBack">取消</UiButton>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <UiButton class="max-sm:w-full" @click="goBack">取消</UiButton>
+        <UiButton class="max-sm:w-full" variant="primary" :loading="postForm?.submitting" :disabled="!postForm?.canSubmit" @click="postForm?.submit()">发布提问</UiButton>
+      </div>
     </div>
   </UiPageShell>
 </template>
@@ -35,4 +37,3 @@ function goBack() {
   router.push({ name: 'ForumPage', query: { tab: 'question' } })
 }
 </script>
-

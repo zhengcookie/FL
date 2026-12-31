@@ -15,7 +15,7 @@
     浏览器不保证补发 dragleave，高亮会卡在「拖拽悬停」态。
 -->
 <template>
-  <div class="flex w-full flex-col gap-2">
+  <div class="flex w-full flex-col gap-1.5">
     <!-- 已选图片缩略图 -->
     <div v-if="props.modelValue.length > 0" class="flex flex-wrap gap-1.5">
       <div
@@ -38,7 +38,7 @@
     <!-- 上传入口：整块虚线区，点击 / 粘贴 / 拖拽三入口（图二） -->
     <button
       type="button"
-      class="flex w-full items-center justify-center gap-2 rounded-ctl border border-dashed px-3 py-3 text-sm transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)]"
+      class="flex w-full items-center justify-center gap-1.5 rounded-ctl border border-dashed px-3 py-2 text-xs leading-normal transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)] sm:text-sm"
       :class="zoneClass"
       :aria-disabled="isFull ? 'true' : undefined"
       :title="zoneTitle"
@@ -46,7 +46,7 @@
     >
       <UiIcon name="loader-circle" v-if="uploading" class="animate-spin text-base" />
       <UiIcon v-else name="paperclip" :stroke-width="1.8" class="text-base" />
-      <span>{{ uploading ? '上传中…' : '粘贴、拖拽或点击添加图片' }}</span>
+      <span>{{ uploading ? '上传中…' : '添加图片' }}</span>
       <span class="text-xs text-ink-3">{{ props.modelValue.length }}/{{ props.max }}</span>
     </button>
 
@@ -90,14 +90,14 @@ const accept = 'image/*'
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const isFull = computed(() => props.modelValue.length >= props.max)
-const zoneTitle = computed(() => (isFull.value ? `最多 ${props.max} 张图片` : '粘贴、拖拽或点击添加图片'))
+const zoneTitle = computed(() => (isFull.value ? `最多 ${props.max} 张图片` : '添加图片（可粘贴或拖拽）'))
 
 /** 虚线区四态：已达上限 / 上传中 / 拖拽悬停 / 常态。冲突工具类不共存（cursor 只在分支里给） */
 const zoneClass = computed(() => {
-  if (isFull.value) return 'cursor-not-allowed border-line bg-canvas text-ink-3 opacity-70'
-  if (uploading.value) return 'cursor-wait border-line-strong bg-canvas text-ink-2 opacity-80'
+  if (isFull.value) return 'cursor-not-allowed border-line bg-transparent text-ink-3 opacity-70'
+  if (uploading.value) return 'cursor-wait border-line-strong bg-transparent text-ink-2 opacity-80'
   if (dragging.value) return 'cursor-copy border-ui-soft-ink bg-ui-soft text-ui-soft-ink'
-  return 'cursor-pointer border-line-strong bg-canvas text-ink-2 hover:border-ui-soft-ink hover:bg-ui-soft hover:text-ui-soft-ink'
+  return 'cursor-pointer border-line-strong bg-transparent text-ink-2 hover:border-ui-soft-ink hover:bg-ui-soft hover:text-ui-soft-ink'
 })
 
 function triggerSelect() {

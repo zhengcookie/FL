@@ -22,7 +22,6 @@ import MarkdownToolbar from '@/components/markdown/MarkdownToolbar.vue'
 import ForumImageUploader from './ForumImageUploader.vue'
 import ForumContent from './ForumContent.vue'
 import { applyMarkdownCommand, type MarkdownCommandKey, type MarkdownEditResult } from '@/utils/markdownToolbar'
-import { FORUM_MARKDOWN_HINT } from '@/utils/forumDisplay'
 
 const props = withDefaults(
   defineProps<{
@@ -34,12 +33,16 @@ const props = withDefaults(
     maxImages?: number
     maxlength?: number
     rows?: number
+    maxRows?: number
+    framed?: boolean
     placeholder?: string
   }>(),
   {
     maxImages: 3,
     maxlength: 5000,
     rows: 3,
+    maxRows: 12,
+    framed: true,
     placeholder: '写下你的回复…'
   }
 )
@@ -203,7 +206,8 @@ defineExpose({
 
 <template>
   <div
-    class="forum-md-input rounded-ctl border border-line bg-panel transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)] focus-within:border-ui-500"
+    class="forum-md-input min-w-0"
+    :class="props.framed ? 'rounded-card border border-line bg-panel transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)] focus-within:border-ui-500' : ''"
     @paste="onPaste"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
@@ -225,7 +229,7 @@ defineExpose({
       id="forum-md-panel"
       role="tabpanel"
       :aria-labelledby="`forum-md-panel-tab-${mode}`"
-      class="p-3"
+      :class="props.framed ? 'p-3 sm:p-3.5' : 'px-3.5 py-3 sm:px-4'"
     >
       <!-- 预览与发布同源：都走 ForumContent 这一个 UGC 渲染单点 -->
       <ForumContent
@@ -241,18 +245,16 @@ defineExpose({
         type="textarea"
         variant="bare"
         :rows="props.rows"
+        :autosize="{ minRows: props.rows, maxRows: props.maxRows }"
         :maxlength="props.maxlength"
         :placeholder="props.placeholder"
         @keydown="emit('keydown', $event)"
       />
 
-      <ForumImageUploader ref="imageUploaderRef" v-model="images" :max="props.maxImages" class="mt-3" />
+      <ForumImageUploader ref="imageUploaderRef" v-model="images" :max="props.maxImages" class="mt-2.5" />
 
-      <div class="mt-2 flex items-start gap-3">
-        <p v-if="isMarkdown" class="forum-markdown-hint m-0 text-xs text-ink-3">
-          {{ FORUM_MARKDOWN_HINT }}
-        </p>
-        <span class="forum-md-input-count ml-auto shrink-0 text-xs text-ink-3">
+      <div class="mt-2 flex justify-end">
+        <span class="forum-md-input-count ml-auto shrink-0 text-xs tabular-nums text-ink-3">
           {{ content.length }}/{{ props.maxlength }}
         </span>
       </div>

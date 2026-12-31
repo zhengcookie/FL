@@ -125,55 +125,60 @@ defineExpose({ focus: () => inputRef.value?.focus?.() })
 
 <template>
   <div class="forum-composer">
-    <div v-if="props.replyingTo" class="mb-2">
-      <UiTag closable size="small" tone="info" @close="emit('update:replyingTo', null)">
-        回复 @{{ props.replyingTo.username }}
-      </UiTag>
-    </div>
+    <div class="forum-composer-card rounded-card border border-line bg-panel transition-colors duration-[var(--duration-base)] ease-[var(--ease-default)] focus-within:border-ui-500">
+      <div v-if="props.replyingTo" class="px-3 pt-3">
+        <UiTag closable size="small" tone="info" @close="emit('update:replyingTo', null)">
+          回复 @{{ props.replyingTo.username }}
+        </UiTag>
+      </div>
 
-    <ForumMarkdownInput
-      ref="inputRef"
-      v-model="content"
-      v-model:images="images"
-      :format="contentFormat"
-      :max-images="props.maxImages"
-      :maxlength="props.maxlength"
-      :rows="props.rows"
-      :placeholder="props.placeholder"
-      @keydown="onKeydown"
-    />
-
-    <!-- 正文格式与发送键**同一行**（2026-10-28）：发送键原来独占一行、落在披露提示下方，
-         与输入框底边相距 98px（1440 宽实测），打完字要跨过两行才找得到。
-         行内档没有格式档（共用同一份格式偏好，在主回复区里可见），这一行只剩「披露 + 发送」。 -->
-    <div class="mt-2 flex flex-wrap items-center gap-2">
-      <UiSegmentTabs
-        v-if="!props.inline"
-        :model-value="contentFormat"
-        :options="FORUM_FORMAT_OPTIONS"
-        @update:model-value="handleFormatChange"
+      <ForumMarkdownInput
+        ref="inputRef"
+        v-model="content"
+        v-model:images="images"
+        :format="contentFormat"
+        :framed="false"
+        :max-rows="props.inline ? 6 : 8"
+        :max-images="props.maxImages"
+        :maxlength="props.maxlength"
+        :rows="props.rows"
+        :placeholder="props.placeholder"
+        @keydown="onKeydown"
       />
-      <p v-if="props.inline" class="forum-region-notice m-0 text-xs text-ink-3">
+
+      <!-- 正文格式与发送键**同一行**（2026-10-28）：发送键原来独占一行、落在披露提示下方，
+           与输入框底边相距 98px（1440 宽实测），打完字要跨过两行才找得到。
+           行内档没有格式档（共用同一份格式偏好，在主回复区里可见），这一行只剩「披露 + 发送」。 -->
+      <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5 sm:px-4">
+        <UiSegmentTabs
+          v-if="!props.inline"
+          :model-value="contentFormat"
+          :options="FORUM_FORMAT_OPTIONS"
+          @update:model-value="handleFormatChange"
+        />
+        <p v-if="props.inline" class="forum-region-notice m-0 text-xs text-ink-3">
+          {{ FORUM_REGION_NOTICE }}
+        </p>
+        <UiButton
+          class="ml-auto shrink-0 gap-1.5"
+          variant="primary"
+          :icon="'send'"
+          :circle="props.inline"
+          :loading="props.submitting"
+          :disabled="!canSubmit"
+          title="发表回复（Ctrl / Cmd + Enter）"
+          aria-label="发表回复"
+          @click="submit"
+        >
+          <span v-if="!props.inline">发表回复</span>
+        </UiButton>
+      </div>
+
+      <!-- 发布前披露（ADR-0045）：ui-conventions「不写说明性 hint」的明确例外，
+           文案单点在 forumDisplay.FORUM_REGION_NOTICE —— 别在这里另抄一份。 -->
+      <p v-if="!props.inline" class="forum-region-notice mt-1.5 mb-0 px-3 pb-3 text-xs text-ink-3 sm:px-4">
         {{ FORUM_REGION_NOTICE }}
       </p>
-      <UiButton
-        class="ml-auto shrink-0"
-        variant="primary"
-        :icon="'send'"
-        circle
-        size="small"
-        :loading="props.submitting"
-        :disabled="!canSubmit"
-        title="发表回复（Ctrl / Cmd + Enter）"
-        aria-label="发表回复"
-        @click="submit"
-      />
     </div>
-
-    <!-- 发布前披露（ADR-0045）：ui-conventions「不写说明性 hint」的明确例外，
-         文案单点在 forumDisplay.FORUM_REGION_NOTICE —— 别在这里另抄一份。 -->
-    <p v-if="!props.inline" class="forum-region-notice mt-1.5 mb-0 text-xs text-ink-3">
-      {{ FORUM_REGION_NOTICE }}
-    </p>
   </div>
 </template>

@@ -158,4 +158,12 @@ describe('行内小回复框（inline 档）', () => {
     expect(w.findAll('.forum-region-notice')).toHaveLength(1)
     expect(row.textContent).not.toContain(FORUM_REGION_NOTICE)
   })
+
+  it('主档发送键有可见文案与可访问名，并保留快捷键提示', () => {
+    const w = mountComposer()
+    const send = w.find('.forum-composer button[title*="发表回复"]')
+    expect(send.text()).toContain('发表回复')
+    expect(send.attributes('aria-label')).toBe('发表回复')
+    expect(send.attributes('title')).toContain('Ctrl / Cmd + Enter')
+  })
 })

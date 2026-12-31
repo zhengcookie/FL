@@ -27,7 +27,7 @@
     />
 
     <!-- 排序 / 求助筛选（讨论、问答、经验）：精选筛选三 Tab 通用（#742），问答额外叠求助/已解决 -->
-    <div v-if="mainTab !== 'mine'" class="flex flex-wrap items-center justify-between gap-3">
+    <div v-if="mainTab !== 'mine'" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div class="flex flex-wrap items-center gap-2">
         <div v-if="mainTab === 'question'" class="solved-filter">
           <UiSegmentTabs
@@ -44,12 +44,12 @@
           :model-value="featuredFilter"
           :options="[
             { label: '全部帖', value: '' },
-  { label: '精选', value: 'true' }
+            { label: '精选', value: 'true' }
           ]"
           @update:model-value="(v: string) => { featuredFilter = v as '' | 'true'; handleFeaturedChange() }"
         />
       </div>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex flex-wrap items-center gap-2">
         <UiSegmentTabs
           :model-value="topicSort"
           :options="[
@@ -58,7 +58,13 @@
           ]"
           @update:model-value="(v: string) => { topicSort = v as 'latest' | 'hot'; handleSortChange() }"
         />
-        <UiButton size="small" class="min-h-9" @click="toggleTopicOrder">
+        <UiButton
+          size="small"
+          class="min-h-9"
+          title="切换排序方向"
+          :aria-label="topicOrder === 'asc' ? '排序方向正序，点击切换为逆序' : '排序方向逆序，点击切换为正序'"
+          @click="toggleTopicOrder"
+        >
           {{ topicOrder === 'asc' ? '正序' : '逆序' }}
         </UiButton>
       </div>
@@ -81,7 +87,7 @@
 
     <!-- 我的帖子 / 赞过 / 围观 / 浏览记录共用主题列表渲染（仅我的回复走独立分支） -->
     <!-- 我的回复列表（条目带主题标题回填，点击跳对应帖子） -->
-    <div v-if="showReplies" class="mx-auto w-full max-w-5xl min-h-[300px]">
+    <div v-if="showReplies" class="w-full min-h-[300px]">
       <UiAsyncSection
         :error="loadError"
         :loading="firstLoading"
@@ -91,32 +97,34 @@
         @retry="retryLoad"
       >
         <template #skeleton>
-          <UiSkeleton variant="list" :count="5" />
-        </template>
-        <button
-          v-for="reply in myReplies"
-          :key="reply.id"
-          type="button"
-          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-1 py-5 sm:px-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
-          @click="goDetail(reply.topic_id)"
-        >
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="m-0 truncate text-base font-semibold text-ink">{{ reply.topic_title || '原帖已删除' }}</h3>
-            </div>
-            <p class="mt-1.5 mb-2 line-clamp-2 text-sm text-ink-2">{{ summaryOfReply(reply) }}</p>
-            <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-              <span>{{ formatRelativeTime(reply.created_at) }}</span>
-            </div>
+          <div class="overflow-hidden rounded-card border border-line bg-panel">
+            <UiSkeleton variant="list" :count="5" />
           </div>
-        </button>
+        </template>
+        <div class="overflow-hidden rounded-card border border-line bg-panel">
+          <button
+            v-for="reply in myReplies"
+            :key="reply.id"
+            type="button"
+            class="flex w-full cursor-pointer gap-3 border-0 border-b border-line bg-transparent px-4 py-4 text-left text-ink transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ui-500 last:border-b-0 sm:px-5 sm:py-5"
+            @click="goDetail(reply.topic_id)"
+          >
+            <div class="min-w-0 flex-1">
+              <h3 class="m-0 line-clamp-2 break-words text-base font-semibold leading-snug text-ink sm:text-lg">{{ reply.topic_title || '原帖已删除' }}</h3>
+              <p class="mt-1.5 mb-2 line-clamp-2 break-words text-sm leading-relaxed text-ink-2">{{ summaryOfReply(reply) }}</p>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                <span>{{ formatRelativeTime(reply.created_at) }}</span>
+              </div>
+            </div>
+          </button>
+        </div>
         <template #empty>
           <UiEmptyState description="暂无回复" />
         </template>
       </UiAsyncSection>
     </div>
 
-    <div v-else class="mx-auto w-full max-w-5xl min-h-[300px]">
+    <div v-else class="w-full min-h-[300px]">
       <UiAsyncSection
         :error="loadError"
         :loading="firstLoading"
@@ -126,59 +134,66 @@
         @retry="retryLoad"
       >
         <template #skeleton>
-          <UiSkeleton variant="list" :count="5" />
-        </template>
-        <button
-          v-for="topic in topics"
-          :key="topic.id"
-          type="button"
-          class="flex w-full gap-3.5 border-0 border-b border-line bg-transparent px-1 py-5 sm:px-3 text-left text-ink transition-colors hover:bg-canvas last:border-b-0"
-          @click="goDetail(topic.id)"
-        >
-          <img v-if="topic.images?.[0] && !failed.has(topic.images[0])" :src="resolveFileUrl(topic.images[0])"
-            alt="" loading="lazy" class="order-last aspect-[4/3] w-20 shrink-0 self-center rounded-ctl object-cover sm:w-40"
-            @error="failed.add(topic.images[0])" />
-          <div v-else class="hidden shrink-0 self-center sm:block">
-            <el-avatar :size="42" :src="topic.author.avatar_url || undefined">
-              {{ authorLetter(topic.author) }}
-            </el-avatar>
+          <div class="overflow-hidden rounded-card border border-line bg-panel">
+            <UiSkeleton variant="list" :count="5" />
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-start gap-2">
-              <h3 class="m-0 line-clamp-2 break-words text-base font-semibold text-ink sm:text-lg">{{ topic.title }}</h3>
-              <div class="flex flex-wrap items-center gap-2 pt-0.5 sm:pt-1">
+        </template>
+        <div class="overflow-hidden rounded-card border border-line bg-panel">
+          <button
+            v-for="topic in topics"
+            :key="topic.id"
+            type="button"
+            class="group flex w-full cursor-pointer items-start gap-3 border-0 border-b border-line bg-transparent px-4 py-4 text-left text-ink transition-colors duration-[var(--duration-fast)] ease-[var(--ease-default)] hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ui-500 last:border-b-0 sm:gap-4 sm:px-5 sm:py-5"
+            @click="goDetail(topic.id)"
+          >
+            <div class="min-w-0 flex-1">
+              <div v-if="topic.category === 'question' || topic.is_experience || topic.is_featured || topic.chapter_id" class="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <template v-if="topic.category === 'question'">
                   <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
-                  <UiTag v-else size="small" tone="info" effect="plain" class="bg-canvas text-ink-2 border-[var(--color-border-dark)]">求助</UiTag>
+                  <UiTag v-else size="small" tone="info" effect="plain">求助</UiTag>
                 </template>
                 <!-- 认定两轴分开渲染（ADR-0040）：经验蕴含精选，故经验帖两个标签都在 -->
                 <UiTag v-if="topic.is_experience" size="small" tone="neutral" effect="plain">备考经验</UiTag>
                 <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
-                <span v-if="topic.chapter_id" class="truncate text-xs text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
+                <span v-if="topic.chapter_id" class="min-w-0 truncate text-xs text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
+              </div>
+
+              <h3 class="m-0 line-clamp-2 break-words text-base font-semibold leading-snug text-ink sm:text-lg">{{ topic.title }}</h3>
+              <p class="mt-1.5 mb-0 line-clamp-2 break-words text-sm leading-relaxed text-ink-2">{{ summaryOf(topic) }}</p>
+
+              <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                <el-avatar :size="20" :src="topic.author.avatar_url || undefined" class="shrink-0 text-xs" aria-hidden="true">
+                  {{ authorLetter(topic.author) }}
+                </el-avatar>
+                <span class="max-w-[9rem] truncate font-medium text-ink-2">{{ displayName(topic.author) }}</span>
+                <span class="text-[var(--color-border-dark)]">·</span>
+                <span class="shrink-0">{{ formatRelativeTime(topic.created_at) }}</span>
+                <span class="ml-auto flex shrink-0 items-center gap-2.5 sm:gap-3">
+                  <span v-if="topic.images && topic.images.length > 0" class="inline-flex items-center gap-0.5">
+                    <UiIcon name="image" :size="14" aria-hidden="true" />
+                    <span class="sr-only">图片</span>{{ topic.images.length }}
+                  </span>
+                  <span class="inline-flex items-center gap-0.5">
+                    <UiIcon name="eye" :size="14" aria-hidden="true" />
+                    <span class="sr-only">浏览</span>{{ topic.view_count }}
+                  </span>
+                  <span class="inline-flex items-center gap-0.5" :class="topic.liked_by_me ? 'text-ui-soft-ink' : undefined">
+                    <UiIcon :name="topic.liked_by_me ? 'chip-like-filled' : 'chip-like'" :size="14" aria-hidden="true" />
+                    <span class="sr-only">点赞</span>{{ topic.likes_count || 0 }}
+                  </span>
+                  <span class="inline-flex items-center gap-0.5">
+                    <UiIcon name="message-circle" :size="14" aria-hidden="true" />
+                    <span class="sr-only">回复</span>{{ topic.reply_count }}
+                  </span>
+                </span>
               </div>
             </div>
-            <p class="mt-2 mb-3 line-clamp-2 text-sm leading-relaxed text-ink-2">{{ summaryOf(topic) }}</p>
-            <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-              <span>{{ displayName(topic.author) }}</span>
-              <span class="text-[var(--color-border-dark)]">·</span>
-              <span>{{ formatRelativeTime(topic.created_at) }}</span>
-              <span class="ml-auto flex items-center gap-1">
-                <span v-if="topic.images && topic.images.length > 0" class="mr-2.5 inline-flex items-center gap-0.5 text-warn">
-                  <UiIcon name="image" />
-                  {{ topic.images.length }}
-                </span>
-                <UiIcon name="eye" />
-                {{ topic.view_count }}
-                <span class="ml-2.5 inline-flex items-center gap-0.5 text-ink-3">
-                  <UiIcon :name="topic.liked_by_me ? 'chip-like-filled' : 'chip-like'" :size="14" aria-hidden="true" />
-                  {{ topic.likes_count || 0 }}
-                </span>
-                <UiIcon name="message-circle" class="ml-2.5" />
-                {{ topic.reply_count }}
-              </span>
-            </div>
-          </div>
-        </button>
+
+            <img v-if="topic.images?.[0] && !failed.has(topic.images[0])" :src="resolveFileUrl(topic.images[0])"
+              alt="" loading="lazy" class="aspect-[4/3] w-20 shrink-0 rounded-ctl object-cover sm:w-32 md:w-36"
+              @error="failed.add(topic.images[0])" />
+          </button>
+        </div>
         <template #empty>
           <UiEmptyState :description="emptyDescription" :action-text="mainTab === 'question' ? '我要提问' : undefined" @action="goAsk" />
         </template>
