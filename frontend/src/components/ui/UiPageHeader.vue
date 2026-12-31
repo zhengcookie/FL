@@ -30,7 +30,7 @@ const emit = defineEmits<{ back: [] }>()
       @click="emit('back')"
     />
 
-    <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <h1 :class="props.hideTitle ? 'sr-only' : 'font-heading text-2xl font-semibold text-ink'">{{ props.title }}</h1>
         <p v-if="props.subtitle && !props.hideTitle" class="mt-1 text-sm text-ink-3">{{ props.subtitle }}</p>

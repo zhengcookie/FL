@@ -31,7 +31,11 @@ describe('学员课程目录', () => {
       expect(card.find('.cc-cover-placeholder').exists()).toBe(false)
       expect(wrapper.get('a[href="/training/course/18#learn-0"]').text()).toContain('已学课程')
 
-      await wrapper.get('[aria-label="课程分类"]').findAll('button').find(button => button.text() === '安全')!.trigger('click')
+      await wrapper.get('[aria-label="课程分类"] button[aria-haspopup="dialog"]').trigger('click')
+      await flushPromises()
+      const option = Array.from(document.querySelectorAll('[data-study-choices-panel] button')).find(button => button.textContent?.trim() === '安全')
+      expect(option).toBeTruthy()
+      option!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await flushPromises()
       expect(router.currentRoute.value.query.category_id).toBe('5')
       expect(courseApi.getPublicCourses).toHaveBeenLastCalledWith({ category_id: 5, page: 1, filter: undefined })

@@ -47,9 +47,9 @@
           </div>
           <ul class="m-0 list-none divide-y divide-line p-0">
             <li v-for="task in group.tasks" :key="task.code"
-              class="u014-row grid grid-cols-[minmax(0,1fr)_4rem_5rem] items-center gap-x-3 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,20%)_5rem_6rem] sm:gap-x-6 sm:py-6 lg:gap-x-10 lg:pr-4">
+              class="u014-row grid grid-cols-[minmax(0,1fr)_4rem_5rem] items-center gap-x-3 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,20%)_5rem_6rem] sm:items-start sm:gap-x-6 sm:py-6 lg:gap-x-10 lg:pr-4">
               <div class="col-span-full flex min-w-0 items-start gap-3 sm:col-span-1 sm:gap-4">
-                <span class="u014-box mt-0.5 grid size-6 shrink-0 place-items-center rounded-pill" :class="task.status" aria-hidden="true">
+                <span class="u014-box mt-px grid size-6 shrink-0 place-items-center rounded-pill" :class="task.status" aria-hidden="true">
                   <UiIcon v-if="task.status === 'claimed'" name="check" :size="16" />
                   <UiIcon v-else-if="task.status === 'claimable'" name="trophy" :size="19" class="text-warn-strong" />
                 </span>
@@ -58,9 +58,9 @@
                   <p v-if="task.desc && task.desc !== task.title" class="m-0 mt-1.5 text-sm leading-relaxed text-ink-2">{{ task.desc }}</p>
                 </div>
               </div>
-              <span class="col-start-2 row-start-2 text-right text-base font-semibold tabular-nums sm:col-start-3 sm:row-start-1"
+              <span class="col-start-2 row-start-2 text-right text-base font-semibold tabular-nums sm:col-start-3 sm:row-start-1 sm:flex sm:h-[26px] sm:items-center sm:justify-end"
                 :class="task.status === 'claimed' ? 'text-ink-2' : 'text-ui-soft-ink'">+{{ task.points }}<span class="sr-only"> 积分</span></span>
-              <div class="col-start-3 row-start-2 flex min-h-9 items-center justify-center text-sm sm:col-start-4 sm:row-start-1">
+              <div class="col-start-3 row-start-2 flex min-h-9 items-center justify-center text-sm sm:col-start-4 sm:row-start-1 sm:h-[26px] sm:min-h-0">
                 <UiButton v-if="task.status === 'claimable'" variant="primary" class="w-full"
                   :aria-label="'领取' + task.title + '积分'" :loading="claimingCode === task.code" @click="handleClaim(task.code)">
                   领取
@@ -68,7 +68,7 @@
                 <span v-else-if="task.status === 'claimed'" class="text-ui-soft-ink">已领取</span>
                 <span v-else class="text-ink-2">未完成</span>
               </div>
-              <div v-if="task.total && task.total > 1" class="col-start-1 row-start-2 flex min-w-0 max-w-60 items-center gap-3 pl-9 sm:col-start-2 sm:row-start-1 sm:pl-0">
+              <div v-if="task.total && task.total > 1" class="col-start-1 row-start-2 flex min-w-0 max-w-60 items-center gap-3 pl-9 sm:col-start-2 sm:row-start-1 sm:h-[26px] sm:pl-0">
                 <UiProgress :value="Math.round(((task.progress || 0) / task.total) * 100)" size="sm" tone="brand" class="min-w-0 flex-1" />
                 <span class="shrink-0 text-xs tabular-nums text-ink-2">{{ task.progress || 0 }} / {{ task.total }}</span>
               </div>

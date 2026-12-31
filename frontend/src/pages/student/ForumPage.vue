@@ -58,7 +58,7 @@
           ]"
           @update:model-value="(v: string) => { topicSort = v as 'latest' | 'hot'; handleSortChange() }"
         />
-        <UiButton size="small" @click="toggleTopicOrder">
+        <UiButton size="small" class="min-h-9" @click="toggleTopicOrder">
           {{ topicOrder === 'asc' ? '正序' : '逆序' }}
         </UiButton>
       </div>
@@ -138,22 +138,24 @@
           <img v-if="topic.images?.[0] && !failed.has(topic.images[0])" :src="resolveFileUrl(topic.images[0])"
             alt="" loading="lazy" class="order-last aspect-[4/3] w-20 shrink-0 self-center rounded-ctl object-cover sm:w-40"
             @error="failed.add(topic.images[0])" />
-          <div v-else class="hidden sm:block">
+          <div v-else class="hidden shrink-0 self-center sm:block">
             <el-avatar :size="42" :src="topic.author.avatar_url || undefined">
               {{ authorLetter(topic.author) }}
             </el-avatar>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-start gap-2">
               <h3 class="m-0 line-clamp-2 break-words text-base font-semibold text-ink sm:text-lg">{{ topic.title }}</h3>
-              <template v-if="topic.category === 'question'">
-                <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
-                <UiTag v-else size="small" tone="info" effect="plain" class="bg-canvas text-ink-2 border-[var(--color-border-dark)]">求助</UiTag>
-              </template>
-              <!-- 认定两轴分开渲染（ADR-0040）：经验蕴含精选，故经验帖两个标签都在 -->
-              <UiTag v-if="topic.is_experience" size="small" tone="neutral" effect="plain">备考经验</UiTag>
-              <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
-              <span v-if="topic.chapter_id" class="truncate text-xs text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
+              <div class="flex flex-wrap items-center gap-2 pt-0.5 sm:pt-1">
+                <template v-if="topic.category === 'question'">
+                  <UiTag v-if="topic.accepted_reply_id || topic.solved_at" size="small" tone="success" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="circle-check" :size="14" aria-hidden="true" />已解决</span></UiTag>
+                  <UiTag v-else size="small" tone="info" effect="plain" class="bg-canvas text-ink-2 border-[var(--color-border-dark)]">求助</UiTag>
+                </template>
+                <!-- 认定两轴分开渲染（ADR-0040）：经验蕴含精选，故经验帖两个标签都在 -->
+                <UiTag v-if="topic.is_experience" size="small" tone="neutral" effect="plain">备考经验</UiTag>
+                <UiTag v-if="topic.is_featured" size="small" effect="dark" class="font-semibold"><span class="inline-flex items-center gap-1"><UiIcon name="star" :size="14" aria-hidden="true" />精选</span></UiTag>
+                <span v-if="topic.chapter_id" class="truncate text-xs text-ink-3">{{ topic.chapter_title || '章节讨论' }}</span>
+              </div>
             </div>
             <p class="mt-2 mb-3 line-clamp-2 text-sm leading-relaxed text-ink-2">{{ summaryOf(topic) }}</p>
             <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">

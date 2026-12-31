@@ -70,16 +70,15 @@ async function mountPage() {
   return wrapper
 }
 
-function selectedCategoryId(wrapper: Awaited<ReturnType<typeof mountPage>>) {
-  const choice = wrapper.find('[aria-label="本次练习分类"] button[aria-pressed="true"]')
-  return choice.exists() ? Number(choice.attributes('value')) : null
+function selectedCategoryLabel(wrapper: Awaited<ReturnType<typeof mountPage>>) {
+  return wrapper.get('[aria-label="本次练习分类"] button[aria-haspopup="dialog"]').text()
 }
 
 describe('QuestionBank 按 URL 预选分类（#2760）', () => {
   it('URL 带有效的 category_id 时自动选中该分类', async () => {
     routeQuery.current = { category_id: '10' }
     const wrapper = await mountPage()
-    expect(selectedCategoryId(wrapper)).toBe(10)
+    expect(selectedCategoryLabel(wrapper)).toContain('安全操作')
   })
 
   it('预选后可以直接开始练习，发出去的 category_id 就是 URL 里那个', async () => {
@@ -102,7 +101,7 @@ describe('QuestionBank 按 URL 预选分类（#2760）', () => {
     routeQuery.current = { category_id: '999' }
     const wrapper = await mountPage()
 
-    expect(selectedCategoryId(wrapper)).toBeNull()
+    expect(selectedCategoryLabel(wrapper)).toContain('未选择')
     const startBtn = wrapper.findAll('button').find(b => b.text().includes('开始或继续练习'))!
     expect(startBtn.attributes('disabled')).toBeDefined()
   })
@@ -111,7 +110,7 @@ describe('QuestionBank 按 URL 预选分类（#2760）', () => {
     for (const bad of ['0', '-3', 'abc', '9.5', ['9'], '']) {
       routeQuery.current = { category_id: bad }
       const wrapper = await mountPage()
-      expect(selectedCategoryId(wrapper), `category_id=${JSON.stringify(bad)} 不该被选中`).toBeNull()
+      expect(selectedCategoryLabel(wrapper), `category_id=${JSON.stringify(bad)} 不该被选中`).toContain('未选择')
       wrapper.unmount()
     }
   })
@@ -119,7 +118,7 @@ describe('QuestionBank 按 URL 预选分类（#2760）', () => {
   it('没有 category_id 时按原行为保持未选中（手动选择流程不变）', async () => {
     routeQuery.current = {}
     const wrapper = await mountPage()
-    expect(selectedCategoryId(wrapper)).toBeNull()
+    expect(selectedCategoryLabel(wrapper)).toContain('未选择')
     // 页面上不因为缺参数而报错
     expect(wrapper.text()).not.toContain('无法')
   })

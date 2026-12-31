@@ -16,7 +16,7 @@
           @clear="resetSearch"
         />
         <StudyChoices v-if="categories.length" :model-value="categoryId" :items="categoryChipOptions"
-          label="搜索分类" @update:model-value="onCategoryChange" />
+          label="搜索分类" variant="inline" @update:model-value="onCategoryChange" />
         <UiSegmentTabs
           v-if="searched"
           :model-value="activeType"

@@ -2,13 +2,13 @@
   <UiPageShell v-if="!mode" title="题库练习">
     <template #actions><StudentRelatedLinks group="practice" /></template>
     <template #toolbar>
-      <UiButton variant="ghost" :aria-expanded="showHistory" @click="showHistory = !showHistory">
-        {{ showHistory ? '收起练习记录' : '练习记录与统计' }}
+      <UiButton variant="ghost" icon="clipboard-list" aria-haspopup="dialog" :aria-expanded="showHistory" @click="showHistory = true">
+        练习记录与统计
       </UiButton>
       <StudyChoices v-model="categoryId" label="本次练习分类" :items="categories" :disabled="launching" />
     </template>
 
-    <PracticeHistoryPanel v-if="showHistory" />
+    <PracticeHistoryDrawer v-model="showHistory" />
 
     <div class="bg-canvas px-5 py-4 rounded-card">
       <UiStatStrip
@@ -199,7 +199,7 @@ import {
 } from '@/composables/usePracticeSession'
 import { useQuestionPeripherals, questionPeripheralAdapters } from '@/composables/useQuestionPeripherals'
 import QuestionOptionPicker from '@/components/student/QuestionOptionPicker.vue'
-import PracticeHistoryPanel from '@/components/student/PracticeHistoryPanel.vue'
+import PracticeHistoryDrawer from '@/components/student/PracticeHistoryDrawer.vue'
 import AnswerResultCard from '@/components/practice/AnswerResultCard.vue'
 import AIExplanationCard from '@/components/practice/AIExplanationCard.vue'
 import KnowledgeCard from '@/components/practice/KnowledgeCard.vue'

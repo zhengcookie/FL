@@ -59,7 +59,7 @@
               <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 border-0 bg-transparent py-2 text-left text-base text-ink hover:underline" @click="begin(chapter.chapter_id)">
                 <span class="shrink-0 font-semibold tabular-nums text-ui-soft-ink">{{ String(index + 1).padStart(2, '0') }}</span>
                 <span class="min-w-0 break-words">{{ chapter.title }}</span>
-                <span v-if="chapter.chapter_id === resumeChapter?.chapter_id" class="shrink-0 text-sm text-ui-soft-ink">上次学到</span>
+                <span v-if="chapter.chapter_id === resumeChapter?.chapter_id" class="shrink-0 text-sm leading-6 text-ui-soft-ink">上次学到</span>
               </button>
               <span v-if="chapter.duration > 0" class="shrink-0 text-sm text-ink-3">{{ chapter.duration }} 分钟</span>
             </li>

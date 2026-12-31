@@ -59,9 +59,9 @@
           v-for="item in items"
           :key="String(item.id)"
           :to="href('JobDetail', { id: String(item.id) })"
-          class="group grid gap-x-6 gap-y-2 py-6 no-underline transition-colors hover:bg-canvas sm:grid-cols-[minmax(0,1fr)_auto] sm:px-3"
+          class="group grid gap-x-6 gap-y-2 py-6 no-underline transition-colors hover:bg-canvas sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline sm:px-3"
         >
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-baseline gap-2">
             <h2 class="m-0 min-w-0 break-words text-lg font-semibold text-ink group-hover:text-ui-soft-ink">{{ item.title }}</h2>
             <UiTag v-if="item.apply_state === 'applied'" tone="success" size="small">已投递</UiTag>
             <UiTag v-else-if="item.apply_state === 'not_hired'" tone="neutral" size="small">未录用</UiTag>

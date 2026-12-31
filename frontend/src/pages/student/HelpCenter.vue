@@ -33,14 +33,14 @@
           <section v-for="g in visibleGroups" :key="g.code">
             <h2 v-if="g.title" class="m-0 mb-3 text-lg font-semibold text-ui-soft-ink">{{ g.title }}</h2>
             <div v-for="e in g.entries" :key="e.id" class="border-b border-line">
-              <button type="button" class="u044 flex min-h-14 w-full cursor-pointer items-center justify-between gap-5 border-0 bg-transparent px-0 py-5 text-left text-base font-medium leading-relaxed text-ink hover:text-ui-soft-ink"
+              <button type="button" class="u044 flex min-h-14 w-full cursor-pointer items-start justify-between gap-5 border-0 bg-transparent px-0 py-5 text-left text-base font-medium leading-relaxed text-ink hover:text-ui-soft-ink"
                 :aria-expanded="expanded === e.id" :aria-controls="'faq-' + e.id"
                 @click="expanded = expanded === e.id ? null : e.id"
                 @keydown.down.prevent="move($event, 1)" @keydown.up.prevent="move($event, -1)">
                 <span class="min-w-0 break-words">{{ e.question }}
                   <span v-if="expanded !== e.id && excerpt(e.question, e.answer)" class="mt-2 block text-sm font-normal text-ink-2">{{ excerpt(e.question, e.answer) }}</span>
                 </span>
-                <i aria-hidden="true" class="relative size-5 shrink-0 text-ui-soft-ink" />
+                <i aria-hidden="true" class="relative mt-[3px] size-5 shrink-0 text-ui-soft-ink" />
               </button>
               <div :id="'faq-' + e.id" class="u044-body" :aria-hidden="expanded !== e.id">
                 <div class="min-h-0 overflow-hidden">
