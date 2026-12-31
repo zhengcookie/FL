@@ -37,9 +37,7 @@ harness 注入的技能目录 / 上下文块（例如一段 `<available_skills>`
 
 ### 3. 技能改动独立成 PR
 
-入库的技能文件里可能带 `.yaml` / `.sh` / `.cjs`（先例：`.agents/skills/**` 含 37 × `agents/openai.yaml` + 3 × `.sh` + 1 × `.cjs`），**这些扩展名不在 `pr-evidence` 的低风险白名单**（白名单 = `*.uts` / `*test.js` / `*.md` / `jest.config*.js`，判据源 `.github/workflows/pr-evidence.yml` 的 `LOW_RISK_NON_RUNTIME`）。
-
-⇒ 把技能文件改动**混进任何带 `.uvue` / `.uts` 的 PR**，会把整单降级为**常规运行时面**：① 真机与 ② 微信开发者工具**双双变必过**。
+技能文件可能涉及多种扩展名。若与 `.uvue` / `.uts` 等运行时面改动混在同一 PR，应按移动端 `AGENTS.md` 的现行运行时面规则验收，不能因包含技能文件而免验。
 
 **做法**：技能文件（及其忽略规则）单独一票、单独 PR、单独 revert。反过来，如果改动集只有 `.md` 这类文件，按移动端 `docs/adr/0008` 属**非运行时面**，PR 正文写「免（未命中运行时面）」（先例 #908）。
 
