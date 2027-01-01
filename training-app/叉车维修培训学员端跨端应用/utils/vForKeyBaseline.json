@@ -16,7 +16,7 @@
   "pages/courses/components/course-chapter-list.uvue": 1,
   "pages/courses/components/course-info-grid.uvue": 1,
   "pages/courses/components/course-material-list.uvue": 1,
-  "pages/courses/courses.uvue": 2,
+  "pages/courses/courses.uvue": 1,
   "pages/dashboard/components/dashboard-course-section.uvue": 3,
   "pages/dashboard/components/dashboard-menu-grid.uvue": 1,
   "pages/dashboard/components/dashboard-news-section.uvue": 1,

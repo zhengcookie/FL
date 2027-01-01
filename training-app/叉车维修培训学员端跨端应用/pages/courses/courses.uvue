@@ -34,16 +34,15 @@
             <view class="section-card">
                 <text class="section-card-title">课程</text>
             </view>
-
             <!-- 免费/付费组（#1951）：走后端布尔参数 paid，付费口径 = 需积分兑换（与详情页 CTA 同源） -->
             <view class="filter-row">
-                <view v-for="(tag, idx) in paidTags" :key="idx"
-                    :class="{ 'filter-tag': true, 'ml-20': idx > 0, 'filter-tag--active': activePaid == idx }" @click="onPaidTap(idx)">
-                    <text class="filter-tag-text" :class="{ 'filter-tag-text--active': activePaid == idx }">{{ tag }}</text>
+                <cool-tabs :model-value="activePaid" :list="paidTabs" @change="onPaidTap">
+                    <template #item="{ label, active }"><view class="filter-tag" :class="{ 'filter-tag--active': active }">
+                        <text class="filter-tag-text" :class="{ 'filter-tag-text--active': active }">{{ label }}</text>
+                    </view></template>
+                    </cool-tabs>
                 </view>
-            </view>
             <text class="paid-hint">「积分兑换」= 需用积分解锁的付费课，与课程详情页扣积分为同一口径</text>
-
             <!-- 课程列表：uvue 原生端页面本身不滚动 ⇒ 内容区必须自持 scroll-view（见 docs/ui-spec.md）。
                  f1ab2648 曾把该容器整段删掉 ⇒ 整页滑不动 + @scrolltolower 分页失效；
                  回归锁见 utils/uvuePageScrollContract.test.js（#1134） -->
@@ -106,6 +105,7 @@
     import { ref, computed } from 'vue'
     import { onShow } from '@dcloudio/uni-app'
     import AppNavBar from '../../components/app-nav-bar/app-nav-bar.uvue'
+    import CoolTabs from '../../components/cool-tabs/cool-tabs.uvue'
     import { getCourseListApi, getCatalogTreeSpecialties, getLevelsApi } from '../../api/course'
     import { getCurrentCredentialApi } from '../../api/credential'
     import type { CourseItem, SpecialtyItem, LevelItem } from '../../types/index'
@@ -142,7 +142,6 @@
 
     // ---- 顶部分类 ----
     const activeCategory = ref<string>('course')
-
     function onCategoryTap(cat : string) : void {
         activeCategory.value = cat
     }
@@ -150,6 +149,7 @@
     // ---- 课程数据 ----
     // 免费/付费组状态（#1951）：端上只说语义，'' = 全部不下发；布尔字面量映射在 api/course.uts 单点完成
     const paidTags : string[] = ['全部', '免费', '积分兑换']
+    const paidTabs = paidTags.map((label : string, index : number) => ({ label: label, value: index }))
     const paidValues : string[] = ['', 'free', 'paid']
     const activePaid = ref<number>(0)
     /** filter 槽位（'' = 不按热门/精品收窄，本页固定取全量）。

@@ -206,6 +206,7 @@ const MODULES = {
     extraDirs: [],
     files: [
       'api/course.uts',
+      'components/cool-tabs/cool-tabs.uvue',
       'pages/courses/chapter-view.uvue',
       'pages/courses/components/chapter-file-list.uvue',
       'pages/courses/components/chapter-markdown.uvue',
