@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const { spawn, spawnSync } = require('node:child_process');
+const { readText } = require('./utsHarness');
 
 const scriptsDir = path.resolve(__dirname, '../scripts');
 const quote = (s) => "'" + s.replace(/'/g, "''") + "'";
@@ -47,7 +48,7 @@ testWindows.each(['timeout', 'exception'])('%s ends only the owned runner before
     fs.mkdirSync(path.join(project, 'pages'), { recursive: true });
     fs.mkdirSync(moduleDir, { recursive: true });
     fs.mkdirSync(path.join(copiedScripts, 'lib'), { recursive: true });
-    const original = fs.readFileSync(path.join(scriptsDir, 'mp-observe.ps1'), 'utf8');
+    const original = readText(path.join(scriptsDir, 'mp-observe.ps1'));
     const productionMutex = 'Local\\fl-mp-observe-automation';
     assert.equal(original.split(productionMutex).length, 2, 'expected one production mutex name');
     const script = path.join(copiedScripts, 'mp-observe.ps1');
