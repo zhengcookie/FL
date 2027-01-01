@@ -90,10 +90,10 @@
     单次 connect 超时，默认 30 s。
 
 .PARAMETER WatchdogSeconds
-    整轮总时限，默认 600 s。`-ReadyTimeout` 与 runner 超时都只是「某一段的上限」，
+    整轮阶段检查的时间预算，默认 600 s。`-ReadyTimeout` 与 runner 超时都只是「某一段的上限」，
     叠加起来没有上界：实测一次跑了 3289 s 才被外部 kill，期间开发者工具与自动化端口一直被占着，
     后续观测全部撞在它的阴影里（#3073 retro）。到点即以 `errors=env-blocked reason=watchdog-<阶段>`
-    收尾并释放互斥量，不再往下走。
+    收尾并释放互斥量，不再往下走。阶段内的外部调用和休眠可能超出预算；runner 无法确认退出时会继续持锁等待。
 
 .PARAMETER DryRun
     只打印一行 MP_OBSERVE_PLAN {json} 后退出：不跑 npm、不启开发者工具、不连端口、不写工作树。
@@ -149,7 +149,7 @@ $WxCliPatterns = @(
 if (-not $AutomatorDir) { $AutomatorDir = Join-Path $env:LOCALAPPDATA 'fl-mpautomator' }
 $ModuleDir = Join-Path $AutomatorDir 'node_modules\miniprogram-automator'
 $script:startedAt = Get-Date
-# 整轮看门狗（#3073 retro）：各段自己的超时相乘没有上界，必须有一条总时限兜住。
+# 整轮阶段检查预算；不保证阻塞中的外部调用按此时间退出。
 $script:watchdogDeadline = $script:startedAt.AddSeconds($WatchdogSeconds)
 
 # 跨进程互斥：覆盖 auto→connect→probe→screenshot→close 全生命周期。
@@ -269,7 +269,7 @@ function Write-Plan {
 
 # ---------- 外部进程：有界等待 + UTF-8 收流 ----------
 function Invoke-Captured {
-    param([string]$FilePath, [string[]]$Arguments, [int]$TimeoutSeconds, [string]$Tag)
+    param([string]$FilePath, [string[]]$Arguments, [int]$TimeoutSeconds, [string]$Tag, [switch]$StopOwnedOnTimeout)
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $FilePath
     $psi.UseShellExecute = $false
@@ -280,19 +280,39 @@ function Invoke-Captured {
     $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
     foreach ($a in $Arguments) { [void]$psi.ArgumentList.Add($a) }
     Write-Host (">>> [$Tag] $FilePath " + ($Arguments -join ' '))
-    $p = [System.Diagnostics.Process]::Start($psi)
-    $out = $p.StandardOutput.ReadToEndAsync()
-    $err = $p.StandardError.ReadToEndAsync()
-    $exited = $p.WaitForExit($TimeoutSeconds * 1000)
-    if (-not $exited) {
-        Write-Host "[warn] [$Tag] 超过 $TimeoutSeconds s 未退出（pid=$($p.Id)）—— 不 kill，按超时处置"
-        return @{ Output = ''; ExitCode = -1; TimedOut = $true; Pid = $p.Id }
+    $p = $null
+    $exited = $false
+    try {
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $out = $p.StandardOutput.ReadToEndAsync()
+        $err = $p.StandardError.ReadToEndAsync()
+        $exited = $p.WaitForExit($TimeoutSeconds * 1000)
+        if (-not $exited) {
+            if (-not $StopOwnedOnTimeout) {
+                Write-Host "[warn] [$Tag] 超过 $TimeoutSeconds s 未退出（pid=$($p.Id)）—— 不 kill，按超时处置"
+            }
+            return @{ Output = ''; ExitCode = -1; TimedOut = $true; Pid = $p.Id }
+        }
+        $null = [System.Threading.Tasks.Task]::WaitAll(@($out, $err), 5000)
+        $text = ''
+        try { if ($out.IsCompleted) { $text += $out.Result } } catch { }
+        try { if ($err.IsCompleted) { $text += $err.Result } } catch { }
+        return @{ Output = $text; ExitCode = $p.ExitCode; TimedOut = $false; Pid = $p.Id }
+    } finally {
+        if ($StopOwnedOnTimeout -and $null -ne $p -and -not $exited) {
+            try { if (-not $p.HasExited) { $p.Kill() } } catch {
+                try { Write-Host "[warn] [$Tag] 无法停止本次 runner：$($_.Exception.Message)；等待退出，期间保持互斥量" } catch { }
+            }
+            while ($true) {
+                try { if ($p.WaitForExit(30000)) { break } } catch {
+                    try { Write-Host "[warn] [$Tag] 无法确认 runner 退出：$($_.Exception.Message)；继续持锁" } catch { }
+                    [System.Threading.Thread]::Sleep(30000)
+                    continue
+                }
+                try { Write-Host "[warn] [$Tag] runner 仍未退出；互斥量仍被占用，请检查本次 runner 进程，勿关闭其他会话的工具" } catch { }
+            }
+        }
     }
-    $null = [System.Threading.Tasks.Task]::WaitAll(@($out, $err), 5000)
-    $text = ''
-    try { if ($out.IsCompleted) { $text += $out.Result } } catch { }
-    try { if ($err.IsCompleted) { $text += $err.Result } } catch { }
-    return @{ Output = $text; ExitCode = $p.ExitCode; TimedOut = $false; Pid = $p.Id }
 }
 
 # ---------- 0) 依赖：固定目录 + pin ----------
@@ -591,16 +611,17 @@ try {
         $observeBudget = 6 * $candidates.Count + $ReadyTimeout + 60
         $remaining = [int]($script:watchdogDeadline - (Get-Date)).TotalSeconds
         if ($remaining -lt $observeBudget) {
-            Write-Host ">>> 看门狗剩余 " + $remaining + "s < 本段预算 " + $observeBudget + "s：按剩余时间跑（不留尾巴占端口）"
+            Write-Host ">>> 看门狗剩余 ${remaining}s < 本段预算 ${observeBudget}s：runner 至少保留 30s 预算"
             $observeBudget = [Math]::Max(30, $remaining)
         }
-        $run = Invoke-Captured -FilePath (Get-Command node -CommandType Application).Source -Tag 'observe' -TimeoutSeconds $observeBudget -Arguments $runnerArgs
+        $run = Invoke-Captured -FilePath (Get-Command node -CommandType Application).Source -Tag 'observe' -TimeoutSeconds $observeBudget -Arguments $runnerArgs -StopOwnedOnTimeout
         $payloadLine = $null
         foreach ($ln in ($run.Output -split '\r?\n')) {
             if ($ln -like 'MP_OBSERVE_PAYLOAD *') { $payloadLine = $ln; continue }
             if ($ln.Trim()) { Write-Host $ln }
         }
         if ($Screenshot) { $script:Fields['shot'] = $Screenshot }
+        if ($run.TimedOut) { break }
         $peek = $null
         if ($payloadLine) { try { $peek = ($payloadLine.Substring('MP_OBSERVE_PAYLOAD '.Length) | ConvertFrom-Json) } catch { } }
         if ($peek -and $peek.ok) { break }
