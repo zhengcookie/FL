@@ -83,7 +83,7 @@ param(
     [ValidateSet('status', 'ensure', 'keep', 'watch', 'stop', 'pair', 'on', 'probe')]
     [string]$Action = 'ensure',
 
-    [string]$AdbExe = 'D:\android-sdk\platform-tools\adb.exe',
+    [string]$AdbExe,
 
     # 已知的 ip:port；给了就先试它，失败仍回落到 mDNS 发现
     [string]$Serial,
@@ -146,15 +146,19 @@ $script:AdbTimeouts = @()
 # 路径刻意**不写成 `.ps1` 字面量**：契约 W6 禁代码面出现任何 `.ps1` 字面量（这条工具在代码面上本来
 # 不需要自己的文件名），扩展名从当前脚本自己取；顺带解决了跨平台 —— `Join-Path` 在 Linux 上不解析
 # 反斜杠，而 `wireless-debug.ps1` 是机器级工具、行为守护在 CI 的 ubuntu 上真跑。
-$adbLibPath = Join-Path (Join-Path $PSScriptRoot 'lib') ('auto-screenshot' + (Get-Item -LiteralPath $PSCommandPath).Extension)
-. $adbLibPath
+$scriptExtension = (Get-Item -LiteralPath $PSCommandPath).Extension
+. (Join-Path (Join-Path $PSScriptRoot 'lib') ('auto-screenshot' + $scriptExtension))
+if (-not $PSBoundParameters.ContainsKey('AdbExe')) {
+    . (Join-Path (Join-Path $PSScriptRoot 'lib') ('env-check' + $scriptExtension))
+    $AdbExe = Resolve-AdbExeLocal
+}
 
 # 现测坑：pwsh 的控制台输出按这台机器的码页走，被上层（Bash / 别的 pwsh 驱动）按 GBK 解码时中文成乱码。
 # 对策三条：① 机读结论行只用 ASCII；② -Ascii 时把 stdout 里的非 ASCII 全部换成 ?；
 # ③ 中文全文一律落 UTF-8 文件（last-run.txt 是人类输出副本，actions.log 是结论+Detail，keep.log 是时间线）。
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
-if (-not (Test-Path -LiteralPath $AdbExe -PathType Leaf)) {
+if (-not $AdbExe -or -not (Test-Path -LiteralPath $AdbExe -PathType Leaf)) {
     Write-Host "WIRELESS_DEBUG abort=adb_missing exe=$AdbExe"
     exit 2
 }
@@ -665,7 +669,7 @@ function Do-Watch {
     # 重新起一个 pwsh 当后台心跳。两条跨平台约束（2026-10-07 CI 在 ubuntu 上现测踩到的）：
     # ① 可执行文件用 $PSHome 拼，别拿 (Get-Process -Id $PID).Path——那条在 Unix 上不保证有值；
     #    且 FilePath 一律传**不带引号**的原值（Windows 会剥引号，Unix 不会 ⇒ 带引号＝文件不存在）。
-    # ② ArgumentList 传**数组**让 PowerShell 自己按平台加引号，别预先 join 成一个字符串再塞引号。
+    # ② Start-Process 会把 ArgumentList 数组连接成命令行，不会替每个参数加引号。
     $pwshName = if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' }
     $hostExe = Join-Path $PSHome $pwshName
     if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'pwsh' }
@@ -683,6 +687,11 @@ function Do-Watch {
         '-AdbExe', $AdbExe
     )
     if (-not $ReassertToggle) { $childArgs += '-ReassertToggle:$false' }
+    # 按命令行参数规则转义引号及其前面的反斜杠，保留空格和末尾反斜杠。
+    $childArgs = @($childArgs | ForEach-Object {
+        $value = [string]$_
+        '"' + ([regex]::Replace($value, '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+    })
     $spawn = @{ FilePath = $hostExe; ArgumentList = $childArgs }
     if ($IsWindows) { $spawn['WindowStyle'] = 'Hidden' } # -WindowStyle 只在 Windows 上有意义
     $null = Start-Process @spawn

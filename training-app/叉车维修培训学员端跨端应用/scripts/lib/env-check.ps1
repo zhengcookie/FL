@@ -36,7 +36,9 @@ function Get-AdbOutput {
 function Resolve-AdbExeLocal {
     $cands = @()
     foreach ($root in @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)) {
-        if ($root) { $cands += (Join-Path $root 'platform-tools\adb.exe') }
+        if ($root) {
+            try { $cands += (Join-Path $root 'platform-tools\adb.exe' -ErrorAction Stop) } catch { continue }
+        }
     }
     $cands += 'D:\android-sdk\platform-tools\adb.exe'
     foreach ($c in $cands) {

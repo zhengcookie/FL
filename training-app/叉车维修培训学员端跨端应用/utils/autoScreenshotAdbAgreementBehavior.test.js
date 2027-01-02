@@ -205,3 +205,23 @@ describe('auto-screenshot 步骤 6 的 adb 解析与唯一真源一致（运行�
     expect(afterEnvCheckMissing === 'False').toBe(sharedResolved);
   });
 });
+
+test('失效 SDK 盘符不阻断后续 ANDROID_HOME 候选', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'adb-fallback-'));
+  try {
+    const adb = path.join(tmp, 'platform-tools', 'adb.exe');
+    fs.mkdirSync(path.dirname(adb), { recursive: true });
+    fs.writeFileSync(adb, '');
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      `$env:ANDROID_SDK_ROOT = 'MissingSdkDrive:\\missing'`,
+      `$env:ANDROID_HOME = '${psQuote(tmp)}'`,
+      `. '${psQuote(ENV_CHECK)}'`,
+      'Resolve-AdbExeLocal',
+    ].join('\n');
+    const result = execFileSync(powershellExe(), psArgs(['-EncodedCommand', encodeCommand(script)]), { encoding: 'utf8' });
+    expect(path.normalize(result.trim())).toBe(path.normalize(adb));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

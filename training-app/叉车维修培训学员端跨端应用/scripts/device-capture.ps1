@@ -132,7 +132,7 @@
     逗号分隔的页面清单（pages.json 里的 path），如 "pages/login/login,pages/index/index"。默认登录页。
 
 .PARAMETER AdbPath
-    adb 路径。默认 D:\android-sdk\platform-tools\adb.exe（**与 HBuilderX 共用同一个 server**）。
+    adb 路径。不指定时按 ANDROID_SDK_ROOT、ANDROID_HOME、D:\android-sdk、PATH 的顺序查找。
     ⚠️ 不要改成 HBuilderX 自带的那份 adb：会起第二个 server 顶掉维护者的连接。
 
 .PARAMETER OutDir
@@ -179,7 +179,7 @@
 param(
     [string]$Device = '',
     [string]$Pages = 'pages/login/login',
-    [string]$AdbPath = 'D:\android-sdk\platform-tools\adb.exe',
+    [string]$AdbPath = '',
     [string]$OutDir = '.ci-verify',
     [switch]$AllowAppStart,
     [switch]$NoStartApp,
@@ -251,7 +251,12 @@ $NonGateBanner = '非门（不替代 ①b：指纹等关键交互仍由人走）
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $VerifyRoot = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $ProjectRoot $OutDir }
 $LogPath = Join-Path $VerifyRoot 'device-capture.log'
-$AdbExe = $AdbPath
+$AdbExe = if ($PSBoundParameters.ContainsKey('AdbPath')) { $AdbPath } else {
+    & {
+        . (Join-Path $PSScriptRoot 'lib\env-check.ps1')
+        Resolve-AdbExeLocal
+    }
+}
 # 「一次 adb 调用怎么才有界」的**唯一真源**在 `scripts/lib/auto-screenshot.ps1`（#1560 落地的有界执行器）。
 # 本脚本 dot-source 它并复用，**不**在这里再写一份「Start-Process + WaitForExit(ms) + Kill + 残帧作废」——
 # 复制而不是复用正是 ADR-0008「adb 解析的唯一真源」记的那类分叉（两份悄悄漂移，坏的那份在真机上才露出来）。
@@ -1005,8 +1010,8 @@ if ($Resume) {
 }
 
 try {
-    if (-not (Test-Path -LiteralPath $AdbExe -PathType Leaf)) {
-        Fail-Environment "缺 adb：$AdbExe（可用 -AdbPath 指定；默认应为 D:\android-sdk\platform-tools\adb.exe）"
+    if (-not $AdbExe -or -not (Test-Path -LiteralPath $AdbExe -PathType Leaf)) {
+        Fail-Environment "缺 adb：$AdbExe（可用 -AdbPath 指定，或设置 ANDROID_SDK_ROOT / ANDROID_HOME）"
     }
     $script:Serial = Resolve-DeviceSerial -Requested $Device
     Write-Log "设备：serial=$($script:Serial) model=$($script:DeviceModel)"

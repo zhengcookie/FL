@@ -111,8 +111,8 @@ const FAKE_ADB_JS = [
   '',
 ].join('\n');
 
-function makeFixture(over) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-adb-'));
+function makeFixture(over, prefix = 'wd-adb-') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const stateDir = path.join(dir, 'state');
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'fake-adb.js'), FAKE_ADB_JS, 'utf8');
@@ -203,7 +203,7 @@ function runTool(fx, extraArgs, timeout) {
   try {
     const stdout = execFileSync(
       'pwsh',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT_ABS,
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fx.script || SCRIPT_ABS,
         '-AdbExe', fx.bat, '-StateDir', fx.stateDir, '-Ascii'].concat(extraArgs),
       { encoding: 'utf8', timeout: timeout || 90000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
     );
@@ -223,6 +223,27 @@ describe('wireless-debug.ps1 行为守护（#1564）—— stop 按 pid 收尾�
   afterEach(() => {
     for (const fx of FIXTURES.splice(0)) killStubProcesses(fx.dir);
   });
+
+  it('watch preserves spaced script, state and adb paths in the keep subprocess', () => {
+    const fx = makeFixture(undefined, 'wd adb ');
+    const scripts = path.join(fx.dir, 'sdk scripts');
+    fs.mkdirSync(scripts);
+    fs.copyFileSync(SCRIPT_ABS, path.join(scripts, 'wireless-debug.ps1'));
+    const lib = path.join(scripts, 'lib');
+    fs.mkdirSync(lib);
+    for (const file of ['auto-screenshot.ps1', 'env-check.ps1']) {
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', file), path.join(lib, file));
+    }
+    fx.script = path.join(scripts, 'wireless-debug.ps1');
+    const w = runTool(fx, ['-Action', 'watch', '-IntervalSeconds', '1', '-MaxHours', '1']);
+    expect(w.status).toBe(0);
+    expect(w.stdout).toContain('result=spawned');
+    const until = Date.now() + 15000;
+    while (Date.now() < until && callsParsed(fx).length === 0) sleep(250);
+    expect(callsParsed(fx).length).toBeGreaterThan(0);
+    const s = runTool(fx, ['-Action', 'stop']);
+    expect(s.stdout).toContain('result=stopped');
+  }, 90000);
 
   it('B5 watch 起的 keep ⇒ stop 按同一 pid 收掉、进程真没了（且子进程用的是指定 adb）', () => {
     const fx = makeFixture();
