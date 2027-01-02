@@ -30,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { encodeCommand } = require('./probeSpawn');
+const { readText } = require('./utsHarness');
 
 jest.setTimeout(180000);
 
@@ -59,7 +60,7 @@ test('截图入口默认使用 SDK adb，显式路径优先，无效及空路径
       const result = require('child_process').spawnSync('pwsh', ['-NoProfile', '-EncodedCommand', encodeCommand(script)], {
         encoding: 'utf8', env: { ...process.env, ANDROID_SDK_ROOT: sdk, ANDROID_HOME: '' }, timeout: 30000,
       });
-      const log = fs.readFileSync(path.join(outDir, 'device-capture.log'), 'utf8');
+      const log = readText(path.join(outDir, 'device-capture.log'));
       return { result, log };
     };
     const auto = run('', 'auto');
