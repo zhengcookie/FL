@@ -1,0 +1,71 @@
+<template>
+  <view class="cl-tabs">
+    <scroll-view class="cl-tabs-scroll" :scroll-x="true" direction="horizontal" :show-scrollbar="false">
+      <view class="cl-tabs-inner" :class="{ 'cl-tabs-inner-fill': fill }">
+        <view
+          v-for="(item, index) in items"
+          :key="item.value"
+          class="cl-tabs-item"
+          :class="{ 'cl-tabs-item-fill': fill, 'cl-tabs-item-disabled': disabled || item.disabled }"
+          @tap="change(index)"
+        >
+          <slot name="item" :label="item.label" :active="item.isActive">
+            <text class="cl-tabs-text" :class="{ 'cl-tabs-text-active': item.isActive }">{{ item.label }}</text>
+          </slot>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</template>
+
+<script lang="ts" setup>
+import { type PropType, computed } from "vue";
+
+// Adapted from cool-unix cl-tabs, MIT; see LICENSE and README.md.
+type TabInput = {
+  label: string;
+  value: string | number;
+  disabled?: boolean;
+};
+type TabItem = {
+  label: string;
+  value: string | number;
+  disabled: boolean;
+  isActive: boolean;
+};
+
+const props = defineProps({
+  modelValue: { type: [String, Number] as PropType<string | number>, default: "" },
+  list: { type: Array as PropType<TabInput[]>, default: () => [] },
+  fill: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false }
+});
+const emit = defineEmits(["update:modelValue", "change"]);
+const items = computed<TabItem[]>(() => props.list.map((item: TabInput): TabItem => {
+  return {
+    label: item.label,
+    value: item.value,
+    disabled: item.disabled == true,
+    isActive: item.value == props.modelValue
+  } as TabItem;
+}));
+
+function change(index: number) {
+  if (props.disabled || items.value[index].disabled) return;
+  const value = items.value[index].value;
+  emit("update:modelValue", value);
+  emit("change", value);
+}
+</script>
+
+<style lang="scss" scoped>
+.cl-tabs { height: 44px; }
+.cl-tabs-scroll { width: 100%; height: 100%; }
+.cl-tabs-inner { flex-direction: row; height: 100%; }
+.cl-tabs-inner-fill { width: 100%; }
+.cl-tabs-item { flex-direction: row; align-items: center; justify-content: center; height: 100%; padding-left: 5px; padding-right: 5px; }
+.cl-tabs-item-fill { flex: 1; }
+.cl-tabs-item-disabled { opacity: 0.3; }
+.cl-tabs-text { color: $text-color-secondary; font-size: 14px; }
+.cl-tabs-text-active { color: $primary-color; }
+</style>

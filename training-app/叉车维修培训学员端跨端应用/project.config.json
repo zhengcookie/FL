@@ -29,7 +29,12 @@
   "compileType": "miniprogram",
   "packOptions": {
     "ignore": [],
-    "include": []
+    "include": [
+      {
+        "type": "file",
+        "value": "static/licenses/cool-tabs.json"
+      }
+    ]
   },
   "appid": "wx38c3e31b16a7ced0",
   "editorSetting": {}

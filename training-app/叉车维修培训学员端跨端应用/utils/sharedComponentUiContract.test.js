@@ -152,8 +152,8 @@ function primaryLiterals(src) {
 
 describe('共享件层值面契约（#2865，components/** 27 件）', () => {
   describe('① 扫描面完整性', () => {
-    it('层 = components 目录下所有 .uvue，27 件（增删件须同步本套件与基线，不得静默漂移）', () => {
-      expect(COMPONENTS.length).toBe(27);
+    it('层 = components 目录下所有 .uvue，28 件（增删件须同步本套件与基线，不得静默漂移）', () => {
+      expect(COMPONENTS.length).toBe(28);
     });
 
     it('具名钉住：页头件 / 违规存量件都在扫描面内', () => {
