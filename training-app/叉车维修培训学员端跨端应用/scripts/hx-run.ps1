@@ -418,20 +418,6 @@ function Resolve-CliPath {
     return $null
 }
 
-function Resolve-AdbExe {
-    $cands = @()
-    foreach ($root in @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)) {
-        if ($root) { $cands += (Join-Path $root 'platform-tools\adb.exe') }
-    }
-    $cands += 'D:\android-sdk\platform-tools\adb.exe'
-    foreach ($c in $cands) {
-        if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return $c }
-    }
-    $cmd = Get-Command adb -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    return $null
-}
-
 function Get-OnlineDeviceList {
     param([string]$AdbExe)
     $out = Get-AdbOutput -AdbArgs @('devices') -Tier 'server' -NoSerial
@@ -871,7 +857,10 @@ if ($CompileOnly) {
     $target = @{ Serial = ''; Mode = 'compile-only' }
 } else {
     # ---------- 目标设备前置判定（缺/多 ⇒ exit 2，避免装到错的设备）----------
-    $adbExe = Resolve-AdbExe
+    $adbExe = & {
+        . (Join-Path $PSScriptRoot 'lib\env-check.ps1')
+        Resolve-AdbExeLocal
+    }
     if (-not $adbExe) {
         Write-Host '[error] 找不到 adb.exe。设 $env:ANDROID_SDK_ROOT / $env:ANDROID_HOME，或跑 scripts/android-sdk-setup.ps1 装到 D:\android-sdk。' -ForegroundColor Red
         exit 2
@@ -905,7 +894,7 @@ if ($logDir) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
 # 只是 www mtime 不动 ⇒ 判「未部署」⇒ 白等满 -TimeoutSeconds。根因：代码没变又跑了一遍。
 # 为什么只用 git、且必须排在 Wait-HxFree **之前**：C7 要求任何 HBuilderX 交互都在忙检测之后；
 # 本预检**自身**不取锁、不碰 cli、不碰 adb —— 无活时连锁都不取。
-# ⚠️ 但它排在设备解析（Resolve-AdbExe / Resolve-TargetDevice）**之后**：没有 adb 或没有在线设备时，
+# ⚠️ 但它排在设备解析（Resolve-AdbExeLocal / Resolve-TargetDevice）**之后**：没有 adb 或没有在线设备时，
 # 脚本在那两步就已 exit 2，走不到这里 ⇒「无变更秒级跳过」以**能解析到设备**为前提。
 # 这是刻意的（真跑本来就要设备）；写清楚是为了不让注释替代码吹牛（Spec 轴 (a)1）。
 # -CompileOnly 不适用（它本来就不碰设备）；要强制重跑用 -Force。

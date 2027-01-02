@@ -203,13 +203,13 @@ function killStubProcesses(dir) {
   return stubProcessPids(dir).length === 0;
 }
 
-function runTool(fx, extraArgs, timeout) {
+function runTool(fx, extraArgs, timeout, env = process.env, useDefaultAdb = false) {
   try {
     const stdout = execFileSync(
       'pwsh',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT_ABS,
-        '-AdbExe', fx.bat, '-StateDir', fx.stateDir, '-Ascii'].concat(extraArgs),
-      { encoding: 'utf8', timeout: timeout || 90000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+        ...(useDefaultAdb ? [] : ['-AdbExe', fx.bat]), '-StateDir', fx.stateDir, '-Ascii'].concat(extraArgs),
+      { encoding: 'utf8', timeout: timeout || 90000, windowsHide: true, maxBuffer: 16 * 1024 * 1024, env },
     );
     return { status: 0, stdout };
   } catch (e) {
@@ -227,6 +227,50 @@ describe('wireless-debug.ps1 行为守护（#1564）—— ensure 选路与开�
   afterEach(() => {
     for (const fx of FIXTURES.splice(0)) killStubProcesses(fx.dir);
   });
+
+  it('直接执行时默认使用 SDK_ROOT 的 adb，显式参数仍优先', () => {
+    const fx = makeFixture({ records: [], connected: [] });
+    const sdk = path.join(fx.dir, 'sdk');
+    const adb = path.join(sdk, 'platform-tools', 'adb.exe');
+    const preload = path.join(fx.dir, 'preload.cjs');
+    const log = path.join(fx.dir, 'default-calls.log');
+    fs.mkdirSync(path.dirname(adb), { recursive: true });
+    fs.copyFileSync(process.execPath, adb);
+    fs.writeFileSync(preload, [
+      "const fs = require('fs');",
+      "fs.appendFileSync(process.env.FAKE_ADB_LOG, JSON.stringify(process.argv.slice(1)) + '\\n');",
+      "if (process.argv[1] === 'version') console.log('Android Debug Bridge version fake');",
+      "if (process.argv[1] === 'devices') console.log('List of devices attached');",
+      "if (process.argv[1] === 'mdns') console.log('List of discovered mdns services');",
+      'process.exit(0);',
+    ].join('\n'));
+    const env = { ...process.env, ANDROID_SDK_ROOT: sdk, ANDROID_HOME: sdk,
+      NODE_OPTIONS: `--require="${preload.replace(/\\/g, '/')}"`, FAKE_ADB_LOG: log };
+    const result = runTool(fx, ['-Action', 'status'], 60000, env, true);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('WIRELESS_DEBUG action=status result=done');
+    expect(readText(log)).toContain('devices');
+
+    const fallbackEnv = { ...env, ANDROID_SDK_ROOT: path.join(fx.dir, 'missing-sdk') };
+    const beforeFallback = readText(log);
+    const fallback = runTool(fx, ['-Action', 'status'], 60000, fallbackEnv, true);
+    expect(fallback.status).toBe(0);
+    expect(fallback.stdout).toContain('WIRELESS_DEBUG action=status result=done');
+    expect(readText(log).slice(beforeFallback.length)).toContain('devices');
+
+    for (const invalid of [path.join(fx.dir, 'missing-adb.exe'), '']) {
+      const beforeInvalid = readText(log);
+      const rejected = runTool(fx, ['-Action', 'status', '-AdbExe', invalid], 60000, fallbackEnv, true);
+      expect(rejected.status).toBe(2);
+      expect(rejected.stdout).toContain('WIRELESS_DEBUG abort=adb_missing');
+      expect(readText(log)).toBe(beforeInvalid);
+    }
+
+    const explicitEnv = { ...env, NODE_OPTIONS: '' };
+    const explicit = runTool(fx, ['-Action', 'status'], 60000, explicitEnv);
+    expect(explicit.status).toBe(0);
+    expect(callsParsed(fx)).toContain('devices');
+  }, 120000);
 
   it('B6 无候选可试 ⇒ ensure 判 unconnected、退出码非 0、对设备零写入（fail-closed，两侧平台都跑）', () => {
     const fx = makeFixture({ records: [], connected: [] }); // mDNS 空表 + 没有已知端口

@@ -29,11 +29,56 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { encodeCommand } = require('./probeSpawn');
+const { readText } = require('./utsHarness');
 
 jest.setTimeout(180000);
 
 const ROOT = path.join(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'device-capture.ps1');
+
+test('截图入口默认使用 SDK adb，显式路径优先，无效及空路径不回退', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capture-adb-'));
+  const quote = (s) => "'" + s.replace(/'/g, "''") + "'";
+  try {
+    const sdk = path.join(dir, 'sdk');
+    const tools = path.join(sdk, 'platform-tools');
+    fs.mkdirSync(tools, { recursive: true });
+    const sdkAdb = path.join(tools, 'adb.exe');
+    const explicitAdb = path.join(dir, 'explicit.exe');
+    // Node is not adb: it cannot contact the user's adb server or any device.
+    fs.copyFileSync(process.execPath, sdkAdb);
+    fs.copyFileSync(process.execPath, explicitAdb);
+    const run = (argument, name) => {
+      const outDir = path.join(dir, name);
+      const script = [
+        // Prevent the old fixed default from ever invoking a real adb.
+        "function Test-Path { [CmdletBinding()] param([string]$LiteralPath, [string]$Path, [string]$PathType) if ($LiteralPath -eq 'D:\\android-sdk\\platform-tools\\adb.exe') { return $false }; Microsoft.PowerShell.Management\\Test-Path @PSBoundParameters }",
+        `& ${quote(SCRIPT)} -OutDir ${quote(outDir)} -NoArchive -NoDeviceState ${argument}`,
+        'exit $LASTEXITCODE',
+      ].join('\n');
+      const result = require('child_process').spawnSync('pwsh', ['-NoProfile', '-EncodedCommand', encodeCommand(script)], {
+        encoding: 'utf8', env: { ...process.env, ANDROID_SDK_ROOT: sdk, ANDROID_HOME: '' }, timeout: 30000,
+      });
+      const log = readText(path.join(outDir, 'device-capture.log'));
+      return { result, log };
+    };
+    const auto = run('', 'auto');
+    expect(auto.log).toContain(`adb=${sdkAdb} `);
+    expect(auto.result.status).toBe(2);
+    const explicit = run(`-AdbPath ${quote(explicitAdb)}`, 'explicit');
+    expect(explicit.result.status).toBe(2);
+    expect(explicit.log).toContain(`adb=${explicitAdb} `);
+    for (const [name, value] of [['empty', ''], ['missing', path.join(dir, 'missing.exe')]]) {
+      const bad = run(`-AdbPath ${quote(value)}`, name);
+      expect(bad.result.status).toBe(2);
+      expect(bad.log).toContain(`adb=${value} `);
+      expect(bad.log).toContain('DEVICE_CAPTURE_RESULT=UNUSABLE');
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 /** 中文失败样本：与 scripts/device-capture.ps1 里的原话逐字同形（见上「有意的耦合」）。 */
 const FIXTURES = {
